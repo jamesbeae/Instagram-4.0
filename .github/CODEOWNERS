@@ -1,0 +1,8 @@
+# Người phụ trách quy định live, deployment và migration.
+/.github/ @jamesbeae
+/GIT-FLOW.md @jamesbeae
+/VERSION @jamesbeae
+/CHANGELOG.md @jamesbeae
+/render.yaml @jamesbeae
+/deploy/ @jamesbeae
+/Source_Code/backend/src/database/migrations/ @jamesbeae
