@@ -2,6 +2,8 @@
 
 Dự án ở `D:\codes\Instagram-4.0`. React/TypeScript, Express, PostgreSQL, Sequelize, Socket.IO và Cloudinary.
 
+Quy định tích hợp và phát hành live: [GIT-FLOW.md](GIT-FLOW.md). `dev` để phát triển; `main` chỉ nhận PR release hoặc hotfix đã duyệt để deploy lên Render.
+
 ## Chạy ứng dụng
 
 Đã cấu hình và xác minh ngày 20/10/2026: Docker Engine hoạt động với WSL 2. PostgreSQL chạy trong container `instagram-40-postgres-1`, cổng **127.0.0.1:5432**, database **Instagram**. Frontend và backend hiện chạy bằng Node trên Windows.
