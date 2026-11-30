@@ -7,8 +7,9 @@ import { useUnsavedChanges } from "../../components/UnsavedChanges";
 import loginService from "../../services/loginService";
 import { useAppDispatch } from "../../hooks/useStore";
 import { authActions } from "../../lib/redux/authSlice";
+import "../../components/AuthLayout/AuthLayout.css";
 
-export default function LoginForm({ admin = false }: { admin?: boolean }) {
+export default function LoginForm({ admin = false, onSuccess }: { admin?: boolean; onSuccess?: () => void }) {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const [email, setEmail] = useState("");
@@ -20,6 +21,7 @@ export default function LoginForm({ admin = false }: { admin?: boolean }) {
     function completeLogin(data: Parameters<typeof authActions.loggedIn>[0]) {
         markSaved();
         dispatch(authActions.loggedIn(data));
+        onSuccess?.();
         navigate(data.userInfo?.role?.name === "admin" ? "/admin" : "/", { replace: admin });
     }
 
