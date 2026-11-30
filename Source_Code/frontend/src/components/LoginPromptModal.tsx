@@ -1,19 +1,56 @@
-import { type MouseEvent } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import LoginForm from '../pages/Login/LoginForm';
+import { DraftScope, useConfirmDiscard } from './UnsavedChanges';
+import Button from './UI/Button/Button';
+import Card from './UI/Card';
+import './LoginPromptModal.css';
 
-export default function LoginPromptModal({ onClose }: { onClose: () => void }) {
-    function closeOnBackdrop(event: MouseEvent<HTMLDivElement>) {
-        if (event.target === event.currentTarget) onClose();
-    }
+export default function LoginPromptModal({
+    onClose,
+    onLogin = onClose,
+    description = 'Sign in to like, comment, save, follow, and message.',
+}: {
+    onClose: () => void;
+    onLogin?: () => void;
+    description?: string;
+}) {
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const opener = useRef(document.activeElement);
+    const titleId = useId();
+    const descriptionId = useId();
+    const confirmDiscard = useConfirmDiscard();
+    const close = () => confirmDiscard(onClose, titleId);
 
-    return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" onMouseDown={closeOnBackdrop}>
-        <section role="dialog" aria-modal="true" aria-labelledby="login-prompt-title" className="relative w-full max-w-md rounded-2xl border border-lightDark bg-dark p-6 text-foreground shadow-2xl">
-            <button type="button" aria-label="Close login dialog" onClick={onClose} className="absolute right-4 top-3 text-2xl">×</button>
-            <h2 id="login-prompt-title" className="mb-2 text-center text-xl font-semibold">Log in to continue</h2>
-            <p className="mb-5 text-center text-sm text-textGray">Sign in to like, comment, save, follow, and message.</p>
-            <LoginForm />
-            <p className="mt-5 text-center text-sm">New here? <Link className="text-blue" to="/sign-up" onClick={onClose}>Create an account</Link></p>
-        </section>
-    </div>;
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        dialog?.showModal();
+        return () => {
+            dialog?.close();
+            queueMicrotask(() => {
+                const target = opener.current;
+                if (target instanceof HTMLElement && target.isConnected && document.activeElement === document.body) {
+                    target.focus({ preventScroll: true });
+                }
+            });
+        };
+    }, []);
+
+    return (
+        <dialog ref={dialogRef} className="login-prompt-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
+            onCancel={event => { event.preventDefault(); close(); }}
+            onClick={event => { if (event.target === event.currentTarget) close(); }}>
+            <Card className="auth-card login-prompt-card">
+                <Button className="login-prompt-close" aria-label="Close login dialog" onClick={close}>×</Button>
+                <header className="login-prompt-header">
+                    <h2 id={titleId}>Log in to continue</h2>
+                    <p id={descriptionId}>{description}</p>
+                </header>
+                <DraftScope.Provider value={titleId}>
+                    <LoginForm onSuccess={onLogin} />
+                </DraftScope.Provider>
+                <p className="login-prompt-signup">New here? <Link to="/sign-up">Create an account</Link></p>
+            </Card>
+        </dialog>
+    );
 }

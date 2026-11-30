@@ -1,0 +1,35 @@
+.login-prompt-dialog {
+    width: min(420px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    border-radius: 24px;
+    background: transparent;
+    color: rgb(var(--theme-text));
+}
+
+.login-prompt-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+
+.login-prompt-dialog .login-prompt-card {
+    position: relative;
+    display: grid;
+    gap: 20px;
+    width: 100%;
+    padding: 28px clamp(18px, 5vw, 28px) 22px;
+    --card-background: var(--theme-card, #151516);
+}
+
+.login-prompt-close {
+    position: absolute;
+    inset: 8px 8px auto auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: rgb(var(--theme-secondary));
+    font-size: 24px;
+    line-height: 1;
+}
+
+.login-prompt-close:hover { background: var(--theme-hover, #262626); }
+.login-prompt-header { display: grid; gap: 6px; padding-inline: 16px; text-align: center; }
+.login-prompt-header h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.login-prompt-header p, .login-prompt-signup { color: rgb(var(--theme-secondary)); font-size: .875rem; }
+.login-prompt-signup { text-align: center; }
