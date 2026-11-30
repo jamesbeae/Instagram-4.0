@@ -1,5 +1,6 @@
 require("dotenv").config();
 const express = require("express");
+const path = require("node:path");
 const app = express();
 const PORT = process.env.PORT || 8000;
 const sequelize = require("./config/database");
@@ -22,6 +23,16 @@ app.use("/uploads", require("./api/middlewares/mediaAccess"), require("./api/mid
 app.use("/health", healthRoute);
 // router:
 app.use("/v1/api", router);
+
+const frontendDist = process.env.FRONTEND_DIST;
+if (frontendDist) {
+    app.use(express.static(frontendDist, { index: false }));
+    app.get("*", (req, res, next) => {
+        const serviceRoute = /^\/(?:v1\/api|socket\.io|uploads|avatars|health|assets)(?:\/|$)/;
+        if (serviceRoute.test(req.path) || !req.accepts("html")) return next();
+        res.set("Cache-Control", "no-cache").sendFile(path.join(frontendDist, "index.html"));
+    });
+}
 // Error handling:
 app.use((error, req, res, next) => {
     console.error(error.name || "RequestError", error.status || 500);
