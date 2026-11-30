@@ -1,5 +1,7 @@
 # Deploy trên Render Free
 
+Nhánh live là **`main`**. Chọn `main` khi kết nối Blueprint và kiểm tra source branch của Web Service trong Dashboard. Quy định trước khi merge, QA và rollback: [GIT-FLOW.md](../GIT-FLOW.md). Việc sửa file trong repo không xác nhận rằng Dashboard đã được cấu hình hoặc live đã deploy thành công.
+
 Trong Render Dashboard, chọn **New → Blueprint**, kết nối repo GitHub và chọn nhánh có `render.yaml`. Kiểm tra Web Service và PostgreSQL đều hiển thị gói **Free** trước khi triển khai. Blueprint tạo một Web Service cho React, API và Socket.IO cùng địa chỉ HTTPS do Render cấp, đồng thời tạo một PostgreSQL riêng. Backend tự chạy migrations khi khởi động.
 
 Sau khi deploy, mở `/health` trên tên miền do Render cấp và xác nhận `database: connected`. Kiểm tra đăng ký, đăng nhập, tải lại trang và nhắn tin giữa hai tài khoản.
