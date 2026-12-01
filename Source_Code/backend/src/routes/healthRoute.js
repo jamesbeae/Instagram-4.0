@@ -6,9 +6,9 @@ const router = express.Router();
 router.get("/", async (req, res) => {
     try {
         await sequelize.authenticate();
-        const recommendation = process.env.RECOMMENDATION_MANAGED === 'true'
-            ? await require('../api/services/recommendationService').health()
-            : undefined;
+        const recommendation = {
+            status: process.env.RECOMMENDATION_SERVICE_URL ? 'external_configured' : 'external_not_configured',
+        };
         res.status(200).json({
             status: "ok",
             database: "connected",

@@ -14,22 +14,37 @@ Mở **Settings** của Web Service hiện có trên Render và kiểm tra các 
 | Docker Command | Để trống để dùng lệnh khởi động trong image |
 | Health Check Path | `/health` |
 
-Giữ `DATABASE_URL`, `ACCESS_TOKEN_CODE` và `REFRESH_TOKEN_CODE` hiện có trong **Environment**. Docker image đã cấu hình Python và các biến môi trường cho mô hình. Backend tự chạy migration trên PostgreSQL của Web Service khi khởi động.
+Giữ `DATABASE_URL`, `ACCESS_TOKEN_CODE` và `REFRESH_TOKEN_CODE` hiện có. Web Service tự chạy migration PostgreSQL và chỉ chạy Node.js. Web vẫn phục vụ bảng tin công khai theo thời gian khi chưa cấu hình model, model đang khởi động hoặc suy luận thất bại.
 
-Nếu runtime hiện là Node, chọn Docker trong **Settings → Build → Source → Edit**. [Đổi runtime của Web Service](https://render.com/docs/native-runtimes#changing-a-services-runtime)
+Đưa thay đổi lên `main` theo quy trình release và đồng bộ Blueprint từ `render.yaml`. Giữ nguyên tên web service và PostgreSQL hiện tại. Blueprint tạo nhóm biến môi trường `instagram-recommendation-auth` có `RECOMMENDATION_SERVICE_TOKEN` chung. Tạo model riêng theo bảng dưới đây sau khi đã có mức RAM phù hợp.
 
-Đưa thay đổi lên `main` theo quy trình release. Nếu **Auto-Deploy** là **On Commit**, Render sẽ tự build commit mới. Nếu deploy thủ công, chọn **Manual Deploy → Deploy latest commit** trên Web Service hiện có. [Tài liệu deploy của Render](https://render.com/docs/deploys)
+## Kết nối Recommendation Service
 
-Khi dựng một môi trường mới, có thể tạo Blueprint từ `render.yaml` để cấp Web Service và PostgreSQL. Kiểm tra gói của cả hai tài nguyên trước khi triển khai.
+```mermaid
+flowchart LR
+    Client -->|HTTPS và WebSocket| Web
+    Web --> PostgreSQL
+    Web --> Cloudinary
+    Web -->|HTTP với bearer token| Recommendation
+    Recommendation -->|Đọc lượt thích và lưu checkpoint| PostgreSQL
+```
 
-## Home → For you trên Render
+| Cài đặt model | Giá trị |
+| --- | --- |
+| Source | Repo hiện tại, branch `main`, runtime Docker, region Singapore để dùng cùng PostgreSQL |
+| Dockerfile | `./deploy/Recommendation.Dockerfile`, build context `.`, Docker Command mặc định |
+| Environment | Liên kết nhóm `instagram-recommendation-auth`. Đặt `DATABASE_URL` bằng URL nội bộ của PostgreSQL hiện tại |
+| Health Check | TCP mặc định. Python mở cổng sau khi nạp encoder |
+| RAM | Khuyến nghị bắt đầu từ 1 GiB và đo với dữ liệu thật trước khi phục vụ người dùng |
 
-Docker build tải encoder E5 và tokenizer theo phiên bản, kiểm tra SHA-256 rồi đưa vào image. Web Service khởi động cả backend Node.js và dịch vụ Python trên loopback. Phần code suy luận, cấu hình mô hình và danh sách dependency đi cùng repo. Các file nhị phân được lấy lúc build.
+Nếu chạy model dạng Web Service, dùng URL HTTPS của model cho `RECOMMENDATION_SERVICE_URL` trong **Environment** của web chính. Nếu chạy dạng Private Service, dùng địa chỉ HTTP nội bộ trên tab **Connect**. Cả hai chế độ yêu cầu bearer token ở `/health` và `/rank`. Web dùng `/health` kiểm tra database và báo model đã được cấu hình mà không chờ model. Khi xếp hạng, web giới hạn kiểm tra model trong 1,5 giây và gọi rank trong 8 giây. Khi cần phục hồi site, giữ biến URL trống để tiếp tục dùng bảng tin dự phòng.
 
-Sau khi deploy, mở `/health` trên tên miền Render. `database` có giá trị `connected` khi PostgreSQL kết nối được. `recommendation.status` có giá trị `ready` khi dịch vụ Python sẵn sàng. `recommendation.als` hiển thị `waiting_for_checkpoint` trong lúc chờ khởi tạo ALS và `ready` khi đã nạp checkpoint. Người dùng thích từ 3 bài trở lên có thể dùng embedding trong lúc chờ ALS. Lần đầu có yêu cầu For you đủ điều kiện và database có lượt thích bài công khai, backend fit checkpoint ALS theo ID của web và lưu vào PostgreSQL. Các lần restart hoặc redeploy sẽ nạp lại checkpoint đó.
+## Checkpoint ALS và bộ nhớ
 
-Image mặc định xếp hạng tối đa **60 ứng viên** và dùng một luồng suy luận với lô nhỏ cho Render Free. `RECOMMENDATION_CANDIDATE_LIMIT` có thể điều chỉnh từ 10 đến giới hạn của bundle. Gói Free có hệ thống file tạm, nên PostgreSQL giữ checkpoint qua các lần khởi động. [Giới hạn gói Free của Render](https://render.com/docs/free)
+Recommendation Service đọc checkpoint UUID từ cùng PostgreSQL trước khi khởi động Python. Nếu chưa có checkpoint, dịch vụ dùng E5. Khi đã có lượt thích bài công khai, bật `RECOMMENDATION_FIT_ON_START=true` trên **Recommendation Service** và redeploy để fit checkpoint đầu tiên. Bước fit có giới hạn hai phút, chạy trước khi nạp E5 và không chạy khi có checkpoint sẵn. PostgreSQL lưu checkpoint qua các lần redeploy. Kết quả hiện tại không tự fit lại khi có thêm lượt thích. Khởi động lại web không khởi động model hoặc fit.
 
-Để kiểm tra For you, mở tab bằng một tài khoản mới, rồi thích 3 bài công khai khác nhau và mở lại. Khi có đủ ứng viên, dùng **Load more** để kiểm tra trang tiếp theo. Kiểm tra thêm đăng ký, đăng nhập, tải lại trang và nhắn tin giữa hai tài khoản.
+Image model mặc định dùng 1 luồng, lô suy luận nhỏ và giới hạn 60 ứng viên. Khi kiểm thử live, thích 3 bài công khai, mở For you và theo dõi đỉnh Memory trong Render lúc suy luận. Nếu cần đo fit, dùng database thử hoặc tạo checkpoint trong lần triển khai đã được lên lịch và theo dõi Memory trước khi nạp E5. Hai service có quota RAM riêng. Nếu model sát 512 MiB hoặc bị restart, giữ web trên Free và để bảng tin dùng fallback trong lúc đánh giá cấu hình model lớn hơn. [Giới hạn Render Free](https://render.com/docs/free)
+
+Đo ngày 01/12/2026 trong Docker Linux với giới hạn cgroup và không cấp swap. Web dùng khoảng 39 MiB khi khởi động và trả trang/health trên cấu hình thử. Model bị OOM ở 512 MiB khi nạp E5, còn ở giới hạn 1 GiB, xếp hạng 60 ứng viên bằng E5 có đỉnh khoảng 550 MiB và mất 6 giây. Fit ALS riêng trên 10.000 lượt thích giả lập đạt đỉnh khoảng 42 MiB. Số đo phụ thuộc dữ liệu và không đại diện cho tải đồng thời hoặc dung lượng checkpoint production.
 
 Trong **Environment** của Web Service, thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` để bật upload ảnh/video. Thêm `RESEND_API_KEY` và `MAIL_FROM` nếu cần email khôi phục. Đặt các giá trị này trực tiếp trên Render.
