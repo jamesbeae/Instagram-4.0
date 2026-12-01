@@ -2,6 +2,8 @@
 
 ## 0.1.1 - 2026-12-01
 
+- Theo xác nhận của chủ repo, merge `main` không yêu cầu approval độc lập; vẫn cần PR, QA đúng commit, check release và quyền merge của chủ repo.
+
 - Đồng bộ PR #38 (Render Blueprint) và #39 (đăng nhập For you) vào `dev`, giữ các thay đổi live đang có trên `main`.
 - Hợp nhất lịch sử live và quy định release vào nhánh tích hợp trước khi phát hành.
 - Tích hợp PR #45: For you xếp hạng bằng E5 và ALS theo lượt thích của tài khoản; dưới 3 bài đã thích dùng bài công khai mới nhất.
