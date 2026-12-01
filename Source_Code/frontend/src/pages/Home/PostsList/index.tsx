@@ -17,6 +17,7 @@ export default function PostsList() {
     const http = usePrivateHttp(), dispatch = useAppDispatch(), posts = useAppSelector(s => s.postsListSlice), userInfo = useAppSelector(s => s.authSlice.userInfo);
     const [page, setPage] = useState(1), [pages, setPages] = useState(1), [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(false), [loginPrompt, setLoginPrompt] = useState(false), [mode, setMode] = useState<typeof feedOptions[number]['id']>(() => userInfo ? 'recommended' : 'recent');
     const feedId = useRef<string>();
+    const usingLatest = useRef(false);
     const [retry, setRetry] = useState(0);
     useEffect(() => {
         let active = true;
@@ -25,12 +26,30 @@ export default function PostsList() {
         setNotice('');
         const recommended = Boolean(userInfo) && mode === 'recommended';
         const params = { page, limit: 10, ...(recommended && page > 1 && feedId.current && { feedId: feedId.current }) };
-        http.get(recommended ? '/post/recommended' : '/post/feed', { params }).then(({ data }) => {
+        const latestParams = { page, limit: 10 };
+        async function loadFeed() {
+            if (!recommended || page > 1 && usingLatest.current) {
+                return { response: await http.get('/post/feed', { params: latestParams }), fallback: recommended };
+            }
+            try {
+                const response = await http.get('/post/recommended', { params });
+                // An empty page inside an existing ranked snapshot must retain its feed ID.
+                if (page > 1 || response.data.postsList.length || response.data.pagination.totalPages > 0) {
+                    return { response, fallback: false };
+                }
+            } catch (error) {
+                // Switching sources midway through pagination could repeat or skip posts.
+                if (page > 1) throw error;
+            }
+            return { response: await http.get('/post/feed', { params: latestParams }), fallback: true };
+        }
+        loadFeed().then(({ response: { data }, fallback }) => {
             if (!active) return;
-            feedId.current = recommended ? data.pagination.feedId : undefined;
+            usingLatest.current = fallback;
+            feedId.current = recommended && !fallback ? data.pagination.feedId : undefined;
             dispatch(page === 1 ? postsListActions.addPosts(data.postsList) : postsListActions.appendPosts(data.postsList));
             setPages(data.pagination.totalPages);
-            if (recommended && data.fallback) setNotice('No recommendations are available. Showing the latest posts instead.');
+            if (recommended && (fallback || data.fallback)) setNotice('No recommendations are available. Showing the latest posts instead.');
         }).catch(error => {
             if (!active) return;
             if (recommended && page > 1 && isAxiosError(error) && error.response?.data?.code === 'FEED_EXPIRED') {

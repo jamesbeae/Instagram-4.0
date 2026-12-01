@@ -47,7 +47,9 @@ exports.deleteFollow = async (userId, followingId) => {
     return { status: 200, following: false };
 };
 
-exports.updateProfile = async (userId, { avatarData, ...update }) => {
+exports.updateProfile = async (userId, { avatarData, ...input }) => {
+    const allowed = ['username', 'email', 'fullName', 'bio', 'avatar'];
+    const update = Object.fromEntries(allowed.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
     const user = await User.findByPk(userId, { include: [{ model: Role, as: 'role' }] });
     if (!user) throw s.error(404, 'User not found');
     if (update.username !== undefined && await User.findOne({ where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col('username')), update.username.toLowerCase()), { id: { [Op.ne]: userId } }] } })) throw s.error(409, 'username');

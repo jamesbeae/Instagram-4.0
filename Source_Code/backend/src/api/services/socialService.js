@@ -135,8 +135,20 @@ exports.save = async (userId, postId, saving) => {
         });
     return { status: 200, isSaved: saving };
 };
+exports.areMutualContacts = async (userId, peerId, transaction) => {
+    if (Joi.string().uuid().required().validate(userId).error ||
+        Joi.string().uuid().required().validate(peerId).error || userId.toLowerCase() === peerId.toLowerCase()) return false;
+    return await Follow.count({
+        where: { [Op.or]: [
+            { followerId: userId, followingId: peerId },
+            { followerId: peerId, followingId: userId },
+        ] },
+        ...(transaction && { transaction }),
+    }) === 2;
+};
 const findMessageRecipient = exports.findMessageRecipient = async (userId, peerId, transaction) => {
     if (Joi.string().uuid().required().validate(peerId).error || userId === peerId.toLowerCase()) return null;
+    if (!await exports.areMutualContacts(userId, peerId, transaction)) return null;
     return User.findOne({
         where: { id: peerId, disabled: false },
         attributes: ['id', 'username', 'fullName', 'bio', 'avatar'],
@@ -200,13 +212,13 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
         throw error(400, 'Message must contain 1–4000 characters');
     const values = { senderId, receiverId, contents: contents.trim() };
     const { message, created } = await sequelize.transaction(async transaction => {
+        if (!await findMessageRecipient(senderId, receiverId, transaction))
+            throw error(404, 'Recipient unavailable. Both accounts must follow each other to message.');
         if (messageId) {
             const existing = await Message.findByPk(messageId, { transaction });
             if (existing)
                 return { message: existing, created: false };
         }
-        if (!await findMessageRecipient(senderId, receiverId, transaction))
-            throw error(404, 'Recipient not found');
         if (!messageId)
             return { message: await Message.create(values, { transaction }), created: true };
         const [message, created] = await Message.findOrCreate({

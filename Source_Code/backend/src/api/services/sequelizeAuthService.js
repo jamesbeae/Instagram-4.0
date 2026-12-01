@@ -1,6 +1,6 @@
 const { StatusCodes } = require("http-status-codes");
 const jwt = require("jsonwebtoken");
-const { Role, User } = require("../../database/models");
+const { Role, User, sequelize } = require("../../database/models");
 const { comparePassword, generateAccessToken, generateRefreshToken, hashPassword, storeRefreshTokenToCookie, } = require("../helpers/authHelper");
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 const userInclude = [
@@ -104,7 +104,7 @@ exports.refreshAccessToken = async (res, refreshToken) => {
         },
         include: userInclude,
     });
-    if (!user) {
+    if (!user || user.disabled) {
         throw httpError(StatusCodes.FORBIDDEN, "Forbidden");
     }
     const accessToken = generateAccessToken(user);
@@ -117,7 +117,8 @@ exports.refreshAccessToken = async (res, refreshToken) => {
 };
 exports.logout = async (res, userId) => {
     if (userId) {
-        await User.update({ refreshToken: null }, { where: { id: userId } });
+        await User.update({ refreshToken: null, tokenVersion: sequelize.literal('token_version + 1') }, { where: { id: userId } });
+        require('./socialService').disconnectUser(userId);
     }
     storeRefreshTokenToCookie(res, null, { maxAge: 0 });
     return {

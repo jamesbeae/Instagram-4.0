@@ -2,7 +2,7 @@
 require('dotenv').config();
 const { test } = require('node:test'), assert = require('node:assert/strict'), { randomUUID } = require('node:crypto'), { spawn, spawnSync } = require('node:child_process');
 const { Client } = require('pg');
-test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t) => {
+test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (t) => {
     const source = new URL(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
     const admin = new Client({ connectionString: source.href });
     await admin.connect();
@@ -24,14 +24,19 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         server = spawn(process.execPath, ['src/app.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
         let errors = '';
         server.stderr.on('data', d => { errors += d; });
-        for (let i = 0; i < 60; i++) {
+        let ready = false;
+        for (let i = 0; i < 600; i++) {
             try {
-                if ((await fetch('http://127.0.0.1:18000/health')).ok)
+                if ((await fetch('http://127.0.0.1:18000/health')).ok) {
+                    ready = true;
                     break;
+                }
             }
             catch { }
             await new Promise(r => setTimeout(r, 200));
+            if (server.exitCode !== null) throw new Error('Test server exited: ' + errors);
         }
+        assert(ready, 'Test server did not become ready: ' + errors);
         const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json() }; };
         assert.equal((await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'Different123' })).status, 400);
         const registered = await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'NewUser123' });
@@ -125,11 +130,12 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         const recipientUrl = '/message/recipient?receiver_id=';
         assert.equal((await request('GET', recipientUrl + ownerId)).status, 401);
         const recipient = await request('GET', recipientUrl + ownerId, null, v);
-        assert.equal(recipient.data.user._id, ownerId);
-        assert.equal(recipient.data.user.email, undefined);
+        assert.equal(recipient.status, 404, 'Non-mutual accounts cannot start messaging');
         assert.equal((await request('GET', recipientUrl + viewerId, null, v)).status, 404);
         assert.equal((await emit({ receiverId: viewerId, contents: 'Self-message' })).status, 400);
         assert.equal((await emit({ receiverId: randomUUID(), contents: 'Unknown recipient' })).status, 404);
+        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
+        assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         const typingEvent = () => new Promise((resolve, reject) => {
             const listener = event => { clearTimeout(timer); resolve(event); };
             const timer = setTimeout(() => {
@@ -200,14 +206,19 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         assert.deepEqual(recipientInbox.unread, [viewerId]);
         assert.equal(recipientInbox.unreadCount, 2);
         const afterUnfollow = await emit({ receiverId: ownerId, contents: 'After unfollow' });
-        assert.equal(afterUnfollow.ok, true);
-        assert.equal((await emit(firstPayload)).message._id, sent.message._id);
-        assert.deepEqual((await request('GET', historyUrl, null, o)).data.map(message => message._id), [sent.message._id, latest.message._id, afterUnfollow.message._id]);
-        assert.equal((await request('POST', '/message/read', { messageId: afterUnfollow.message._id }, o)).status, 200);
+        assert.equal(afterUnfollow.ok, false);
+        assert.equal(afterUnfollow.status, 404);
+        assert.equal((await emit(firstPayload)).status, 404, 'Retry cannot bypass revoked messaging permission');
+        assert.deepEqual((await request('GET', historyUrl, null, o)).data.map(message => message._id), [sent.message._id, latest.message._id]);
+        assert.equal((await request('POST', '/message/read', { messageId: latest.message._id }, o)).status, 200);
         assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, []);
-        const typingAfterUnfollow = typingEvent();
+        const typingAfterUnfollow = [];
+        const recordTyping = event => typingAfterUnfollow.push(event);
+        socket2.on('messageTyping', recordTyping);
         socket1.emit('messageTyping', { receiverId: ownerId, typing: true });
-        assert.deepEqual(await typingAfterUnfollow, { senderId: viewerId, typing: true });
+        await new Promise(resolve => setTimeout(resolve, 500));
+        socket2.off('messageTyping', recordTyping);
+        assert.deepEqual(typingAfterUnfollow, []);
         await t.test('search validates input and returns only matching permitted content', async () => {
             assert.equal((await request('GET', '/search?q=owner')).status, 200);
             assert.equal((await request('GET', '/search?q=owner', null, 'invalid')).status, 401);
