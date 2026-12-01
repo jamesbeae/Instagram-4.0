@@ -3,7 +3,6 @@ const { Op, QueryTypes, literal } = require('sequelize');
 const { sequelize, Post, Like, User } = require('../../database/models');
 const access = require('./accessService');
 const social = require('./socialService');
-const { scheduleProjectAls } = require('./recommendationCheckpoint');
 
 const newest = [['createdAt', 'DESC'], ['id', 'DESC']];
 const postFields = ['id', 'content', 'createdAt', 'visibility'];
@@ -63,15 +62,22 @@ async function viewerLikes(userId) {
 }
 
 async function modelInput(userId, history, info) {
-    const anchorIds = Array.isArray(info.anchor_ids) ? info.anchor_ids.slice(0, 1000).filter(id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) : [];
     const limit = Math.min(1000, Math.max(10, Number(info.candidate_limit) || 1000));
+    const anchorIds = Array.isArray(info.anchor_ids) ? info.anchor_ids.slice(0, Math.floor(limit / 2)).filter(id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) : [];
     const where = { kind: 'POST', userId: { [Op.ne]: userId }, [Op.and]: [access.visibleWhere(userId), literal('NOT ' + viewerLikePredicate(userId))] };
-    const candidates = await Post.findAll({ where, attributes: postFields, order: newest, limit, raw: true });
+    const candidates = await Post.findAll({ where, attributes: postFields, order: newest, limit: limit - anchorIds.length, raw: true });
     const seen = new Set(candidates.map(post => post.id));
     const missingAnchors = anchorIds.filter(id => !seen.has(id));
     if (missingAnchors.length) {
         candidates.push(...await Post.findAll({
             where: { ...where, id: { [Op.in]: missingAnchors } }, attributes: postFields, raw: true,
+        }));
+    }
+    const remaining = limit - candidates.length;
+    if (remaining && anchorIds.length) {
+        candidates.push(...await Post.findAll({
+            where: { ...where, id: { [Op.notIn]: candidates.map(post => post.id) } },
+            attributes: postFields, order: newest, limit: remaining, raw: true,
         }));
     }
     const likes = new Map();
@@ -121,17 +127,12 @@ async function makeSnapshot(userId) {
         return { asOf, fallback: true };
     }
     const payload = await modelInput(userId, history, info);
-    if (!payload.candidates.length) {
-        if (!info.als_ready) scheduleProjectAls(true);
-        return { asOf };
-    }
+    if (!payload.candidates.length) return { asOf };
     let result;
     try {
         result = await modelRequest('/rank', payload);
     } catch {
         return { asOf, fallback: true };
-    } finally {
-        if (!info.als_ready) scheduleProjectAls(true);
     }
     if (result.source !== 'hybrid' || !Array.isArray(result.recommendations)) return { asOf, fallback: true };
     const eligible = new Set(payload.candidates.map(post => post.id));

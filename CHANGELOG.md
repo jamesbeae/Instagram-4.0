@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 - 2026-12-01
+
+- Tách web và tiến trình gợi ý E5/ALS để web vẫn phục vụ bảng tin công khai khi model chưa sẵn sàng.
+- Chuyển khởi tạo và nạp checkpoint ALS sang Recommendation Service, giữ checkpoint trong PostgreSQL.
+
 ## 0.1.1 - 2026-12-01
 
 - Theo xác nhận của chủ repo, merge `main` không yêu cầu approval độc lập; vẫn cần PR, QA đúng commit, check release và quyền merge của chủ repo.
