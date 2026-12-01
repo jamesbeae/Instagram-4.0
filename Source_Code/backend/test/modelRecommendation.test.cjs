@@ -67,7 +67,6 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             ACCESS_TOKEN_CODE: 'recommendation-test-access-key', RECOMMENDATION_PYTHON: python,
             RECOMMENDATION_SERVICE_URL: `http://127.0.0.1:${servicePort}`,
             RECOMMENDATION_SERVICE_TOKEN: '',
-            RECOMMENDATION_MANAGED: String(managed),
             RECOMMENDATION_ALS_DIR: alsDirectory,
         };
         const migrate = spawnSync(process.execPath, ['node_modules/sequelize-cli/lib/sequelize', 'db:migrate'], { env, encoding: 'utf8' });
@@ -127,6 +126,11 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         await like(viewer, history[2]);
         if (managed) {
             assert.match((await get()).algorithm, /-embedding$/);
+            const firstFit = spawnSync(process.execPath, ['scripts/render-recommendation-checkpoint.cjs'], {
+                env: { ...env, RECOMMENDATION_FIT_ON_START: 'true' }, encoding: 'utf8',
+            });
+            assert.equal(firstFit.status, 0, firstFit.stderr);
+            assert.match(firstFit.stdout, /Project ALS checkpoint ready/);
             model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker, status => status.als_ready);
         }
 
@@ -169,9 +173,13 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             await Promise.all([stop(backend), stop(ranker)]);
             const restored = path.join(scratch, 'after-restart');
             const restartEnv = { ...env, RECOMMENDATION_ALS_DIR: restored };
+            const hydrate = spawnSync(process.execPath, ['scripts/render-recommendation-checkpoint.cjs'], {
+                env: restartEnv, encoding: 'utf8',
+            });
+            assert.equal(hydrate.status, 0, hydrate.stderr);
+            assert.match(hydrate.stdout, /Project ALS checkpoint ready/);
             ranker = spawn(python, ['-B', path.join(source, 'recommendation/serve_recommendation.py'), '--bundle', bundle,
                 '--port', String(servicePort)], { env: restartEnv, stdio: ['ignore', 'ignore', 'pipe'] });
-            assert.equal((await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker)).als_ready, false);
             backend = spawn(process.execPath, ['src/app.js'], { env: restartEnv, stdio: ['ignore', 'ignore', 'pipe'] });
             await waitForHealth(host + '/health', backend);
             await get();
@@ -180,7 +188,10 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             assert.deepEqual(await persisted(), firstFit);
         }
         await stop(ranker);
-        assert.equal((await get()).algorithm, 'newest-public');
+        const offline = await get();
+        assert.equal(offline.algorithm, 'newest-public');
+        assert.equal(offline.fallback, true);
+        assert.equal((await fetch(host + '/health')).status, 200);
     } finally {
         await Promise.all([stop(backend), stop(ranker)]);
         if (client) await client.end();

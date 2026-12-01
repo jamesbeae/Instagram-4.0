@@ -17,6 +17,15 @@ services:
         generateValue: true
       - key: REFRESH_TOKEN_CODE
         generateValue: true
+      - key: RECOMMENDATION_RANK_TIMEOUT_MS
+        value: "8000"
+      - fromGroup: instagram-recommendation-auth
+
+envVarGroups:
+  - name: instagram-recommendation-auth
+    envVars:
+      - key: RECOMMENDATION_SERVICE_TOKEN
+        generateValue: true
 
 databases:
   - name: instagram-4-0-demo-db

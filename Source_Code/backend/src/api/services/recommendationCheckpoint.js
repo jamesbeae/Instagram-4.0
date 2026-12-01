@@ -6,9 +6,6 @@ const { sequelize } = require('../../database/models');
 
 const name = 'instagram-uuid-als-v1';
 const files = { factors: 'als.npz', id_maps: 'id_maps.npz', anchors: 'anchors.npy' };
-let pending;
-let ready = false;
-let retryAfter = 0;
 
 exports.loadTrainingLikes = transaction => sequelize.query(`
     SELECT l.user_id AS "userId", l.post_id AS "postId"
@@ -35,6 +32,7 @@ async function fitRows(likes, directory) {
     await new Promise((resolve, reject) => {
         const child = spawn(process.env.RECOMMENDATION_PYTHON || 'python', ['-B', script, 'fit', '--als-dir', directory, '--threads', '1'], {
             stdio: ['pipe', 'inherit', 'inherit'],
+            timeout: 120000,
             env: { ...process.env, OPENBLAS_NUM_THREADS: '1', OMP_NUM_THREADS: '1' },
         });
         child.once('error', reject);
@@ -96,17 +94,4 @@ exports.ensureProjectAls = async (directory, allowFit) => {
         await publish(directory, checkpoint);
     }
     return true;
-};
-
-exports.scheduleProjectAls = (allowFit = false) => {
-    const directory = process.env.RECOMMENDATION_ALS_DIR;
-    if (process.env.RECOMMENDATION_MANAGED !== 'true' || !directory || ready || pending || Date.now() < retryAfter) return;
-    pending = exports.ensureProjectAls(path.resolve(directory), allowFit).then(result => {
-        ready = result;
-        if (ready) console.log('Project ALS checkpoint ready.');
-        else if (allowFit) retryAfter = Date.now() + 30000;
-    }).catch(error => {
-        retryAfter = Date.now() + 30000;
-        console.error('Unable to prepare project ALS:', error.message);
-    }).finally(() => { pending = undefined; });
 };
