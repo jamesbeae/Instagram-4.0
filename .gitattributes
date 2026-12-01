@@ -1,0 +1,3 @@
+# Bundle hashes cover the original file bytes on every platform.
+/Source_Code/recommendation_model/hybrid/*.py -text
+/Source_Code/recommendation_model/requirements.txt -text whitespace=cr-at-eol

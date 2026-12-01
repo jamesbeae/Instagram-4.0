@@ -1,6 +1,13 @@
 .git
+.tmp
+.venv-recommendation
 **/.env
 **/.env.*
 **/node_modules
 **/dist
 Source_Code/backend/uploads
+**/__pycache__
+Source_Code/recommendation_model/*
+!Source_Code/recommendation_model/hybrid/
+!Source_Code/recommendation_model/manifest.json
+!Source_Code/recommendation_model/requirements.txt

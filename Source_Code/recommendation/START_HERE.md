@@ -8,7 +8,7 @@ Bộ mã nằm tại Source_Code/recommendation.
 - artifacts/all-feeds-als16-v1: mô hình đã train trên máy làm việc; không được commit. Máy clone mới phải chạy download, prepare và train bên dưới.
 - IMPLEMENTATION_STATUS.json: trạng thái kiểm chứng; đồ thị follow thật chưa được dựng do tải dữ liệu không thành công.
 
-Đây là pipeline offline độc lập. Dịch vụ live hiện tại ở Source_Code/backend/src/api/services/recommendationService.js và script Source_Code/backend/scripts/train-recommendation.py vẫn dùng cách xếp hạng hiện có. Bộ ALS/follow chưa kết nối vào API của website. Không thể dùng trực tiếp ID Bluesky làm ID tài khoản ứng dụng.
+Đây là pipeline thí nghiệm offline. Khi chạy Home → For you, backend gọi dịch vụ `serve_recommendation.py` và dùng checkpoint ALS theo UUID nội bộ của ứng dụng. [Cách chạy For you](../../README.md#chạy-mô-hình-for-you)
 
 Mở PowerShell tại thư mục này và tạo môi trường Python mới (không sao chép venv từ máy/thư mục khác):
 

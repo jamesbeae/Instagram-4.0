@@ -1,0 +1,192 @@
+require('dotenv').config();
+const assert = require('node:assert/strict');
+const { spawn, spawnSync } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
+const { once } = require('node:events');
+const { existsSync } = require('node:fs');
+const { mkdtemp, realpath, rm } = require('node:fs/promises');
+const { createServer } = require('node:net');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const { Client } = require('pg');
+const jwt = require('jsonwebtoken');
+
+const python = process.env.RECOMMENDATION_TEST_PYTHON;
+const managed = process.env.RECOMMENDATION_TEST_MANAGED === 'true';
+const source = path.resolve(__dirname, '../..');
+
+async function freePort() {
+    const server = createServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address();
+    await new Promise(resolve => server.close(resolve));
+    return port;
+}
+
+async function stop(child) {
+    if (child && child.exitCode === null && child.signalCode === null) {
+        const ended = once(child, 'exit');
+        child.kill();
+        await ended;
+    }
+}
+
+async function waitForHealth(url, child, ready = () => true) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+        if (child.exitCode !== null) throw new Error(`Service exited before ${url}`);
+        const response = await fetch(url, { signal: AbortSignal.timeout(500) }).catch(() => null);
+        if (response?.ok) {
+            const status = await response.json();
+            if (ready(status)) return status;
+        }
+        await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    throw new Error(`Service never became ready at ${url}`);
+}
+
+test('For you uses UUID ALS, chronological cold start and stable Load more pages', { skip: !python, timeout: 90000 }, async () => {
+    const serverUrl = new URL(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
+    const admin = new Client({ connectionString: serverUrl.href });
+    const database = 'instagram_rank_test_' + randomUUID().replaceAll('-', '');
+    const scratch = await mkdtemp(path.join(tmpdir(), 'instagram-rank-'));
+    const alsDirectory = path.join(scratch, 'als');
+    let client, backend, ranker, created = false;
+    await admin.connect();
+    try {
+        await admin.query(`CREATE DATABASE "${database}"`);
+        created = true;
+        serverUrl.pathname = '/' + database;
+        const servicePort = await freePort();
+        const port = await freePort();
+        const bundlePath = path.join(source, 'recommendation_model');
+        const bundle = existsSync(bundlePath) ? bundlePath : path.join(source, 'bundle');
+        const env = {
+            ...process.env, DATABASE_URL: serverUrl.href, NODE_ENV: 'test', PORT: String(port),
+            ACCESS_TOKEN_CODE: 'recommendation-test-access-key', RECOMMENDATION_PYTHON: python,
+            RECOMMENDATION_SERVICE_URL: `http://127.0.0.1:${servicePort}`,
+            RECOMMENDATION_SERVICE_TOKEN: '',
+            RECOMMENDATION_MANAGED: String(managed),
+            RECOMMENDATION_ALS_DIR: alsDirectory,
+        };
+        const migrate = spawnSync(process.execPath, ['node_modules/sequelize-cli/lib/sequelize', 'db:migrate'], { env, encoding: 'utf8' });
+        assert.equal(migrate.status, 0, migrate.stderr);
+        client = new Client({ connectionString: serverUrl.href });
+        await client.connect();
+        const user = async name => (await client.query(
+            `INSERT INTO users (username,email,full_name,created_at,updated_at) VALUES ($1,$2,$1,now(),now()) RETURNING id`,
+            [name, `${name}@example.com`],
+        )).rows[0].id;
+        const viewer = await user('feed-viewer'), liker = await user('known-liker'), author = await user('feed-author');
+        const post = async (text, age, visibility = 'public') => (await client.query(
+            `INSERT INTO posts (user_id,content,media_url,created_at,updated_at,visibility)
+             VALUES ($1,$2,'https://example.com/test.jpg',$3,$3,$4) RETURNING id`,
+            [author, text, new Date(Date.now() - age * 60000), visibility],
+        )).rows[0].id;
+        const like = (userId, postId) => client.query('INSERT INTO likes (user_id,post_id) VALUES ($1,$2)', [userId, postId]);
+        const history = [];
+        for (let index = 0; index < 3; index++) history.push(await post(`Photography of the ocean and sea ${index}`, 80 + index));
+        const warm = await post('Ocean photography guide', 70);
+        for (const id of [...history, warm]) await like(liker, id);
+        if (!managed) {
+            const fit = spawnSync(process.execPath, ['scripts/fit-recommendation-als.cjs', '--als-dir', alsDirectory], { env, encoding: 'utf8' });
+            assert.equal(fit.status, 0, fit.stderr || fit.stdout);
+        }
+
+        for (let index = 1; index <= 24; index++) {
+            await post(index % 2 ? `Coast and sea photography ${index}` : `PostgreSQL indexing and databases ${index}`, index);
+        }
+        const fresh = await post('New camera photos from the coast and the ocean', 0);
+        const restricted = await post('Followers only', 0, 'followers');
+        ranker = spawn(python, ['-B', path.join(source, 'recommendation/serve_recommendation.py'), 'serve',
+            '--bundle', bundle, '--als-dir', alsDirectory, '--port', String(servicePort)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+        let model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker);
+        assert.equal(model.als_ready, !managed);
+        backend = spawn(process.execPath, ['src/app.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+        const host = `http://127.0.0.1:${port}`;
+        await waitForHealth(host + '/health', backend);
+        const token = id => jwt.sign({ userInfo: { id } }, env.ACCESS_TOKEN_CODE);
+        const request = (url, id = viewer, method = 'GET', body) => fetch(host + '/v1/api' + url, {
+            method, headers: { Authorization: 'Bearer ' + token(id), 'Content-Type': 'application/json' },
+            body: body && JSON.stringify(body),
+        });
+        const get = async (page = 1, feedId) => {
+            const response = await request(`/post/recommended?page=${page}&limit=10${feedId ? '&feedId=' + feedId : ''}`);
+            assert.equal(response.status, 200, await response.clone().text());
+            return response.json();
+        };
+        const cold = await get();
+        assert.equal(cold.algorithm, 'newest-public');
+        assert.equal(cold.postsList[0]._id, fresh);
+        assert.equal(cold.postsList.length, 10);
+        assert(!cold.postsList.some(post => post._id === restricted));
+        await like(viewer, history[0]);
+        await like(viewer, history[1]);
+        assert.equal((await get()).algorithm, 'newest-public');
+        await like(viewer, history[2]);
+        if (managed) {
+            assert.match((await get()).algorithm, /-embedding$/);
+            model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker, status => status.als_ready);
+        }
+
+        async function readFeed() {
+            const first = await get();
+            assert.equal(first.algorithm, model.model_version);
+            assert.equal(first.postsList.length, 10);
+            const second = await get(2, first.pagination.feedId);
+            assert.equal(second.postsList.length, 10);
+            const third = await get(3, first.pagination.feedId);
+            const all = [...first.postsList, ...second.postsList, ...third.postsList];
+            assert.equal(new Set(all.map(post => post._id)).size, all.length);
+            assert(!all.some(post => post._id === restricted || history.includes(post._id)));
+            return { first, second, all };
+        }
+        const before = await readFeed();
+        const als = result => result.all.find(post => post._id === fresh)?.recommendation;
+        assert.equal(als(before)?.alsScore, 0);
+        assert.equal(als(before)?.alsAvailable, false);
+        assert(before.all.find(post => post._id === warm)?.recommendation.alsAvailable);
+
+        assert.equal((await request('/like/create-like-post', liker, 'POST', { postId: fresh })).status, 201);
+        assert.equal(als(await readFeed())?.alsAvailable, true);
+        assert.equal((await request('/like/delete-like-post', liker, 'DELETE', { postId: fresh })).status, 200);
+        assert.equal(als(await readFeed())?.alsAvailable, false);
+
+        const hidden = before.second.postsList[0]._id;
+        await client.query('UPDATE posts SET hidden=true WHERE id=$1', [hidden]);
+        const secondAgain = await get(2, before.first.pagination.feedId);
+        assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.slice(1).map(post => post._id));
+        const foreign = await request('/post/recommended?page=2&feedId=' + before.first.pagination.feedId, liker);
+        assert.equal(foreign.status, 409);
+
+        if (managed) {
+            const persisted = async () => (await client.query(
+                'SELECT created_at, md5(factors) AS factor_checksum FROM recommendation_als_checkpoints',
+            )).rows;
+            const firstFit = await persisted();
+            assert.equal(firstFit.length, 1);
+            await Promise.all([stop(backend), stop(ranker)]);
+            const restored = path.join(scratch, 'after-restart');
+            const restartEnv = { ...env, RECOMMENDATION_ALS_DIR: restored };
+            ranker = spawn(python, ['-B', path.join(source, 'recommendation/serve_recommendation.py'), '--bundle', bundle,
+                '--port', String(servicePort)], { env: restartEnv, stdio: ['ignore', 'ignore', 'pipe'] });
+            assert.equal((await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker)).als_ready, false);
+            backend = spawn(process.execPath, ['src/app.js'], { env: restartEnv, stdio: ['ignore', 'ignore', 'pipe'] });
+            await waitForHealth(host + '/health', backend);
+            await get();
+            const loaded = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker, status => status.als_ready);
+            assert.equal(loaded.model_version, model.model_version);
+            assert.deepEqual(await persisted(), firstFit);
+        }
+        await stop(ranker);
+        assert.equal((await get()).algorithm, 'newest-public');
+    } finally {
+        await Promise.all([stop(backend), stop(ranker)]);
+        if (client) await client.end();
+        if (created) await admin.query(`DROP DATABASE "${database}" WITH (FORCE)`);
+        await admin.end();
+        const resolved = await realpath(scratch);
+        if (path.dirname(resolved) === await realpath(tmpdir())) await rm(resolved, { recursive: true, force: true });
+    }
+});

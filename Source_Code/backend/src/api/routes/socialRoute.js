@@ -14,7 +14,8 @@ const validated = (schema, data) => { const { value, error } = schema.validate(d
 const router = Router();
 router.get('/search', optionalJWT, wrap(req => require('../services/searchService').search(req.currentUser?.id,
     validated(Joi.object({ q: Joi.string().trim().min(1).max(120).required(), scope: Joi.string().valid('users', 'posts').default('users'), page: Joi.number().integer().min(1).max(10000).default(1), limit: Joi.number().integer().min(1).max(20).default(10) }), req.query))));
-router.get('/post/recommended', verifyJWT, wrap(req => require('../services/recommendationService').getRecommended(req.currentUser.id, validated(require('../validations/postValidation').feedQuerySchema, req.query))));
+const recommendationQuery = require('../validations/postValidation').feedQuerySchema.keys({ feedId: Joi.string().uuid() });
+router.get('/post/recommended', verifyJWT, wrap(req => require('../services/recommendationService').getRecommended(req.currentUser.id, validated(recommendationQuery, req.query))));
 router.post('/post/:postId/save', verifyJWT, wrap(req => s.save(req.currentUser.id, req.params.postId, true)));
 router.delete('/post/:postId/save', verifyJWT, wrap(req => s.save(req.currentUser.id, req.params.postId, false)));
 router.post('/post/:postId/interaction', verifyJWT, wrap(async (req) => {

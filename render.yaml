@@ -2,6 +2,7 @@ services:
   - type: web
     name: instagram-4-0-demo
     runtime: docker
+    branch: main
     plan: free
     region: singapore
     dockerfilePath: ./deploy/Render.Dockerfile

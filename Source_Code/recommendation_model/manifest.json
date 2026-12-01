@@ -1,0 +1,43 @@
+{
+  "dataset": "zenodo:14669616",
+  "encoder": {
+    "dimensions": 384,
+    "filename": "model_qint8_avx512_vnni.onnx",
+    "max_length": 128,
+    "model": "intfloat/multilingual-e5-small",
+    "prefix": "query: ",
+    "revision": "6a0d452a575215f80b8f66276dd4ee5d504942c6",
+    "sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+    "tokenizer_sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    "variant": "int8"
+  },
+  "files": {
+    "als/als.npz": "5c0977773f727c1f493324acd3df49f666b544f0cfaa73fb592c98a18c7e25a9",
+    "als/anchors.npy": "9c3e17217a6f11957120a8fa4729b3402a4a672788d0909404ac5945ac1d07d9",
+    "als/id_maps.npz": "28fc32f9cd66184944c77b7e43c0d25343e771f09aa82127d6b8e55d92d3554d",
+    "encoder/model_qint8_avx512_vnni.onnx": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+    "encoder/tokenizer.json": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    "hybrid/__init__.py": "b5552cad7acad83bac2346e0e9d3963e9994439ca70631bfd34052aae224eb02",
+    "hybrid/encoder.py": "5053ac29dd0f7adf68d9d0c431438933f3cd63cf5262bdb288a9afc4a74e0fbc",
+    "hybrid/inference.py": "b1d01533b4de7c790e897991713eabcdd0e76cf4dd87a05f6ff18b0ad458ab18",
+    "hybrid/scoring.py": "f108c63841cf60adf93842c4dd0f3edc4d7012c9bdefb976931354e7d50a5268",
+    "provenance.json": "817069b71f948f96c19b42a89c33fae754a26685ee09bb3f238fa6a19c3f29d4",
+    "requirements.txt": "2ba1995dec07353bb8a81f112534be2f2c2b1bc270ea224e6485375d292cdadd",
+    "test.json": "0436c98f43453996f160ad7653a22685cf960130208ed45180bb4fbbed861813",
+    "validation.json": "45402d0208bd3a9a13d525ec3b78744a53c99fd8d4ecc175199def4730a6d52b"
+  },
+  "format": 2,
+  "id_namespace": "bluesky_v3",
+  "model_version": "hybrid-e08770b8356b0644",
+  "ranking": {
+    "als_item_policy": "active_likers_with_frozen_als_base",
+    "als_weight": 0.25,
+    "candidate_limit": 1000,
+    "candidate_policy": "up_to_one_quarter_popular_from_train_and_recent",
+    "embedding_weight": 0.75,
+    "history_limit": 20,
+    "k": 10,
+    "min_likes": 3,
+    "normalization": "candidate_minmax_missing_zero"
+  }
+}
