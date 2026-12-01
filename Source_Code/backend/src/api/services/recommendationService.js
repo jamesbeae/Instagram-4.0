@@ -1,37 +1,184 @@
-const { Op } = require('sequelize');
-const { Post, Follow, Interaction } = require('../../database/models');
+const { randomUUID } = require('node:crypto');
+const { Op, QueryTypes, literal } = require('sequelize');
+const { sequelize, Post, Like, User } = require('../../database/models');
+const access = require('./accessService');
 const social = require('./socialService');
-const config = require('../../config/recommendation-weights.json');
-// Copying a post URL is tracked for creator analytics, but is not a preference signal.
-const weights = exports.weights = { VIEW: 1, LIKE: 3, COMMENT: 4, SAVE: 5, SHARE: 0, FOLLOW: 4 };
-const terms = text => new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter(t => !['the', 'and', 'this', 'with', 'your', 'from', 'that'].includes(t)));
-// A deterministic, explainable hybrid baseline. No external user identities are mixed into the live database.
-exports.rank = (posts, events, followed, userId, now = Date.now()) => {
-    const byId = new Map(posts.map(p => [p.id, p]));
-    const author = new Map(), interests = new Map();
-    for (const event of events) {
-        const post = byId.get(event.postId), weight = (weights[event.type] || 0) * Math.exp(-Math.max(0, now - new Date(event.createdAt)) / 86400000 / 30);
-        if (post) {
-            author.set(post.userId, (author.get(post.userId) || 0) + weight);
-            for (const t of terms(post.content))
-                interests.set(t, (interests.get(t) || 0) + weight);
-        }
-        if (event.type === 'FOLLOW' && event.targetUserId)
-            author.set(event.targetUserId, (author.get(event.targetUserId) || 0) + weight);
+const { scheduleProjectAls } = require('./recommendationCheckpoint');
+
+const newest = [['createdAt', 'DESC'], ['id', 'DESC']];
+const postFields = ['id', 'content', 'createdAt', 'visibility'];
+const snapshots = new Map();
+const snapshotLifetime = 15 * 60 * 1000;
+const inferenceTimeout = Number(process.env.RECOMMENDATION_RANK_TIMEOUT_MS) || 20000;
+
+function remember(userId, limit, snapshot) {
+    const now = Date.now();
+    for (const [key, entry] of snapshots) {
+        if (entry.expires <= now) snapshots.delete(key);
     }
-    const maxInterest = Math.max(1, ...interests.values());
-    return posts.map(p => {
-        const topic = [...terms(p.content)].reduce((sum, t) => sum + (interests.get(t) || 0) / maxInterest, 0) / Math.max(1, terms(p.content).size);
-        const age = Math.max(0, now - new Date(p.createdAt)) / 86400000;
-        const score = 2 * (followed.has(p.userId) ? 1 : 0) + config.authorAffinityWeight * Math.log1p(author.get(p.userId) || 0) + 2 * topic + Math.log1p((p.likes || []).length + 2 * (p.comments || []).length) * 0.3 + Math.exp(-age / 7) - (p.userId === userId ? 0.5 : 0);
-        return { post: p, score, reason: followed.has(p.userId) ? 'From someone you follow' : topic > 0 ? 'Based on your interests' : 'Popular or recent content' };
-    }).sort((a, b) => b.score - a.score || String(a.post.id).localeCompare(String(b.post.id)));
+    if (snapshots.size >= 500) snapshots.delete(snapshots.keys().next().value);
+    const feedId = randomUUID();
+    const entry = { ...snapshot, feedId, userId, limit, expires: now + snapshotLifetime };
+    snapshots.set(feedId, entry);
+    return entry;
+}
+
+async function modelRequest(path, body) {
+    const base = (process.env.RECOMMENDATION_SERVICE_URL || 'http://127.0.0.1:8010').replace(/\/$/, '');
+    const headers = {};
+    if (process.env.RECOMMENDATION_SERVICE_TOKEN) headers.Authorization = 'Bearer ' + process.env.RECOMMENDATION_SERVICE_TOKEN;
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(base + path, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(body ? inferenceTimeout : 1500),
+    });
+    if (!response.ok) throw new Error(`Recommendation model returned HTTP ${response.status}`);
+    return response.json();
+}
+
+exports.health = async () => {
+    try {
+        const info = await modelRequest('/health');
+        return { status: 'ready', als: info.als_ready ? 'ready' : 'waiting_for_checkpoint' };
+    } catch {
+        return { status: 'unavailable' };
+    }
 };
-exports.getRecommended = async (userId, { page = 1, limit = 10 }) => {
-    const models = await Post.findAll({ where: { ...require("./accessService").visibleWhere(userId), kind: "POST", userId: { [Op.ne]: userId } }, include: social.includes, order: [['createdAt', 'DESC']], limit: 1000 });
-    const posts = models.map(p => p.get({ plain: true }));
-    const events = (await Interaction.findAll({ where: { userId, createdAt: { [Op.gte]: new Date(Date.now() - 90 * 86400000) } }, order: [['createdAt', 'DESC']], limit: 5000 })).map(e => e.get({ plain: true }));
-    const followed = new Set((await Follow.findAll({ where: { followerId: userId } })).map(f => f.followingId));
-    const ranked = exports.rank(posts, events, followed, userId);
-    return { status: 200, postsList: ranked.slice((page - 1) * limit, page * limit).map(r => ({ ...social.postJSON(r.post, userId), recommendation: { score: r.score, reason: r.reason } })), pagination: { page, limit, total: ranked.length, totalPages: Math.ceil(ranked.length / limit) }, algorithm: 'hybrid-baseline-v1' };
+
+function viewerLikePredicate(userId) {
+    return 'EXISTS (SELECT 1 FROM likes l WHERE l.post_id="Post"."id" AND l.user_id=' + sequelize.escape(userId) + ')';
+}
+
+async function viewerLikes(userId) {
+    const user = sequelize.escape(userId);
+    return Post.findAll({
+        where: { kind: 'POST', [Op.and]: [access.visibleWhere(userId), literal(viewerLikePredicate(userId))] },
+        attributes: postFields,
+        order: [[literal('(SELECT max(l.created_at) FROM likes l WHERE l.post_id="Post"."id" AND l.user_id=' + user + ')'), 'DESC'], ['id', 'DESC']],
+        limit: 20,
+        raw: true,
+    });
+}
+
+async function modelInput(userId, history, info) {
+    const anchorIds = Array.isArray(info.anchor_ids) ? info.anchor_ids.slice(0, 1000).filter(id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) : [];
+    const limit = Math.min(1000, Math.max(10, Number(info.candidate_limit) || 1000));
+    const where = { kind: 'POST', userId: { [Op.ne]: userId }, [Op.and]: [access.visibleWhere(userId), literal('NOT ' + viewerLikePredicate(userId))] };
+    const candidates = await Post.findAll({ where, attributes: postFields, order: newest, limit, raw: true });
+    const seen = new Set(candidates.map(post => post.id));
+    const missingAnchors = anchorIds.filter(id => !seen.has(id));
+    if (missingAnchors.length) {
+        candidates.push(...await Post.findAll({
+            where: { ...where, id: { [Op.in]: missingAnchors } }, attributes: postFields, raw: true,
+        }));
+    }
+    const likes = new Map();
+    const histories = Object.create(null);
+    if (info.als_ready && candidates.length) {
+        const rows = await Like.findAll({
+            where: { postId: { [Op.in]: [...candidates, ...history].map(post => post.id) } },
+            include: [{ model: User, as: 'user', attributes: [], required: true, where: { disabled: false } }],
+            attributes: ['userId', 'postId'],
+            raw: true,
+        });
+        const likers = new Set();
+        for (const { userId: liker, postId } of rows) {
+            if (!likes.has(postId)) likes.set(postId, []);
+            likes.get(postId).push(liker);
+            likers.add(liker);
+        }
+        if (likers.size) {
+            const rows = await sequelize.query(`
+                SELECT user_id AS "userId", post_id AS "postId"
+                FROM (
+                    SELECT l.user_id, l.post_id,
+                           row_number() OVER (PARTITION BY l.user_id ORDER BY l.created_at DESC, l.post_id DESC) AS position
+                    FROM likes l JOIN posts p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
+                    WHERE l.user_id = ANY($likers::uuid[]) AND p.kind='POST' AND p.visibility='public'
+                      AND NOT p.hidden AND NOT author.disabled AND (p.expires_at IS NULL OR p.expires_at > now())
+                ) history WHERE position <= 20
+            `, { bind: { likers: [...likers] }, type: QueryTypes.SELECT });
+            for (const { userId: liker, postId } of rows) (histories[liker] ??= []).push(postId);
+        }
+    }
+    const serialize = post => ({
+        id: post.id, text: post.content ?? '', published_minute: Math.floor(new Date(post.createdAt).getTime() / 60000),
+        visibility: post.visibility, liker_ids: likes.get(post.id) ?? [],
+    });
+    return { liked_posts: history.map(serialize), candidates: candidates.map(serialize), liker_histories: histories };
+}
+
+async function makeSnapshot(userId) {
+    const asOf = new Date();
+    const history = await viewerLikes(userId);
+    if (history.length < 3) return { asOf };
+    let info;
+    try {
+        info = await modelRequest('/health');
+    } catch {
+        return { asOf, fallback: true };
+    }
+    const payload = await modelInput(userId, history, info);
+    if (!payload.candidates.length) {
+        if (!info.als_ready) scheduleProjectAls(true);
+        return { asOf };
+    }
+    let result;
+    try {
+        result = await modelRequest('/rank', payload);
+    } catch {
+        return { asOf, fallback: true };
+    } finally {
+        if (!info.als_ready) scheduleProjectAls(true);
+    }
+    if (result.source !== 'hybrid' || !Array.isArray(result.recommendations)) return { asOf, fallback: true };
+    const eligible = new Set(payload.candidates.map(post => post.id));
+    const ranking = [];
+    for (const record of result.recommendations) {
+        if (record && Number.isFinite(record.score) && eligible.delete(record.post_id)) ranking.push(record);
+    }
+    return ranking.length ? { ranking, modelVersion: result.model_version } : { asOf, fallback: true };
+}
+
+function response(snapshot, page, limit, total, postsList) {
+    return {
+        status: 200, postsList,
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit), feedId: snapshot.feedId },
+        algorithm: snapshot.ranking ? snapshot.modelVersion : 'newest-public',
+        ...(snapshot.fallback && { fallback: true }),
+    };
+}
+
+exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }) => {
+    let snapshot;
+    if (page > 1 && feedId) {
+        snapshot = snapshots.get(feedId);
+        if (!snapshot || snapshot.expires <= Date.now() || snapshot.userId !== userId || snapshot.limit !== limit) {
+            return { status: 409, code: 'FEED_EXPIRED', message: 'Refresh the feed to continue.' };
+        }
+    } else {
+        snapshot = remember(userId, limit, await makeSnapshot(userId));
+    }
+    const offset = (page - 1) * limit;
+    if (!snapshot.ranking) {
+        const { count, rows } = await Post.findAndCountAll({
+            where: { ...access.visibleWhere(), kind: 'POST', visibility: 'public', createdAt: { [Op.lte]: snapshot.asOf } },
+            include: social.includes, distinct: true, order: newest, limit, offset,
+        });
+        return response(snapshot, page, limit, count, rows.map(row => social.postJSON(row, userId)));
+    }
+
+    const order = snapshot.ranking.slice(offset, offset + limit);
+    const rows = order.length ? await Post.findAll({
+        where: { ...access.visibleWhere(userId), kind: 'POST', id: { [Op.in]: order.map(item => item.post_id) } },
+        include: social.includes,
+    }) : [];
+    const byId = new Map(rows.map(row => [row.id, row]));
+    const postsList = order.filter(item => byId.has(item.post_id)).map(item => ({
+        ...social.postJSON(byId.get(item.post_id), userId),
+        recommendation: { score: item.score, alsScore: item.als_score, alsAvailable: item.als_available },
+    }));
+    return response(snapshot, page, limit, snapshot.ranking.length, postsList);
 };

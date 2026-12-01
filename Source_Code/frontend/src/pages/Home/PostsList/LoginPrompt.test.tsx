@@ -5,7 +5,7 @@ import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import UnsavedChangesProvider from '../../../components/UnsavedChanges';
-import authSlice from '../../../lib/redux/authSlice';
+import authSlice, { authActions } from '../../../lib/redux/authSlice';
 import postsListSlice from '../../../lib/redux/postsListSlice';
 import loginService from '../../../services/loginService';
 import PostsList from '.';
@@ -59,4 +59,21 @@ it('opens a styled login prompt for a guest and continues to For you after login
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(login).toHaveBeenCalledWith({ email: 'member@example.com', password: 'secret' });
     await waitFor(() => expect(http.get).toHaveBeenCalledWith('/post/recommended', { params: { page: 1, limit: 10 } }));
+});
+
+it('loads the next ten For you ranks from the same feed and keeps an empty page in that feed', async () => {
+    http.get
+        .mockResolvedValueOnce({ data: { postsList: [], pagination: { totalPages: 2, feedId: 'stable-feed' } } })
+        .mockResolvedValueOnce({ data: { postsList: [], pagination: { totalPages: 2, feedId: 'stable-feed' } } });
+    const store = configureStore({ reducer: { authSlice: authSlice.reducer, postsListSlice: postsListSlice.reducer } });
+    store.dispatch(authActions.loggedIn({ userInfo: { _id: 'member-id', email: 'member@example.com' }, accessToken: 'token' }));
+    const router = createMemoryRouter([{ element: <UnsavedChangesProvider />, children: [{ path: '/', element: <PostsList /> }] }]);
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(http.get).toHaveBeenLastCalledWith('/post/recommended', {
+        params: { page: 2, limit: 10, feedId: 'stable-feed' },
+    }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument());
+    expect(http.get).toHaveBeenCalledTimes(2);
 });
