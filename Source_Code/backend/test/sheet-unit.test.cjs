@@ -1,4 +1,8 @@
 // Exact workbook IDs keep execution evidence traceable to the supplied Unit_Test.
+process.env.NODE_ENV = 'test';
+process.env.CLOUDINARY_CLOUD_NAME = '';
+process.env.CLOUDINARY_API_KEY = '';
+process.env.CLOUDINARY_API_SECRET = '';
 const { test, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');

@@ -1,0 +1,88 @@
+
+ RUN  v0.34.6 /repo/Source_Code/frontend
+
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+ ✓ src/components/SideBar/Search/Search.test.tsx  (6 tests) 2237ms
+ ✓ src/components/SideBar/CreatePost/CreatePostModal.test.tsx  (1 test) 1239ms
+ ✓ src/pages/Home/PostsList/LoginPrompt.test.tsx  (3 tests) 389ms
+ ✓ src/pages/AdminDashboard.test.tsx  (1 test) 388ms
+ ✓ src/pages/Message/ChatUserList/ChatUserList.test.tsx  (1 test) 277ms
+ ✓ src/pages/Login/LoginForm.test.tsx  (2 tests) 254ms
+ ✓ src/pages/Discover.test.tsx  (3 tests) 266ms
+ ✓ src/components/PostActions.test.tsx  (5 tests) 245ms
+ ✓ src/pages/Settings.test.tsx  (2 tests) 263ms
+ ✓ src/pages/CreatorAnalytics.test.tsx  (2 tests) 131ms
+ ✓ src/components/PostManagement.test.tsx  (5 tests) 112ms
+ ✓ src/components/SideBar/SidebarPanel.test.tsx  (1 test) 105ms
+ ✓ src/components/Comments.test.tsx  (6 tests) 98ms
+ ✓ src/components/UnsavedChanges/UnsavedChanges.test.tsx  (3 tests) 125ms
+ ✓ src/pages/Home/PostsList/Fallback.test.tsx  (4 tests) 92ms
+ ✓ src/pages/Signup/SignUpForm.test.tsx  (5 tests) 45ms
+ ✓ src/components/Theme/AppearanceSettings.test.tsx  (1 test) 24ms
+ ✓ src/pages/Home/RightSide/Suggested.test.tsx  (2 tests) 27ms
+ ✓ src/pages/Message/Chatbox/ChatBoxList/MessageBubble.test.tsx  (2 tests) 14ms
+ ✓ src/services/loginService.test.ts  (2 tests) 3ms
+
+ Test Files  20 passed (20)
+      Tests  57 passed (57)
+   Start at  12:00:56
+   Duration  97.34s (transform 7.83s, setup 6.67s, collect 28.75s, tests 6.33s, environment 35.83s, prepare 3.20s)
+
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+> frontend-vite@0.0.0 build
+> tsc && vite build
+
+vite v4.5.0 building for production...
+transforming...
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 409 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                              1.33 kB │ gzip:   0.63 kB
+dist/assets/default-avatar-051f6dbc.png     10.06 kB
+dist/assets/index-6d2086db.css               0.99 kB │ gzip:   0.42 kB
+dist/assets/index-d7a85c85.css               1.62 kB │ gzip:   0.68 kB
+dist/assets/AdminLogin-4503e87c.css          1.72 kB │ gzip:   0.66 kB
+dist/assets/CreatorAnalytics-560e05ea.css    2.92 kB │ gzip:   0.87 kB
+dist/assets/index-63689134.css               3.31 kB │ gzip:   1.20 kB
+dist/assets/Settings-2fc8cb2b.css            3.52 kB │ gzip:   1.12 kB
+dist/assets/index-e234c8d2.css               6.32 kB │ gzip:   1.82 kB
+dist/assets/AdminDashboard-370e4af4.css      7.20 kB │ gzip:   1.97 kB
+dist/assets/Discover-b2543ce3.css            9.40 kB │ gzip:   2.68 kB
+dist/assets/index-af6c66e2.css              80.43 kB │ gzip:  18.20 kB
+dist/assets/index-5a4e88b6.js                0.26 kB │ gzip:   0.21 kB
+dist/assets/index-deea27e3.js                0.32 kB │ gzip:   0.25 kB
+dist/assets/userService-9dbd33b1.js          0.35 kB │ gzip:   0.23 kB
+dist/assets/index-8c399e93.js                0.36 kB │ gzip:   0.27 kB
+dist/assets/AdminLogin-1af3ecc4.js           0.57 kB │ gzip:   0.37 kB
+dist/assets/index-8105a55c.js                0.61 kB │ gzip:   0.34 kB
+dist/assets/PostPage-75705cd4.js             1.25 kB │ gzip:   0.62 kB
+dist/assets/PasswordRecovery-5f55fbec.js     1.61 kB │ gzip:   0.86 kB
+dist/assets/Workspace-4c7fa2d2.js            2.29 kB │ gzip:   1.11 kB
+dist/assets/index-712bc520.js                3.55 kB │ gzip:   1.64 kB
+dist/assets/CreatorAnalytics-2e15bc9c.js     4.13 kB │ gzip:   1.66 kB
+dist/assets/index-190e8fa5.js                4.27 kB │ gzip:   1.79 kB
+dist/assets/Settings-c90ae918.js             4.94 kB │ gzip:   1.58 kB
+dist/assets/index-274cbbbf.js               10.09 kB │ gzip:   4.11 kB
+dist/assets/index-8d3f7ff9.js               12.00 kB │ gzip:   4.34 kB
+dist/assets/Discover-514c6bbd.js            12.34 kB │ gzip:   4.66 kB
+dist/assets/AdminDashboard-f8bff37e.js      14.73 kB │ gzip:   4.66 kB
+dist/assets/index-4558ef36.js               18.14 kB │ gzip:   6.43 kB
+dist/assets/module-dc31d0ce.js              76.97 kB │ gzip:  27.70 kB
+dist/assets/native-edcedb22.js             375.68 kB │ gzip:  80.75 kB
+dist/assets/index-31bc43db.js              649.57 kB │ gzip: 204.19 kB
+
+(!) Some chunks are larger than 500 kBs after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 28.90s

@@ -1,0 +1,732 @@
+TAP version 13
+# Subtest: PostgreSQL APIs and authenticated Socket.IO
+    # Subtest: merged post editing preserves ownership and updates displayed media
+    ok 1 - merged post editing preserves ownership and updates displayed media
+      ---
+      duration_ms: 101.542103
+      type: 'test'
+      ...
+    # Subtest: merged avatar upload validates, persists and serves a public profile image
+    ok 2 - merged avatar upload validates, persists and serves a public profile image
+      ---
+      duration_ms: 86.546626
+      type: 'test'
+      ...
+    # Subtest: typing rejects revoked and disabled socket sessions
+    ok 3 - typing rejects revoked and disabled socket sessions
+      ---
+      duration_ms: 1052.289571
+      type: 'test'
+      ...
+    # Subtest: search validates input and returns only matching permitted content
+    ok 4 - search validates input and returns only matching permitted content
+      ---
+      duration_ms: 140.399169
+      type: 'test'
+      ...
+    # Subtest: cancelled interactions keep exactly one event per actual state change
+    ok 5 - cancelled interactions keep exactly one event per actual state change
+      ---
+      duration_ms: 187.671994
+      type: 'test'
+      ...
+    # Subtest: relation lists and all private-post endpoints enforce membership
+    ok 6 - relation lists and all private-post endpoints enforce membership
+      ---
+      duration_ms: 611.28858
+      type: 'test'
+      ...
+    # Subtest: Stories expire, Reels filter video, uploads validate and clean up
+    ok 7 - Stories expire, Reels filter video, uploads validate and clean up
+      ---
+      duration_ms: 307.278712
+      type: 'test'
+      ...
+    # Subtest: public browsing and comment replies respect post visibility
+    ok 8 - public browsing and comment replies respect post visibility
+      ---
+      duration_ms: 456.319125
+      type: 'test'
+      ...
+    # Subtest: bootstraps one admin from the operator CLI and enables normal admin login
+    ok 9 - bootstraps one admin from the operator CLI and enables normal admin login
+      ---
+      duration_ms: 3443.045627
+      type: 'test'
+      ...
+    # Subtest: roles, analytics and moderation cannot be invoked by ordinary users
+    ok 10 - roles, analytics and moderation cannot be invoked by ordinary users
+      ---
+      duration_ms: 668.944979
+      type: 'test'
+      ...
+    # Subtest: profile updates retain roles and admin audit endpoints enforce permissions
+    ok 11 - profile updates retain roles and admin audit endpoints enforce permissions
+      ---
+      duration_ms: 102.282926
+      type: 'test'
+      ...
+    # Subtest: publishing without captions separates Reels and enforces one video
+    ok 12 - publishing without captions separates Reels and enforces one video
+      ---
+      duration_ms: 92.735815
+      type: 'test'
+      ...
+    # Subtest: group membership follows eligible accounts and is revoked on unfollow
+    ok 13 - group membership follows eligible accounts and is revoked on unfollow
+      ---
+      duration_ms: 262.141746
+      type: 'test'
+      ...
+    # Subtest: date filters, concurrent duplicate reports and audited moderation work
+    ok 14 - date filters, concurrent duplicate reports and audited moderation work
+      ---
+      duration_ms: 330.034247
+      type: 'test'
+      ...
+    # Subtest: password recovery is single-use and revokes existing sessions
+    ok 15 - password recovery is single-use and revokes existing sessions
+      ---
+      duration_ms: 1314.592974
+      type: 'test'
+      ...
+    1..15
+ok 1 - PostgreSQL APIs and authenticated Socket.IO
+  ---
+  duration_ms: 16658.045037
+  type: 'test'
+  ...
+# Subtest: Workbook system and security cases
+    # Subtest: SEC-001 / SYS-AUTH-004 / SYS-SECURITY-003 signup rejects client role assignment
+    ok 1 - SEC-001 / SYS-AUTH-004 / SYS-SECURITY-003 signup rejects client role assignment
+      ---
+      duration_ms: 11.625367
+      type: 'test'
+      ...
+    # Subtest: SEC-002 / SYS-AUTH-001 / SYS-PROFILE-001 hash and serializers
+    ok 2 - SEC-002 / SYS-AUTH-001 / SYS-PROFILE-001 hash and serializers
+      ---
+      duration_ms: 440.269228
+      type: 'test'
+      ...
+    # Subtest: SYS-AUTH-002 / SYS-AUTH-003 signup required fields and conflicts
+    ok 3 - SYS-AUTH-002 / SYS-AUTH-003 signup required fields and conflicts
+      ---
+      duration_ms: 26.327563
+      type: 'test'
+      ...
+    # Subtest: SEC-003 / SYS-SECURITY-002 missing malformed expired forged JWT
+    ok 4 - SEC-003 / SYS-SECURITY-002 missing malformed expired forged JWT
+      ---
+      duration_ms: 11.979993
+      type: 'test'
+      ...
+    # Subtest: SEC-004 / SYS-AUTH-007 logout revokes access and refresh
+    ok 5 - SEC-004 / SYS-AUTH-007 logout revokes access and refresh
+      ---
+      duration_ms: 379.631007
+      type: 'test'
+      ...
+    # Subtest: SYS-AUTH-005 / SYS-AUTH-006 roles login and disabled credentials
+    ok 6 - SYS-AUTH-005 / SYS-AUTH-006 roles login and disabled credentials
+      ---
+      duration_ms: 1907.234311
+      type: 'test'
+      ...
+    # Subtest: SEC-006 invalid and replaced refresh cookies
+    ok 7 - SEC-006 invalid and replaced refresh cookies
+      ---
+      duration_ms: 13.300992
+      type: 'test'
+      ...
+    # Subtest: SEC-008 / SYS-ADMIN-004 / SYS-STATS-004 admin routes enforce all roles
+    ok 8 - SEC-008 / SYS-ADMIN-004 / SYS-STATS-004 admin routes enforce all roles
+      ---
+      duration_ms: 112.956523
+      type: 'test'
+      ...
+    # Subtest: SEC-009 / SYS-POST-004 / SYS-SECURITY-001 post ownership
+    ok 9 - SEC-009 / SYS-POST-004 / SYS-SECURITY-001 post ownership
+      ---
+      duration_ms: 59.306722
+      type: 'test'
+      ...
+    # Subtest: SEC-010 / SYS-POST-006 / SYS-POST-007 / SYS-PROFILE-007 / SYS-FEED-004 ACL across guest follower member and owner
+    ok 10 - SEC-010 / SYS-POST-006 / SYS-POST-007 / SYS-PROFILE-007 / SYS-FEED-004 ACL across guest follower member and owner
+      ---
+      duration_ms: 176.252842
+      type: 'test'
+      ...
+    # Subtest: SEC-012 / SYS-REL-005 / SYS-REL-006 foreign group edits and membership eligibility
+    ok 11 - SEC-012 / SYS-REL-005 / SYS-REL-006 foreign group edits and membership eligibility
+      ---
+      duration_ms: 57.064955
+      type: 'test'
+      ...
+    # Subtest: SEC-013 / SYS-PROFILE-003 profile ID role status injection
+    ok 12 - SEC-013 / SYS-PROFILE-003 profile ID role status injection
+      ---
+      duration_ms: 30.301359
+      type: 'test'
+      ...
+    # Subtest: SEC-014 / SYS-INTERACT-005 denied interactions have no side effects
+    ok 13 - SEC-014 / SYS-INTERACT-005 denied interactions have no side effects
+      ---
+      duration_ms: 62.35665
+      type: 'test'
+      ...
+    # Subtest: SEC-015 / SYS-REL-002 / SYS-REL-003 follow actor self missing and disabled target
+    ok 14 - SEC-015 / SYS-REL-002 / SYS-REL-003 follow actor self missing and disabled target
+      ---
+      duration_ms: 77.91311
+      type: 'test'
+      ...
+    # Subtest: SEC-016 notification recipient isolation
+    ok 15 - SEC-016 notification recipient isolation
+      ---
+      duration_ms: 38.010234
+      type: 'test'
+      ...
+    # Subtest: SEC-018 / SYS-MESSAGING-005 socket auth and revocation
+    ok 16 - SEC-018 / SYS-MESSAGING-005 socket auth and revocation
+      ---
+      duration_ms: 437.196999
+      type: 'test'
+      ...
+    # Subtest: SEC-019 / SYS-MESSAGING-003 / SYS-SECURITY-008 sender spoofing and non mutual recipient denied
+    ok 17 - SEC-019 / SYS-MESSAGING-003 / SYS-SECURITY-008 sender spoofing and non mutual recipient denied
+      ---
+      duration_ms: 30.304459
+      type: 'test'
+      ...
+    # Subtest: SYS-MESSAGING-001 / SYS-MESSAGING-002 / SYS-MESSAGING-004 / SYS-MESSAGING-007 / SEC-017 mutual message realtime history read ownership
+    ok 18 - SYS-MESSAGING-001 / SYS-MESSAGING-002 / SYS-MESSAGING-004 / SYS-MESSAGING-007 / SEC-017 mutual message realtime history read ownership
+      ---
+      duration_ms: 520.011174
+      type: 'test'
+      ...
+    # Subtest: SEC-020 / SYS-SECURITY-009 CORS credential allowlist
+    ok 19 - SEC-020 / SYS-SECURITY-009 CORS credential allowlist
+      ---
+      duration_ms: 4.334523
+      type: 'test'
+      ...
+    # Subtest: SEC-021 / SYS-PROFILE-006 / SYS-SECURITY-005 literal search and admin search
+    ok 20 - SEC-021 / SYS-PROFILE-006 / SYS-SECURITY-005 literal search and admin search
+      ---
+      duration_ms: 77.554983
+      type: 'test'
+      ...
+    # Subtest: SEC-023 / SYS-SECURITY-007 MIME corrupt oversize paths leave no orphan
+    ok 21 - SEC-023 / SYS-SECURITY-007 MIME corrupt oversize paths leave no orphan
+      ---
+      duration_ms: 424.33354
+      type: 'test'
+      ...
+    # Subtest: SEC-011 / SYS-REL-004 / SYS-REL-007 / SYS-REL-008 / SYS-POST-008 / SYS-SECURITY-004 private media and revoked group access
+    ok 22 - SEC-011 / SYS-REL-004 / SYS-REL-007 / SYS-REL-008 / SYS-POST-008 / SYS-SECURITY-004 private media and revoked group access
+      ---
+      duration_ms: 201.1784
+      type: 'test'
+      ...
+    # Subtest: SEC-024 / SYS-ADMIN-009 admin cannot change own access
+    ok 23 - SEC-024 / SYS-ADMIN-009 admin cannot change own access
+      ---
+      duration_ms: 38.815994
+      type: 'test'
+      ...
+    # Subtest: SEC-025 / SYS-ADMIN-001 / SYS-ADMIN-002 / SYS-ADMIN-003 report validation duplicates self report
+    ok 24 - SEC-025 / SYS-ADMIN-001 / SYS-ADMIN-002 / SYS-ADMIN-003 report validation duplicates self report
+      ---
+      duration_ms: 67.278017
+      type: 'test'
+      ...
+    # Subtest: SEC-026 / SEC-028 / SYS-ADMIN-007 / SYS-SECURITY-012 moderation state and audit actor
+    ok 25 - SEC-026 / SEC-028 / SYS-ADMIN-007 / SYS-SECURITY-012 moderation state and audit actor
+      ---
+      duration_ms: 84.527303
+      type: 'test'
+      ...
+    # Subtest: SEC-007 / SYS-AUTH-008 / SYS-SECURITY-011 reset token hash expiry single use and rate limit
+    ok 26 - SEC-007 / SYS-AUTH-008 / SYS-SECURITY-011 reset token hash expiry single use and rate limit
+      ---
+      duration_ms: 994.256538
+      type: 'test'
+      ...
+    # Subtest: SEC-027 / SYS-SECURITY-010 response and captured log secret scan
+    ok 27 - SEC-027 / SYS-SECURITY-010 response and captured log secret scan
+      ---
+      duration_ms: 471.672241
+      type: 'test'
+      ...
+    # Subtest: SYS-AUTH-009 Facebook unavailable is explicit
+    ok 28 - SYS-AUTH-009 Facebook unavailable is explicit
+      ---
+      duration_ms: 3.358968
+      type: 'test'
+      ...
+    # Subtest: SYS-PROFILE-004 / SYS-MISSING-003 profile null invalid and boundaries
+    ok 29 - SYS-PROFILE-004 / SYS-MISSING-003 profile null invalid and boundaries
+      ---
+      duration_ms: 63.905996
+      type: 'test'
+      ...
+    # Subtest: SYS-POST-002 / SYS-POST-003 / SYS-POST-005 / SYS-STORY-004 / SYS-STORY-005 post reel and caption boundaries
+    ok 30 - SYS-POST-002 / SYS-POST-003 / SYS-POST-005 / SYS-STORY-004 / SYS-STORY-005 post reel and caption boundaries
+      ---
+      duration_ms: 106.339795
+      type: 'test'
+      ...
+    # Subtest: SYS-FEED-001 / SYS-FEED-003 / SYS-FEED-006 feed pagination and hidden expired disabled exclusion
+    ok 31 - SYS-FEED-001 / SYS-FEED-003 / SYS-FEED-006 feed pagination and hidden expired disabled exclusion
+      ---
+      duration_ms: 650.754648
+      type: 'test'
+      ...
+    # Subtest: SYS-FEED-002 / SYS-FEED-005 cold start and unavailable model preserve feed
+    ok 32 - SYS-FEED-002 / SYS-FEED-005 cold start and unavailable model preserve feed
+      ---
+      duration_ms: 1525.191185
+      type: 'test'
+      ...
+    # Subtest: SYS-STORY-001 / SYS-STORY-002 / SYS-STORY-003 story visibility and expiry boundary
+    ok 33 - SYS-STORY-001 / SYS-STORY-002 / SYS-STORY-003 story visibility and expiry boundary
+      ---
+      duration_ms: 82.421521
+      type: 'test'
+      ...
+    # Subtest: SYS-MISSING-004 missing foreign targets do not create orphan data
+    ok 34 - SYS-MISSING-004 missing foreign targets do not create orphan data
+      ---
+      duration_ms: 55.09138
+      type: 'test'
+      ...
+    # Subtest: SYS-MISSING-006 idempotent membership and repeated legitimate comments
+    ok 35 - SYS-MISSING-006 idempotent membership and repeated legitimate comments
+      ---
+      duration_ms: 588.610236
+      type: 'test'
+      ...
+    # Subtest: SYS-STATS-001 / SYS-STATS-002 / SYS-STATS-003 / SYS-STATS-005 creator ownership date bounds and current interaction state
+    ok 36 - SYS-STATS-001 / SYS-STATS-002 / SYS-STATS-003 / SYS-STATS-005 creator ownership date bounds and current interaction state
+      ---
+      duration_ms: 537.47622
+      type: 'test'
+      ...
+    # Subtest: SYS-ADMIN-005 / SYS-ADMIN-006 concurrent moderation has one winner
+    ok 37 - SYS-ADMIN-005 / SYS-ADMIN-006 concurrent moderation has one winner
+      ---
+      duration_ms: 492.306047
+      type: 'test'
+      ...
+    # Subtest: SEC-029 isolated sandbox configuration
+    ok 38 - SEC-029 isolated sandbox configuration
+      ---
+      duration_ms: 0.215398
+      type: 'test'
+      ...
+    1..38
+ok 2 - Workbook system and security cases
+  ---
+  duration_ms: 19548.303638
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-001
+ok 3 - UT-UTAUTH-001
+  ---
+  duration_ms: 5.750267
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-002
+ok 4 - UT-UTAUTH-002
+  ---
+  duration_ms: 1.167115
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-003
+ok 5 - UT-UTAUTH-003
+  ---
+  duration_ms: 0.504649
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-004
+ok 6 - UT-UTAUTH-004
+  ---
+  duration_ms: 752.202301
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-005
+ok 7 - UT-UTAUTH-005
+  ---
+  duration_ms: 1.332931
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-006
+ok 8 - UT-UTAUTH-006
+  ---
+  duration_ms: 7.734762
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-007
+ok 9 - UT-UTAUTH-007
+  ---
+  duration_ms: 17.387413
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-008
+ok 10 - UT-UTAUTH-008
+  ---
+  duration_ms: 0.816081
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-009
+ok 11 - UT-UTAUTH-009
+  ---
+  duration_ms: 4.282922
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-010
+ok 12 - UT-UTAUTH-010
+  ---
+  duration_ms: 0.828682
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-001
+ok 13 - UT-UTUSER-001
+  ---
+  duration_ms: 4.099104
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-002
+ok 14 - UT-UTUSER-002
+  ---
+  duration_ms: 2.0368
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-003
+ok 15 - UT-UTUSER-003
+  ---
+  duration_ms: 0.982197
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-004
+ok 16 - UT-UTUSER-004
+  ---
+  duration_ms: 1.0173
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-005
+ok 17 - UT-UTUSER-005
+  ---
+  duration_ms: 0.697868
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-006
+ok 18 - UT-UTUSER-006
+  ---
+  duration_ms: 1.11151
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-007
+ok 19 - UT-UTUSER-007
+  ---
+  duration_ms: 0.640563
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-008
+ok 20 - UT-UTUSER-008
+  ---
+  duration_ms: 0.39804
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-007
+ok 21 - UT-UTMIDDLEWARE-007
+  ---
+  duration_ms: 0.162816
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-001
+ok 22 - UT-UTPOST-001
+  ---
+  duration_ms: 0.60896
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-002
+ok 23 - UT-UTPOST-002
+  ---
+  duration_ms: 0.369036
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-003
+ok 24 - UT-UTPOST-003
+  ---
+  duration_ms: 0.621161
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-004
+ok 25 - UT-UTPOST-004
+  ---
+  duration_ms: 0.618261
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-005
+ok 26 - UT-UTPOST-005
+  ---
+  duration_ms: 1.396738
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-006
+ok 27 - UT-UTPOST-006
+  ---
+  duration_ms: 1.359033
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-007
+ok 28 - UT-UTPOST-007
+  ---
+  duration_ms: 1.838581
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-008
+ok 29 - UT-UTPOST-008
+  ---
+  duration_ms: 1.033701
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-009
+ok 30 - UT-UTPOST-009
+  ---
+  duration_ms: 0.266726
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-001
+ok 31 - UT-UTSOCIAL-001
+  ---
+  duration_ms: 1.151713
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-002
+ok 32 - UT-UTSOCIAL-002
+  ---
+  duration_ms: 0.870786
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-003
+ok 33 - UT-UTSOCIAL-003
+  ---
+  duration_ms: 1.858083
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-004
+ok 34 - UT-UTSOCIAL-004
+  ---
+  duration_ms: 1.512949
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-005
+ok 35 - UT-UTSOCIAL-005
+  ---
+  duration_ms: 1.765274
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-006
+ok 36 - UT-UTSOCIAL-006
+  ---
+  duration_ms: 1.532751
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-007
+ok 37 - UT-UTSOCIAL-007
+  ---
+  duration_ms: 0.570757
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-008
+ok 38 - UT-UTSOCIAL-008
+  ---
+  duration_ms: 1.385537
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-001
+ok 39 - UT-UTFEED-001 # SKIP Workbook refers to removed heuristic rank(); current E5 + ALS contract needs revised acceptance criteria.
+  ---
+  duration_ms: 0.114811
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-002
+ok 40 - UT-UTFEED-002 # SKIP Workbook refers to removed heuristic rank(); current E5 + ALS contract needs revised acceptance criteria.
+  ---
+  duration_ms: 0.10521
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-003
+ok 41 - UT-UTFEED-003 # SKIP Workbook refers to removed heuristic rank(); current E5 + ALS contract needs revised acceptance criteria.
+  ---
+  duration_ms: 0.089909
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-004
+ok 42 - UT-UTFEED-004
+  ---
+  duration_ms: 2.995295
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-005
+ok 43 - UT-UTFEED-005 # SKIP Validation is owned by socialRoute Joi schema, not searchService.search; API coverage recorded separately.
+  ---
+  duration_ms: 0.089509
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-006
+ok 44 - UT-UTFEED-006
+  ---
+  duration_ms: 1.751873
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-007
+ok 45 - UT-UTFEED-007
+  ---
+  duration_ms: 2.704566
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-008
+ok 46 - UT-UTFEED-008
+  ---
+  duration_ms: 0.715871
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-001
+ok 47 - UT-UTMEDIA-001
+  ---
+  duration_ms: 19.48762
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-002
+ok 48 - UT-UTMEDIA-002
+  ---
+  duration_ms: 108.604399
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-003
+ok 49 - UT-UTMEDIA-003
+  ---
+  duration_ms: 17.815955
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-004
+ok 50 - UT-UTMEDIA-004
+  ---
+  duration_ms: 3.863081
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-005
+ok 51 - UT-UTMEDIA-005
+  ---
+  duration_ms: 0.881687
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-006
+ok 52 - UT-UTMEDIA-006
+  ---
+  duration_ms: 0.485848
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-007
+ok 53 - UT-UTMEDIA-007
+  ---
+  duration_ms: 5.559148
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-001
+ok 54 - UT-UTMESSAGE-001
+  ---
+  duration_ms: 1.149913
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-002
+ok 55 - UT-UTMESSAGE-002
+  ---
+  duration_ms: 1.395437
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-003
+ok 56 - UT-UTMESSAGE-003
+  ---
+  duration_ms: 1.194018
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-004
+ok 57 - UT-UTMESSAGE-004
+  ---
+  duration_ms: 0.554255
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-005
+ok 58 - UT-UTMESSAGE-005
+  ---
+  duration_ms: 0.689768
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-006
+ok 59 - UT-UTMESSAGE-006
+  ---
+  duration_ms: 0.80918
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-007
+ok 60 - UT-UTMESSAGE-007
+  ---
+  duration_ms: 0.705569
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-008
+ok 61 - UT-UTMESSAGE-008
+  ---
+  duration_ms: 0.529653
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-001
+ok 62 - UT-UTMIDDLEWARE-001
+  ---
+  duration_ms: 1.155513
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-002
+ok 63 - UT-UTMIDDLEWARE-002
+  ---
+  duration_ms: 0.271027
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-003
+ok 64 - UT-UTMIDDLEWARE-003
+  ---
+  duration_ms: 0.251325
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-004
+ok 65 - UT-UTMIDDLEWARE-004
+  ---
+  duration_ms: 0.571657
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-005
+ok 66 - UT-UTMIDDLEWARE-005
+  ---
+  duration_ms: 1.61996
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-006
+ok 67 - UT-UTMIDDLEWARE-006 # SKIP Socket event guard requires connected real Socket.IO; executed by api.test.cjs typing revocation scenario rather than a mock unit.
+  ---
+  duration_ms: 0.054606
+  type: 'test'
+  ...
+1..67
+# tests 120
+# suites 0
+# pass 115
+# fail 0
+# cancelled 0
+# skipped 5
+# todo 0
+# duration_ms 19686.575516
