@@ -77,3 +77,23 @@ it('loads the next ten For you ranks from the same feed and keeps an empty page 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument());
     expect(http.get).toHaveBeenCalledTimes(2);
 });
+
+it('retries a failed page without advancing past its ten ranks', async () => {
+    http.get
+        .mockResolvedValueOnce({ data: { postsList: [], pagination: { totalPages: 3, feedId: 'stable-feed' } } })
+        .mockRejectedValueOnce(new Error('temporary failure'))
+        .mockResolvedValueOnce({ data: { postsList: [], pagination: { totalPages: 3, feedId: 'stable-feed' } } });
+    const store = configureStore({ reducer: { authSlice: authSlice.reducer, postsListSlice: postsListSlice.reducer } });
+    store.dispatch(authActions.loggedIn({ userInfo: { _id: 'member-id', email: 'member@example.com' }, accessToken: 'token' }));
+    const router = createMemoryRouter([{ element: <UnsavedChangesProvider />, children: [{ path: '/', element: <PostsList /> }] }]);
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('button', { name: 'Load more' });
+    expect(http.get.mock.calls.slice(1).map(([, config]) => config.params)).toEqual([
+        { page: 2, limit: 10, feedId: 'stable-feed' },
+        { page: 2, limit: 10, feedId: 'stable-feed' },
+    ]);
+});

@@ -17,6 +17,7 @@ export default function PostsList() {
     const http = usePrivateHttp(), dispatch = useAppDispatch(), posts = useAppSelector(s => s.postsListSlice), userInfo = useAppSelector(s => s.authSlice.userInfo);
     const [page, setPage] = useState(1), [pages, setPages] = useState(1), [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(false), [loginPrompt, setLoginPrompt] = useState(false), [mode, setMode] = useState<typeof feedOptions[number]['id']>(() => userInfo ? 'recommended' : 'recent');
     const feedId = useRef<string>();
+    const [retry, setRetry] = useState(0);
     useEffect(() => {
         let active = true;
         setLoading(true);
@@ -40,7 +41,7 @@ export default function PostsList() {
             setError('Unable to load feed');
         }).finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
-    }, [http, dispatch, page, mode, userInfo]);
+    }, [http, dispatch, page, mode, userInfo, retry]);
     function changeMode(value: typeof feedOptions[number]['id']) {
         if (value === mode) return;
         if (!userInfo && value === 'recommended') {
@@ -56,12 +57,12 @@ export default function PostsList() {
                 <OptionGroup label="Feed order" options={feedOptions} value={mode} onChange={changeMode} />
             </div>
             {notice && <p role="status" className="text-sm mb-3">{notice}</p>}
-            {error && <p role="alert">{error}</p>}
+            {error && <div role="alert"><p>{error}</p><button onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
             <DraftScope.Provider value={draftScope}>
                 {posts.map(post => <PostCard key={post._id} postData={post} />)}
             </DraftScope.Provider>
             {loading && <Loading className="py-4" />}
-            {page < pages && <button disabled={loading} onClick={() => setPage(current => current + 1)}>Load more</button>}
+            {!error && page < pages && <button disabled={loading} onClick={() => setPage(current => current + 1)}>Load more</button>}
             {!loading && !posts.length && !error && <p>No posts yet.</p>}
             {loginPrompt && (
                 <LoginPromptModal description="Log in to see personalized posts in your For you feed."
