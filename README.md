@@ -35,7 +35,32 @@ Hai tài khoản **chỉ có trong DB demo đã seed**: `owner@example.com / 123
 | Riêng tư | Chia sẻ public/followers/relation list; kiểm tra quyền trên feed, chi tiết, profile, tương tác và media local |
 | Realtime | Socket xác thực JWT, tin nhắn có lưu DB, online nhiều phiên, thông báo từ hành vi đã lưu trên server |
 | Phân quyền | User/creator/admin; creator lọc thống kê theo ngày/bài viết; admin xử lý báo cáo, kiểm duyệt nội dung có ghi chú, xem thống kê theo ngày/nhóm, khóa tài khoản và đổi role |
-| Gợi ý | Ghi VIEW/LIKE/COMMENT/FOLLOW/SAVE/SHARE; xếp hạng theo tác giả, nội dung, theo dõi, phổ biến và thời gian |
+| Gợi ý | Home → For you dùng ALS và embedding từ 3 bài đã thích. Dưới ngưỡng, hiện bài công khai theo thời gian mới nhất. |
+
+## Chạy mô hình For you
+
+Để chạy local, chép nguyên gói do pipeline huấn luyện xuất vào `Source_Code/recommendation_model/`, nơi có `manifest.json`, `encoder/` và `als/`. Repo lưu code suy luận, manifest và requirements. Từ thư mục gốc repo, cài môi trường Python 3.11 và mở dịch vụ xếp hạng trong một terminal riêng:
+
+```powershell
+py -3.11 -m venv .venv-recommendation
+& .\.venv-recommendation\Scripts\python.exe -m pip install -r .\Source_Code\recommendation_model\requirements.txt
+& .\.venv-recommendation\Scripts\python.exe -B .\Source_Code\recommendation\serve_recommendation.py
+```
+
+Backend dùng IP theo mặc định. Nếu dịch vụ chạy riêng, đặt `RECOMMENDATION_SERVICE_URL` trong backend và dùng cùng `RECOMMENDATION_SERVICE_TOKEN` ở cả hai bên. Khi dịch vụ chưa sẵn sàng, **For you** tiếp tục phục vụ bài công khai mới nhất.
+
+Encoder trong bundle chấm caption của bài trên web. Để bật ALS theo UUID nội bộ, tạo lượt thích chồng lấp giữa các tài khoản trên bài công khai, rồi chạy một lần từ thư mục gốc repo:
+
+```powershell
+$env:RECOMMENDATION_PYTHON = (Resolve-Path .\.venv-recommendation\Scripts\python.exe).Path
+Push-Location .\Source_Code\backend
+npm.cmd run recommendation:fit
+Pop-Location
+```
+
+Khởi động lại dịch vụ để nạp `recommendation_model/.project-als`. Với checkpoint UUID đã nạp, lượt thích và bỏ thích cập nhật điểm ALS của bài ở lần tạo bảng tin tiếp theo. Mỗi lượt duyệt giữ thứ tự xếp hạng để **Load more** lấy tiếp 10 bài. Để chạy kiểm thử API với Python thật, đặt `RECOMMENDATION_TEST_PYTHON` bằng đường dẫn trên và chạy `npm.cmd test` trong backend.
+
+Khi deploy trên Render, Docker tự tải encoder và khởi động Python cùng backend. Checkpoint ALS theo UUID được giữ trong PostgreSQL của bản deploy. [Chạy mô hình trên Render](deploy/RENDER.md#home--for-you-trên-render)
 
 ## Cấu hình cần bổ sung
 
@@ -77,7 +102,7 @@ Pipeline `Source_Code/backend/scripts/train-recommendation.py` đọc trực ti�
 | Sampled Precision@10 | 0.06633 | 0.06744 |
 | Sampled NDCG@10 | 0.4672 | 0.4859 |
 
-Mỗi người được đánh giá với một positive tương lai và 99 negative lấy mẫu từ catalog train; loại bài đã like và yêu cầu ít nhất 5 bài train. Kết quả **không phải** metric toàn catalog và không đánh giá cold start. Thí nghiệm chỉ đánh giá thành phần quan tâm tác giả từ like, chưa chứng minh chất lượng toàn bộ thuật toán lai trên người dùng thật. Trọng số tác giả 0.25 đã tích hợp trong config/recommendation-weights.json; kết quả chi tiết trong scripts/recommendation-evaluation.json. Live ranker xét tối đa 1.000 bài còn quyền xem gần nhất, lịch sử 90 ngày, tối đa 5.000 sự kiện.
+Mỗi người được đánh giá với một positive tương lai và 99 negative lấy mẫu từ catalog train, loại bài đã like và yêu cầu ít nhất 5 bài train. Đây là kết quả lịch sử của thành phần quan tâm tác giả, lưu trong `scripts/recommendation-evaluation.json`. Mô hình đang dùng cho For you được mô tả ở mục chạy mô hình bên trên.
 
 Để chạy lại, dùng Python 3: `python scripts/train-recommendation.py --archive PATH_TO_ARCHIVE --output OUTPUT_DIR`. Dữ liệu tải và artifact đầy đủ hiện ở `D:\codes\Instagram-4.0-local`. Phần tiếp theo cho báo cáo khoa học: full-catalog evaluation, cold start, ablation, dữ liệu view/comment/save thực tế và benchmark hiệu năng.
 
@@ -89,4 +114,4 @@ Tài liệu đối chiếu ngày 28/10 là ảnh chụp trạng thái cũ. Hiệ
 
 ## Pipeline gợi ý Bluesky mở rộng
 
-Bộ thí nghiệm offline riêng tại [Source_Code/recommendation](Source_Code/recommendation/START_HERE.md) hỗ trợ ALS trên 11 feed và gợi ý follow bằng đồ thị hai bước. Có kiểm thử, báo cáo full-catalog ranking trên nhóm warm và coverage. Không thay đổi live ranker đang dùng trong backend. Dữ liệu nén, môi trường Python và mô hình được Git bỏ qua; xem hướng dẫn để tái lập trên máy clone mới. Gợi ý follow đã kiểm thử trên đồ thị nhỏ; chưa hoàn tất đánh giá đồ thị Bluesky thật do tải dữ liệu bị treo.
+Bộ thí nghiệm offline riêng tại [Source_Code/recommendation](Source_Code/recommendation/START_HERE.md) hỗ trợ ALS trên 11 feed và gợi ý follow bằng đồ thị hai bước. Có kiểm thử, báo cáo full-catalog ranking trên nhóm warm và coverage. Dữ liệu nén, môi trường Python và mô hình được Git bỏ qua. Xem hướng dẫn để tái lập trên máy clone mới. Gợi ý follow đã kiểm thử trên đồ thị nhỏ; chưa hoàn tất đánh giá đồ thị Bluesky thật do tải dữ liệu bị treo.
