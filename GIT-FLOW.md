@@ -17,11 +17,11 @@
 3. File `VERSION` chứa `X.Y.Z`, lớn hơn version hiện tại của `main`, khớp tiêu đề. `CHANGELOG.md` có mục `## X.Y.Z` ghi thay đổi thực tế của bản đó.
 4. Mô tả PR có đủ `Why`, `What changes`, `Testing`, `Risks`, `Rollback`, `Changelog`, `Deployment`, `QA sign-off`; mỗi mục phải có nội dung cụ thể, không để checklist trống hoặc chỉ ghi TBD/N/A.
 5. `QA sign-off` phải ghi commit SHA đầy đủ đã kiểm tra, đúng HEAD hiện tại của PR. Push mới phải kiểm tra và duyệt lại. Không coi lời tự khai trong PR là kiểm thử tự động đã chạy.
-6. Ít nhất một approving review, không còn yêu cầu sửa đổi đang chặn và mọi trao đổi được resolve. Approval cũ bị hủy khi diff thay đổi. Người có quyền Admin hiện tại là `jamesbeae`; chỉ Admin được thực hiện merge `main` qua PR. Thành viên giữ Write để làm việc trên nhánh riêng.
+6. Không bắt buộc approval độc lập hoặc approval của người khác cho lần push mới nhất (chủ repo xác nhận ngày 01/12/2026). Người thực hiện QA có thể kiểm tra và merge khi chủ repo đã ủy quyền, có QA sign-off đúng HEAD và mọi trao đổi được resolve. Quyền merge `main` qua PR vẫn giới hạn ở `jamesbeae`; thành viên giữ Write để làm việc trên nhánh riêng. Không giả lập review hoặc ghi nhận approval chưa xảy ra.
 7. Check bắt buộc `Main release policy` thành công. Đây là kiểm tra metadata/version/changelog, **không phải** pipeline build/test/deploy. Không thêm yêu cầu Backend/Frontend CI cho `main` khi workflow đó chưa được bật.
 8. HEAD phải cập nhật với `main`, không có conflict. Ngay trước merge phải đối chiếu lại SHA, review và tree của bản tích hợp đã kiểm tra. Giữ merge commit để lần release sau từ `dev` nhận diện đúng các commit đã tích hợp.
 
-GitHub chặn push thẳng, force-push và xóa `main`, áp dụng cả Admin. Không tạm tắt bảo vệ để bỏ qua một release không đạt; sửa PR hoặc bổ sung review/check còn thiếu.
+GitHub chặn push thẳng, force-push và xóa `main`, áp dụng cả Admin. Không tạm tắt bảo vệ để bỏ qua một release không đạt; sửa PR hoặc bổ sung QA/check còn thiếu. Check và QA sign-off vẫn bắt buộc dù không cần approval độc lập.
 
 ## Kiểm tra trước khi release
 

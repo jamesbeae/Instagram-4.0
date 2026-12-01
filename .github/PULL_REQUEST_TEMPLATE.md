@@ -34,4 +34,5 @@ candidate/tree, migration/env và người xác nhận health/smoke sau deploy. 
 ## QA sign-off
 
 <!-- PR main: reviewer ghi SHA HEAD đầy đủ đã kiểm tra, bằng chứng và giới hạn.
-Review Approve vẫn phải thực hiện trên GitHub; mô tả không thay thế approval. -->
+Không cần approval độc lập; QA sign-off và check Main release policy vẫn bắt buộc.
+Chỉ merge bằng quyền chủ repo đã ủy quyền, không giả lập review. -->

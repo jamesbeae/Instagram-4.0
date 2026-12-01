@@ -95,7 +95,7 @@ async function run({ github, context, core }) {
         if (fresh.state !== 'open' || fresh.base.ref !== 'main' || fresh.head.sha !== pr.head.sha || fresh.base.sha !== pr.base.sha || fresh.title !== pr.title || fresh.body !== pr.body || fresh.draft !== pr.draft) throw new Error('PR changed during validation; rerun policy.');
         const ok = verdict.problems.length === 0;
         await github.rest.repos.createCommitStatus({ ...repo, sha: pr.head.sha, context: CONTEXT,
-            state: ok ? 'success' : 'failure', description: ok ? `Validated ${verdict.kind} metadata; review and QA still required.` : 'Release policy needs changes. See workflow log.',
+            state: ok ? 'success' : 'failure', description: ok ? `Validated ${verdict.kind} metadata; QA sign-off and owner merge required.` : 'Release policy needs changes. See workflow log.',
             target_url: `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${context.runId}` });
         core.info(`PR #${pull_number}: ${ok ? 'metadata accepted' : verdict.problems.join('\n')}`);
         if (!ok) core.setFailed(`PR #${pull_number} does not satisfy GIT-FLOW.md.`);
