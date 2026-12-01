@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.1.1 - 2026-11-30
+## 0.1.1 - 2026-12-01
 
 - Đồng bộ PR #38 (Render Blueprint) và #39 (đăng nhập For you) vào `dev`, giữ các thay đổi live đang có trên `main`.
 - Hợp nhất lịch sử live và quy định release vào nhánh tích hợp trước khi phát hành.
-- Release này chỉ đổi metadata version/changelog so với bản `main` đã cài quy định; không thêm migration, biến môi trường hay thay đổi chức năng mới trên live.
+- Tích hợp PR #45: For you xếp hạng bằng E5 và ALS theo lượt thích của tài khoản; dưới 3 bài đã thích dùng bài công khai mới nhất.
+- Giữ lượt xếp hạng khi tải thêm từng 10 bài; khi lỗi mạng có thể thử lại đúng trang để không bỏ sót bài.
+- Docker chạy Python ranker trên loopback, tải encoder theo revision/SHA-256; migration `20261201000000-recommendation-als-checkpoints.js` thêm bảng lưu checkpoint ALS qua các lần restart.
+- Render Blueprint dùng nhánh `main`. Kiểm tra model readiness, cold start, hai trang gợi ý và khôi phục checkpoint sau deploy theo `deploy/RENDER.md`.
 
 ## 0.1.0 - 2026-11-30
 
