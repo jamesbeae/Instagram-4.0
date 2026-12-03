@@ -11,21 +11,22 @@ exports.signUp = async (req, res, next) => {
 };
 
 // Log in
-const login = requiredRole => async (req, res, next) => {
+const login = (requiredRole, forbiddenRole) => async (req, res, next) => {
     const { email, password } = req.body;
     try {
         const result = await sequelizeAuthService.login(
             res,
             email,
             password,
-            requiredRole
+            requiredRole,
+            forbiddenRole
         );
         res.status(200).json(result);
     } catch (error) {
         next(error);
     }
 };
-exports.login = login();
+exports.login = login(undefined, "admin");
 exports.loginAdmin = login("admin");
 
 // Login with Facebook:

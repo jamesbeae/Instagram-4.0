@@ -66,6 +66,8 @@ export default function CreatorAnalytics() {
     const [canEnable, setCanEnable] = useState(false);
     const [enabling, setEnabling] = useState(false);
     const [error, setError] = useState('');
+    const chartValues = metrics.map(([key, label]) => ({ label, value: data?.posts.reduce((sum, post) => sum + post[key], 0) || 0 }));
+    const chartMax = Math.max(1, ...chartValues.map(item => item.value));
 
     useEffect(() => {
         const controller = new AbortController();
@@ -152,6 +154,21 @@ export default function CreatorAnalytics() {
                                 </div>
                             ))}
                         </dl>
+                        <section className="creator-analytics-chart" aria-labelledby="creator-analytics-chart-title">
+                            <div><h2 id="creator-analytics-chart-title">Engagement overview</h2><p>Totals for the selected content and date range</p></div>
+                            {data.posts.length ? <svg viewBox="0 0 600 240" role="img" aria-label={chartValues.map(item => `${item.label}: ${numberFormat.format(item.value)}`).join(', ')}>
+                                <line x1="38" y1="184" x2="580" y2="184" className="creator-chart-axis" />
+                                {chartValues.map((item, index) => {
+                                    const x = 62 + index * 108;
+                                    const height = Math.max(item.value ? 3 : 0, item.value / chartMax * 135);
+                                    return <g key={item.label}>
+                                        <rect x={x} y={184 - height} width="54" height={height} rx="8" className="creator-chart-bar" />
+                                        <text x={x + 27} y={Math.max(34, 172 - height)} textAnchor="middle" className="creator-chart-value">{numberFormat.format(item.value)}</text>
+                                        <text x={x + 27} y="212" textAnchor="middle" className="creator-chart-label">{item.label}</text>
+                                    </g>;
+                                })}
+                            </svg> : <p className="creator-analytics-chart-empty">No metrics to chart for this selection.</p>}
+                        </section>
                         <section className="creator-analytics-performance" aria-labelledby="creator-analytics-performance-title">
                             <h2 id="creator-analytics-performance-title">Content performance</h2>
                             {data.posts.length ? (

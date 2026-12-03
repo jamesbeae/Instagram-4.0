@@ -3,6 +3,9 @@ const { sequelize, Follow, GroupMember, User } = require('../../database/models'
 const { error, id } = require('./socialService');
 exports.visibleWhere = (userId) => {
     const scope = [{ visibility: 'public' }];
+    const storyScope = userId
+        ? literal('(\"Post\".kind <> \'STORY\' OR \"Post\".user_id=' + sequelize.escape(id(userId)) + ' OR EXISTS (SELECT 1 FROM follows sf WHERE sf.following_id=\"Post\".user_id AND sf.follower_id=' + sequelize.escape(id(userId)) + '))')
+        : { kind: { [Op.ne]: 'STORY' } };
     if (userId) {
         const uid = sequelize.escape(id(userId));
         scope.push({ userId });
@@ -11,15 +14,21 @@ exports.visibleWhere = (userId) => {
     }
     // Disabled accounts must not leak content through public feeds, search, or recommendations.
     const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.id="Post"."user_id" AND u.disabled=false)');
-    return { [Op.and]: [{ [Op.or]: scope }, activeAuthor, { hidden: false }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
+    return { [Op.and]: [{ [Op.or]: scope }, storyScope, activeAuthor, { hidden: false }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
 };
 exports.canView = async (post, userId) => {
     if (post.hidden || post.expiresAt && post.expiresAt <= new Date())
         return false;
     if (!await User.findOne({ where: { id: post.userId, disabled: false } }))
         return false;
-    if (post.visibility === 'public' || post.userId === userId)
+    if (post.userId === userId)
         return true;
+    if (post.kind === 'STORY') {
+        if (!userId || !await Follow.findOne({ where: { followerId: userId, followingId: post.userId } })) return false;
+        if (post.visibility === 'group') return !!await GroupMember.findOne({ where: { userId, groupId: post.groupId } });
+        return true;
+    }
+    if (post.visibility === 'public') return true;
     if (!userId)
         return false;
     if (post.visibility === 'followers')

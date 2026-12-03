@@ -11,6 +11,7 @@ import { createFollow, deleteFollow } from '../../../services/userService';
 import EditProfileModal from '../EditProfileModal';
 import LoginPromptModal from '../../../components/LoginPromptModal';
 import ReportPostDialog from '../../../components/ReportPostDialog';
+import RelationshipListModal from '../RelationshipListModal';
 
 export default function TopInformation({ profile, onProfileUpdated, onManageRelationships }: {
     profile: Profile;
@@ -30,6 +31,7 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
     const [loginPrompt, setLoginPrompt] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
     const [reportNotice, setReportNotice] = useState('');
+    const [relationshipList, setRelationshipList] = useState<'followers' | 'following' | null>(null);
 
     useEffect(() => {
         setFollowers(profile.followers?.length ?? 0);
@@ -54,15 +56,8 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
         }
     }
 
-    async function viewActivity() {
-        setError('');
-        try {
-            const { data } = await http.get<{ activity: { type: string; createdAt: string }[] }>('/user/activity');
-            alert(data.activity.map(item => `${item.type} · ${new Date(item.createdAt).toLocaleString()}`).join('\n') || 'No activity yet');
-        } catch {
-            setError('Unable to load your activity.');
-        }
-    }
+    const canMessage = Boolean(currentUserId && currentUserId !== profile._id && following &&
+        profile.followings?.some(followed => followed._id === currentUserId));
 
     return (
         <>
@@ -78,13 +73,12 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
                             {isOwnProfile ? (
                                 <>
                                     <Button className="profile-action" onClick={() => setEditing(true)}>Edit profile</Button>
-                                    <Button className="profile-action" onClick={viewActivity}>View activity</Button>
                                     <Button className="profile-action" onClick={onManageRelationships}>Manage Groups</Button>
                                 </>
                             ) : (
                                 <>
                                     <Button className="profile-action" disabled={busy} onClick={toggleFollow}>{following ? 'Unfollow' : 'Follow'}</Button>
-                                    <Button className="profile-action" onClick={() => currentUserId ? navigate("/message/" + profile._id, { state: { user: profile } }) : setLoginPrompt(true)}>Message</Button>
+                                    <Button className="profile-action" disabled={!!currentUserId && !canMessage} title={currentUserId && !canMessage ? 'Messaging is available only between mutual followers.' : undefined} onClick={() => canMessage ? navigate("/message/" + profile._id, { state: { user: profile } }) : !currentUserId && setLoginPrompt(true)}>Message</Button>
                                     <Button className="profile-action" onClick={() => currentUserId ? setReportOpen(true) : setLoginPrompt(true)}>Report</Button>
                                 </>
                             )}
@@ -92,8 +86,8 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
                     </div>
                     <ul className="profile-stats" aria-label="Profile counts">
                         <li><strong>{profile.posts.length}</strong> posts</li>
-                        <li><strong>{followers}</strong> followers</li>
-                        <li><strong>{profile.followings?.length ?? 0}</strong> following</li>
+                        <li><button type="button" onClick={() => setRelationshipList('followers')} className="hover:underline"><strong>{followers}</strong> followers</button></li>
+                        <li><button type="button" onClick={() => setRelationshipList('following')} className="hover:underline"><strong>{profile.followings?.length ?? 0}</strong> following</button></li>
                     </ul>
                     {profile.bio && <p className="profile-bio">{profile.bio}</p>}
                     {profile.email && <p className="profile-muted profile-email">{profile.email}</p>}
@@ -104,6 +98,7 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
             {editing && <EditProfileModal user={profile} onUpdated={onProfileUpdated} onClose={() => setEditing(false)} />}
             {loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}
             {reportOpen && <ReportPostDialog targetUserId={profile._id} onClose={() => setReportOpen(false)} onSubmitted={duplicate => setReportNotice(duplicate ? "Báo cáo tài khoản này đang chờ xử lý." : "Đã gửi báo cáo tài khoản, đang chờ xử lý.")} />}
+            {relationshipList && <RelationshipListModal type={relationshipList} users={relationshipList === 'followers' ? profile.followers || [] : profile.followings || []} onClose={() => setRelationshipList(null)} />}
         </>
     );
 }

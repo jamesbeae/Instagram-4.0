@@ -1,4 +1,4 @@
-function calculateTimeAgo(time?: Date, timeDetail?: boolean) {
+function calculateTimeAgo(time?: Date | string, timeDetail?: boolean) {
     let timeAgo = "1h";
 
     if (time) {

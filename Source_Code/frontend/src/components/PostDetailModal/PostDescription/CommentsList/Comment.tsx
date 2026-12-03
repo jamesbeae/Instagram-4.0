@@ -8,15 +8,20 @@ import LikedIcon from '../../../UI/Icons/LikedIcon';
 import usePrivateHttp from '../../../../hooks/usePrivateHttp';
 import { useAppSelector } from '../../../../hooks/useStore';
 import LoginPromptModal from '../../../LoginPromptModal';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faTrash } from '@fortawesome/free-solid-svg-icons';
 
-const Comment: React.FC<{ commentData: CommentModel; onReply: () => void }> = ({ commentData, onReply }) => {
+const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onReply: () => void; onDelete: () => void }> = ({ commentData, postAuthorId, onReply, onDelete }) => {
     const http = usePrivateHttp();
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [likes, setLikes] = useState(commentData.likes || []);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [loginPrompt, setLoginPrompt] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
     const liked = !!userId && likes.some(like => like.userId === userId);
+    const mayDelete = !!userId && (commentData.userId._id === userId || postAuthorId === userId);
 
     useEffect(() => setLikes(commentData.likes || []), [commentData.likes]);
 
@@ -33,6 +38,14 @@ const Comment: React.FC<{ commentData: CommentModel; onReply: () => void }> = ({
             setLikes(previous);
             setError(reason?.response?.data?.message || 'Unable to update comment like. Please try again.');
         } finally { setBusy(false); }
+    }
+
+    async function deleteComment() {
+        if (!mayDelete || deleting || !window.confirm('Delete this comment and its replies?')) return;
+        setDeleting(true); setDeleteError('');
+        try { await http.delete(`/comment/${commentData._id}`); onDelete(); }
+        catch (reason: any) { setDeleteError(reason?.response?.data?.message || 'Unable to delete this comment.'); }
+        finally { setDeleting(false); }
     }
 
     return <>
@@ -53,7 +66,9 @@ const Comment: React.FC<{ commentData: CommentModel; onReply: () => void }> = ({
             <button type="button" aria-label={liked ? 'Unlike comment' : 'Like comment'} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="ml-2 mt-1 shrink-0 disabled:opacity-50">
                 {liked ? <LikedIcon height={12} width={12} /> : <LikeIcon height={12} width={12} />}
             </button>
+            {mayDelete && <button type="button" aria-label="Delete comment" title="Delete comment" disabled={deleting} onClick={() => void deleteComment()} className="ml-2 mt-1 shrink-0 text-textSecondGray hover:text-errorText disabled:opacity-50"><FontAwesomeIcon icon={faTrash} /></button>}
         </div>
+        {deleteError && <p role="alert" className="ml-11 mt-1 text-xs text-errorText">{deleteError}</p>}
         {loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}
     </>;
 };
