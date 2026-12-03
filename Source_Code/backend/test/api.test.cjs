@@ -125,8 +125,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         const recipientUrl = '/message/recipient?receiver_id=';
         assert.equal((await request('GET', recipientUrl + ownerId)).status, 401);
         const recipient = await request('GET', recipientUrl + ownerId, null, v);
-        assert.equal(recipient.data.user._id, ownerId);
-        assert.equal(recipient.data.user.email, undefined);
+        assert.equal(recipient.status, 404);
+        assert.equal((await emit({ receiverId: ownerId, contents: 'Message before mutual follow' })).status, 404);
         assert.equal((await request('GET', recipientUrl + viewerId, null, v)).status, 404);
         assert.equal((await emit({ receiverId: viewerId, contents: 'Self-message' })).status, 400);
         assert.equal((await emit({ receiverId: randomUUID(), contents: 'Unknown recipient' })).status, 404);
@@ -138,6 +138,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             }, 3000);
             socket2.once('messageTyping', listener);
         });
+        const noTypingEvent = () => new Promise(resolve => {
+            const listener = event => { clearTimeout(timer); resolve(event); };
+            const timer = setTimeout(() => { socket2.off('messageTyping', listener); resolve(null); }, 300);
+            socket2.once('messageTyping', listener);
+        });
+        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
+        assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         for (const typing of [true, false]) {
             const changed = typingEvent();
             socket1.emit('messageTyping', { receiverId: ownerId, typing });
@@ -195,19 +202,18 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;
-        assert.deepEqual(senderInbox.contacts.map(user => user._id), [ownerId]);
-        assert.deepEqual(recipientInbox.contacts.map(user => user._id), [viewerId]);
-        assert.deepEqual(recipientInbox.unread, [viewerId]);
-        assert.equal(recipientInbox.unreadCount, 2);
+        assert.deepEqual(senderInbox.contacts, []);
+        assert.deepEqual(recipientInbox.contacts, []);
+        assert.deepEqual(recipientInbox.unread, []);
+        assert.equal(recipientInbox.unreadCount, 0);
         const afterUnfollow = await emit({ receiverId: ownerId, contents: 'After unfollow' });
-        assert.equal(afterUnfollow.ok, true);
-        assert.equal((await emit(firstPayload)).message._id, sent.message._id);
-        assert.deepEqual((await request('GET', historyUrl, null, o)).data.map(message => message._id), [sent.message._id, latest.message._id, afterUnfollow.message._id]);
-        assert.equal((await request('POST', '/message/read', { messageId: afterUnfollow.message._id }, o)).status, 200);
+        assert.equal(afterUnfollow.status, 404);
+        assert.equal((await emit(firstPayload)).status, 404);
+        assert.equal((await request('GET', historyUrl, null, o)).status, 403);
         assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, []);
-        const typingAfterUnfollow = typingEvent();
+        const typingAfterUnfollow = noTypingEvent();
         socket1.emit('messageTyping', { receiverId: ownerId, typing: true });
-        assert.deepEqual(await typingAfterUnfollow, { senderId: viewerId, typing: true });
+        assert.equal(await typingAfterUnfollow, null);
         await t.test('search validates input and returns only matching permitted content', async () => {
             assert.equal((await request('GET', '/search?q=owner')).status, 200);
             assert.equal((await request('GET', '/search?q=owner', null, 'invalid')).status, 401);
@@ -282,7 +288,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         });
         await t.test('Stories expire, Reels filter video, uploads validate and clean up', async () => {
             const story = (await request('POST', '/post/create-post', { caption: 'Temporary story', kind: 'STORY', photoVideoList: [{ type: 'PHOTO', url: 'https://example.com/story.png' }] }, o)).data.post;
+            assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), false);
+            await request('POST', '/user/create-follow', { userId: ownerId }, v);
             assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), true);
+            await request('POST', '/user/delete-follow', { userId: ownerId }, v);
+            assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), false);
             assert.equal((await request('GET', '/post/feed', null, v)).data.postsList.some(p => p._id === story._id), false);
             const testClient = new Client({ connectionString: source.href });
             await testClient.connect();
@@ -344,7 +354,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             assert.equal((await request('DELETE', '/groups/' + group.id, null, o)).status, 200);
         });
 
-        await t.test('bootstraps one admin from the operator CLI and enables normal admin login', async () => {
+        await t.test('bootstraps one admin from the operator CLI and keeps admin login separate', async () => {
             const password = 'Admin integration phrase 42!';
             function bootstrap(username, email, input = password) {
                 return new Promise((resolve, reject) => {
@@ -374,8 +384,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             assert(attempts.every(attempt => !attempt.output.includes(password)));
             const createdEmail = candidates[attempts.findIndex(attempt => attempt.code === 0)];
             const adminLogin = await request('POST', '/auth/login', { email: createdEmail, password });
-            assert.equal(adminLogin.status, 200);
-            assert.equal(adminLogin.data.userInfo.role.name, 'admin');
+            assert.equal(adminLogin.status, 403);
+            assert.equal(adminLogin.data.accessToken, undefined);
             const consoleLogin = await request('POST', '/auth/admin/login', { email: createdEmail, password });
             assert.equal(consoleLogin.status, 200);
             assert.equal(consoleLogin.data.userInfo.role.name, 'admin');
@@ -394,7 +404,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             assert.equal((await request('GET', '/admin/reports', null, adminToken)).status, 200);
             const log = await request('GET', '/admin/actions', null, adminToken);
             assert.equal(log.data.actions.filter(entry => entry.action === 'BOOTSTRAP_ADMIN').length, 1);
-            assert.equal(log.data.actions[0].targetUserId, adminLogin.data.userInfo._id);
+            assert.equal(log.data.actions[0].targetUserId, consoleLogin.data.userInfo._id);
         });
 
         await t.test('roles, analytics and moderation cannot be invoked by ordinary users', async () => {

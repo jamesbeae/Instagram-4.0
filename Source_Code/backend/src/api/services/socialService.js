@@ -224,13 +224,13 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
         throw error(400, 'Message must contain 1–4000 characters');
     const values = { senderId, receiverId, contents: contents.trim() };
     const { message, created } = await sequelize.transaction(async transaction => {
+        if (!await findMessageRecipient(senderId, receiverId, transaction))
+            throw error(404, 'Recipient not found');
         if (messageId) {
             const existing = await Message.findByPk(messageId, { transaction });
             if (existing)
                 return { message: existing, created: false };
         }
-        if (!await findMessageRecipient(senderId, receiverId, transaction))
-            throw error(404, 'Recipient not found');
         if (!messageId)
             return { message: await Message.create(values, { transaction }), created: true };
         const [message, created] = await Message.findOrCreate({
