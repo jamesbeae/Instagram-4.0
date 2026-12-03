@@ -19,6 +19,10 @@ exports.unlikeComment = async (req, res, next) => {
     try { const result = await commentService.unlikeComment(req.currentUser.id, req.params.commentId); return res.status(result.status).json(result); }
     catch (error) { next(error); }
 };
+exports.deleteComment = async (req, res, next) => {
+    try { const result = await commentService.deleteComment(req.currentUser.id, req.params.commentId); return res.status(result.status).json(result); }
+    catch (error) { next(error); }
+};
 exports.getComments = async (req, res, next) => {
     try {
         const { postId } = req.query;

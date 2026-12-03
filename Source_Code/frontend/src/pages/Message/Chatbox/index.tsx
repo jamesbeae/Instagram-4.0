@@ -239,7 +239,7 @@ export default function ChatBox() {
                 </>
             )}
             {recipientError && <p className="message-typing" role="alert">Unable to load the recipient.</p>}
-            {recipient === null && <p className="message-typing" role="status">This account is unavailable for messaging.</p>}
+            {recipient === null && <p className="message-typing" role="status">You can message this account after you both follow each other.</p>}
         </section>
     );
 }

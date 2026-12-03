@@ -59,7 +59,7 @@ exports.register = async ({ username, password, email, fullName }) => {
         throw error;
     }
 };
-exports.login = async (res, email, password, requiredRole) => {
+exports.login = async (res, email, password, requiredRole, forbiddenRole) => {
     const invalidCredentials = field => httpError(StatusCodes.UNAUTHORIZED,
         requiredRole ? "Email or password is incorrect." : field);
     const user = await User.findOne({
@@ -75,6 +75,8 @@ exports.login = async (res, email, password, requiredRole) => {
     }
     if (requiredRole && user.role?.name !== requiredRole)
         throw httpError(StatusCodes.FORBIDDEN, "This account does not have administrator access.");
+    if (forbiddenRole && user.role?.name === forbiddenRole)
+        throw httpError(StatusCodes.FORBIDDEN, "Please use the administrator sign-in page for this account.");
     if (user.disabled)
         throw httpError(403, "Account disabled");
     const accessToken = generateAccessToken(user);

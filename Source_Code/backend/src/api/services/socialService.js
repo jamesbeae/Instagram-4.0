@@ -97,6 +97,17 @@ exports.comment = async (userId, postId, content, parentCommentId) => {
     return { status: 201, comment: commentJSON(c) };
 };
 exports.comments = async (postId, currentUserId) => { await findPost(postId, currentUserId); return { status: 200, comments: (await Comment.findAll({ where: { postId }, include: [{ model: User, as: 'user' }, { model: Like, as: 'likes', attributes: ['id', 'userId'] }], order: [['createdAt', 'DESC']] })).map(commentJSON) }; };
+exports.deleteComment = async (userId, commentId) => {
+    const comment = await Comment.findByPk(id(commentId));
+    if (!comment) throw error(404, 'Comment not found');
+    const post = await findPost(comment.postId, userId);
+    if (comment.userId !== userId && post.userId !== userId) throw error(403, 'Only the comment author or post author can delete this comment');
+    await sequelize.transaction(async transaction => {
+        // Reply rows reference their parent with ON DELETE CASCADE.
+        await comment.destroy({ transaction });
+    });
+    return { status: 200, commentId: comment.id };
+};
 exports.likeComment = async (userId, commentId) => {
     const comment = await Comment.findByPk(id(commentId));
     if (!comment) throw error(404, 'Comment not found');
@@ -137,11 +148,22 @@ exports.save = async (userId, postId, saving) => {
 };
 const findMessageRecipient = exports.findMessageRecipient = async (userId, peerId, transaction) => {
     if (Joi.string().uuid().required().validate(peerId).error || userId === peerId.toLowerCase()) return null;
-    return User.findOne({
+    const peer = await User.findOne({
         where: { id: peerId, disabled: false },
         attributes: ['id', 'username', 'fullName', 'bio', 'avatar'],
         ...(transaction && { transaction, lock: transaction.LOCK.SHARE }),
     });
+    if (!peer) return null;
+    if (!await exports.canMessage(userId, peerId, transaction)) return null;
+    return peer;
+};
+exports.canMessage = async (userId, peerId, transaction) => {
+    if (!peerId || userId === peerId) return false;
+    const [outgoing, incoming] = await Promise.all([
+        Follow.findOne({ where: { followerId: userId, followingId: peerId }, ...(transaction && { transaction, lock: transaction.LOCK.SHARE }) }),
+        Follow.findOne({ where: { followerId: peerId, followingId: userId }, ...(transaction && { transaction, lock: transaction.LOCK.SHARE }) }),
+    ]);
+    return Boolean(outgoing && incoming);
 };
 exports.messageInbox = async userId => {
     const peers = await sequelize.query(`
@@ -167,6 +189,8 @@ exports.messageInbox = async userId => {
             LIMIT 1
         ) last_message ON true
         WHERE u.id <> $userId
+            AND EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
+            AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
         ORDER BY last_message.created_at DESC, u.username
     `, { bind: { userId }, type: QueryTypes.SELECT });
     const toInboxUser = peer => ({
@@ -200,13 +224,13 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
         throw error(400, 'Message must contain 1–4000 characters');
     const values = { senderId, receiverId, contents: contents.trim() };
     const { message, created } = await sequelize.transaction(async transaction => {
+        if (!await findMessageRecipient(senderId, receiverId, transaction))
+            throw error(404, 'Recipient not found');
         if (messageId) {
             const existing = await Message.findByPk(messageId, { transaction });
             if (existing)
                 return { message: existing, created: false };
         }
-        if (!await findMessageRecipient(senderId, receiverId, transaction))
-            throw error(404, 'Recipient not found');
         if (!messageId)
             return { message: await Message.create(values, { transaction }), created: true };
         const [message, created] = await Message.findOrCreate({
@@ -228,6 +252,7 @@ exports.getMessages = async (senderId, receiverId, { page = 1, limit = 50, befor
     id(receiverId);
     if (!await User.findByPk(receiverId))
         throw error(404, 'Recipient not found');
+    if (!await exports.canMessage(senderId, receiverId)) throw error(403, 'Messaging is available only between mutual followers');
     const messages = await sequelize.query(`
         WITH conversation AS NOT MATERIALIZED (
             SELECT * FROM messages
@@ -250,5 +275,5 @@ exports.notifications = async (receiverId) => ({ status: 200, notifications: (aw
 exports.suggestedUsers = async (userId) => {
     const following = await Follow.findAll({ where: { followerId: userId }, attributes: ['followingId'] });
     const excluded = [userId, ...following.map(x => x.followingId)];
-    return { status: 200, users: (await User.findAll({ where: { id: { [Op.notIn]: excluded }, disabled: false }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], limit: 10, order: [['createdAt', 'DESC']] })).map(safeUser) };
+    return { status: 200, users: (await User.findAll({ where: { id: { [Op.notIn]: excluded }, disabled: false }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['createdAt', 'DESC']] })).map(safeUser) };
 };

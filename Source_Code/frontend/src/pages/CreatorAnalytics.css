@@ -68,6 +68,16 @@
 .creator-analytics-performance h2 { font-size: 18px; font-weight: 650; }
 .creator-analytics-performance > p { color: var(--theme-copy); }
 
+.creator-analytics-chart { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--theme-border); border-radius: 18px; background: var(--theme-card); }
+.creator-analytics-chart h2 { font-size: 18px; font-weight: 650; }
+.creator-analytics-chart p { color: var(--theme-copy); font-size: 13px; }
+.creator-analytics-chart svg { width: 100%; max-height: 260px; overflow: visible; }
+.creator-chart-axis { stroke: var(--theme-border); stroke-width: 2; }
+.creator-chart-bar { fill: var(--theme-focus, #6f9fff); }
+.creator-chart-value { fill: var(--theme-ink); font-size: 12px; font-weight: 650; }
+.creator-chart-label { fill: var(--theme-copy); font-size: 12px; }
+.creator-analytics-chart-empty { padding: 28px 4px; }
+
 .creator-analytics-summary {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
