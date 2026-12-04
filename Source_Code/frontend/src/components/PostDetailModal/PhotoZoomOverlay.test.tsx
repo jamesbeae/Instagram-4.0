@@ -1,29 +1,49 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
-import { PhotoZoomControls, PhotoZoomOverlay } from './index';
+import { afterEach, expect, it, vi } from 'vitest';
+import { PhotoZoomOverlay } from './index';
+import { ZoomablePhoto } from '../UI/VideoPhotoSwiper';
 
-it('shows zoom controls directly on the post detail image', () => {
-    let scale = 1;
-    const onChange = vi.fn((value: number) => { scale = value; });
-    const { rerender } = render(<PhotoZoomControls scale={scale} onChange={onChange} />);
-    expect(screen.getByRole('group', { name: 'Photo zoom controls' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(onChange).toHaveBeenLastCalledWith(1.25);
-    scale = 1.25;
-    rerender(<PhotoZoomControls scale={scale} onChange={onChange} />);
-    expect(screen.getByText('125%')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeEnabled();
+afterEach(() => { vi.unstubAllGlobals(); });
+
+it('zooms with the mouse wheel and resets its pan when zooming back out', () => {
+    render(<ZoomablePhoto src="/photo.jpg" alt="Post image" />);
+    const viewport = screen.getByRole('img', { name: 'Post image' }).parentElement!;
+    const image = screen.getByRole('img', { name: 'Post image' });
+
+    fireEvent.wheel(viewport, { deltaY: -100 });
+    expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
+
+    fireEvent.wheel(viewport, { deltaY: 100 });
+    expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
 });
 
-it('zooms a detail photo in and out and restores the original scale', () => {
+it('lets the user drag a zoomed photo and suppresses the click after dragging', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    const onOpen = vi.fn();
+    render(<button type="button" onClick={onOpen}><ZoomablePhoto src="/photo.jpg" alt="Post image" /></button>);
+    const viewport = screen.getByRole('img', { name: 'Post image' }).parentElement!;
+    const image = screen.getByRole('img', { name: 'Post image' });
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({
+        x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, toJSON: () => ({}),
+    });
+
+    fireEvent.wheel(viewport, { deltaY: -100 });
+    fireEvent.wheel(viewport, { deltaY: -100 });
+    fireEvent.pointerDown(viewport, { pointerId: 1, button: 0, clientX: 40, clientY: 40 });
+    fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 60, clientY: 50 });
+    fireEvent.pointerUp(viewport, { pointerId: 1 });
+    expect(image).toHaveStyle({ transform: 'translate(20px, 10px) scale(1.3)' });
+
+    fireEvent.click(viewport);
+    expect(onOpen).not.toHaveBeenCalled();
+});
+
+it('uses the wheel in the full-screen photo viewer and keeps only its close control', () => {
     render(<PhotoZoomOverlay photo={{ url: '/photo.jpg', type: 'PHOTO' }} onClose={vi.fn()} />);
-    expect(screen.getByText('100%')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(screen.getByText('125%')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(screen.getByText('100%')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
-    expect(screen.getByRole('img', { name: 'Enlarged post image' })).toHaveStyle({ transform: 'scale(1)' });
+    const image = screen.getByRole('img', { name: 'Enlarged post image' });
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).not.toBeInTheDocument();
+    fireEvent.wheel(image.parentElement!, { deltaY: -100 });
+    expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
 });
