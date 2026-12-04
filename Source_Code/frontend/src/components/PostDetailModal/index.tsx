@@ -35,6 +35,8 @@ const PostDetailModal: React.FC<{
     const updatedPost = useAppSelector(s => s.postsListSlice.find(p => p._id === (postData?._id || s.postDetailModalSlice.post?._id)));
     const [postDataState, setPostDataState] = React.useState<Post | null>(updatedPost || postData || postDetailSlice.post);
     const [zoomPhoto, setZoomPhoto] = React.useState<PhotoVideo | null>(null);
+    const [activeMediaIndex, setActiveMediaIndex] = React.useState(0);
+    const [photoScale, setPhotoScale] = React.useState(1);
     useEffect(() => {
         if (postData) {
             setPostDataState(updatedPost || postData);
@@ -43,6 +45,7 @@ const PostDetailModal: React.FC<{
             setPostDataState(updatedPost || postDetailSlice.post);
         }
     }, [postData, postDetailSlice.post, updatedPost]);
+    useEffect(() => { setActiveMediaIndex(0); setPhotoScale(1); setZoomPhoto(null); }, [postDataState?._id]);
     useEffect(() => { const update = (e: Event) => { const p = (e as CustomEvent<Post>).detail; if (p._id === postDataState?._id)
         setPostDataState(p); }; window.addEventListener("post-updated", update); return () => window.removeEventListener("post-updated", update); }, [postDataState?._id]);
     const closePostDetailModal = () => {
@@ -69,13 +72,25 @@ const PostDetailModal: React.FC<{
                 role="dialog" tabIndex={-1} aria-label="Post details" aria-modal="true">
                 <div className="post-detail-media">
                     {postDataState && <VideoPhotoSwiper videoPhotoList={postDataState.photoVideo}
-                        onPhotoClick={index => setZoomPhoto(postDataState.photoVideo[index] || null)} />}
+                        onPhotoClick={index => setZoomPhoto(postDataState.photoVideo[index] || null)} photoScale={photoScale}
+                        onActiveIndexChange={index => { setActiveMediaIndex(index); setPhotoScale(1); }} />}
+                    {postDataState?.photoVideo[activeMediaIndex]?.type === "PHOTO" && <PhotoZoomControls scale={photoScale} onChange={setPhotoScale} />}
                 </div>
                 {postDataState && <PostDescription key={postDataState._id} postData={postDataState} onClose={closePostDetailModal} />}
             </Card>
             {zoomPhoto?.type === "PHOTO" && <PhotoZoomOverlay photo={zoomPhoto} onClose={() => setZoomPhoto(null)} />}
         </div>}</DraftScope.Provider>);
 };
+
+export function PhotoZoomControls({ scale, onChange }: { scale: number; onChange: (scale: number) => void }) {
+    const adjust = (amount: number) => onChange(Math.min(4, Math.max(1, Math.round((scale + amount) * 100) / 100)));
+    return <div className="post-detail-inline-zoom" role="group" aria-label="Photo zoom controls">
+        <span aria-live="polite">{Math.round(scale * 100)}%</span>
+        <button type="button" aria-label="Zoom out" title="Zoom out" disabled={scale <= 1} onClick={() => adjust(-0.25)}><FontAwesomeIcon icon={faMagnifyingGlassMinus} /></button>
+        <button type="button" aria-label="Reset zoom" title="Reset zoom" disabled={scale === 1} onClick={() => onChange(1)}><FontAwesomeIcon icon={faRotateLeft} /></button>
+        <button type="button" aria-label="Zoom in" title="Zoom in" disabled={scale >= 4} onClick={() => adjust(0.25)}><FontAwesomeIcon icon={faMagnifyingGlassPlus} /></button>
+    </div>;
+}
 
 export function PhotoZoomOverlay({ photo, onClose }: { photo: PhotoVideo; onClose: () => void }) {
     const [scale, setScale] = React.useState(1);
