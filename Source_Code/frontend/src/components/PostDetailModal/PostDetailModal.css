@@ -51,7 +51,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    cursor: zoom-in;
+    cursor: default;
 }
 
 .swiper-photo-open > img {
@@ -59,6 +59,15 @@
     max-height: 100%;
     object-fit: contain;
 }
+
+.photo-zoom-overlay { position: fixed; z-index: 100; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: clamp(12px, 3vw, 28px); background: rgb(0 0 0 / 94%); }
+.photo-zoom-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: #fff; }
+.photo-zoom-toolbar span { min-width: 48px; margin-right: 8px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.photo-zoom-toolbar button { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgb(255 255 255 / 20%); border-radius: 12px; background: rgb(255 255 255 / 9%); color: #fff; }
+.photo-zoom-toolbar button:hover:not(:disabled) { background: rgb(255 255 255 / 18%); }
+.photo-zoom-toolbar button:disabled { opacity: .4; }
+.photo-zoom-stage { display: grid; min-height: 0; place-items: center; overflow: auto; }
+.photo-zoom-stage img { max-width: min(100%, 1600px); max-height: 100%; object-fit: contain; transition: transform 120ms ease-out; transform-origin: center; user-select: none; }
 
 .post-detail-dialog.ui-card > .post-detail-panel {
     flex: 0 0 clamp(330px, 37%, 480px);
@@ -141,4 +150,6 @@
     .post-detail-dialog.ui-card .post-detail-composer textarea {
         max-height: 56px;
     }
+
+    .photo-zoom-toolbar { justify-content: center; }
 }

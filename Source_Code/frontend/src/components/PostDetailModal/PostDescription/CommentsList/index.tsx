@@ -70,6 +70,7 @@ export default function CommentsList({ postData }: { postData: Post }) {
         {threadComments.map(({ comment, depth }) => <div key={comment._id} className={depth ? 'border-l border-lightDark pl-3' : ''} style={depth ? { marginLeft: `${Math.min(depth, 3) * 24}px` } : undefined}>
             <Comment commentData={comment} postAuthorId={postData.userId._id}
                 onDelete={() => removeCommentTree(comment._id)}
+                onUpdate={updated => commentListDispatch({ type: 'UPDATE_COMMENT', payload: updated })}
                 onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
             {replyTo === comment._id && <div className="ml-10">
                 <CommentComposer postId={postData._id} postData={postData} parentCommentId={comment._id} onCreated={reply => { commentListDispatch({ type: 'ADD_COMMENT', payload: reply }); setReplyTo(null); }} />

@@ -97,6 +97,17 @@ exports.comment = async (userId, postId, content, parentCommentId) => {
     return { status: 201, comment: commentJSON(c) };
 };
 exports.comments = async (postId, currentUserId) => { await findPost(postId, currentUserId); return { status: 200, comments: (await Comment.findAll({ where: { postId }, include: [{ model: User, as: 'user' }, { model: Like, as: 'likes', attributes: ['id', 'userId'] }], order: [['createdAt', 'DESC']] })).map(commentJSON) }; };
+exports.updateComment = async (userId, commentId, content) => {
+    const comment = await Comment.findByPk(id(commentId));
+    if (!comment) throw error(404, 'Comment not found');
+    await findPost(comment.postId, userId);
+    if (comment.userId !== userId) throw error(403, 'Only the comment author can edit this comment');
+    if (typeof content !== 'string' || !content.trim() || content.length > 2200)
+        throw error(400, 'Comment must contain 1–2200 characters');
+    await comment.update({ content: content.trim() });
+    const updated = await Comment.findByPk(comment.id, { include: [{ model: User, as: 'user' }, { model: Like, as: 'likes', attributes: ['id', 'userId'] }] });
+    return { status: 200, comment: commentJSON(updated) };
+};
 exports.deleteComment = async (userId, commentId) => {
     const comment = await Comment.findByPk(id(commentId));
     if (!comment) throw error(404, 'Comment not found');

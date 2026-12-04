@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { faCircleHalfStroke, faIdCard, faLock } from '@fortawesome/free-solid-svg-icons';
+import { faCircleHalfStroke, faIdCard, faLock, faLaptop } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
@@ -18,6 +18,7 @@ const sections = [
     { id: 'profile', label: 'Profile', icon: faIdCard },
     { id: 'appearance', label: 'Appearance', icon: faCircleHalfStroke },
     { id: 'password', label: 'Password', icon: faLock },
+    { id: 'sessions', label: 'Sessions', icon: faLaptop },
 ] as const;
 
 export default function Settings() {
@@ -67,10 +68,55 @@ export default function Settings() {
                     <div id="settings-password-panel" hidden={activeSection !== 'password'}>
                         <PasswordSettings />
                     </div>
+                    <div id="settings-sessions-panel" hidden={activeSection !== 'sessions'}>
+                        <SessionSettings />
+                    </div>
                 </div>
             </div>
         </main>
     );
+}
+
+function SessionSettings() {
+    const http = usePrivateHttp();
+    const dispatch = useAppDispatch();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
+
+    async function signOutOtherSessions() {
+        if (busy) return;
+        setBusy(true); setError(''); setSuccess('');
+        try {
+            const response = await http.post('/auth/sessions/revoke-others');
+            if (response.data.accessToken) dispatch(authActions.storeNewAccessToken(response.data.accessToken));
+            setSuccess('Other sign-in sessions have been signed out. This browser stays signed in.');
+        } catch (reason) {
+            const message = isAxiosError<{ message?: string }>(reason) ? reason.response?.data?.message : undefined;
+            setError(message || 'Unable to sign out other sessions. Try again.');
+        } finally { setBusy(false); }
+    }
+
+    return <Card as="section" className="settings-card settings-sessions" aria-labelledby="settings-sessions-title">
+        <header className="settings-section-header">
+            <span className="settings-icon" aria-hidden="true"><FontAwesomeIcon icon={faLaptop} /></span>
+            <h2 id="settings-sessions-title">Sign-in sessions</h2>
+        </header>
+        <div className="settings-session-current">
+            <span className="settings-session-device" aria-hidden="true"><FontAwesomeIcon icon={faLaptop} /></span>
+            <div><strong>This browser</strong><p className="settings-muted">Current session · You are using this device now</p></div>
+            <span className="settings-session-badge">Active</span>
+        </div>
+        <p className="settings-muted">Sign out other devices if you no longer recognize them or have finished using them. This browser will remain signed in.</p>
+        {error && <p role="alert" className="settings-error">{error}</p>}
+        {success && <p role="status" className="settings-success">{success}</p>}
+        <div className="settings-form-actions">
+            <span className="settings-muted">All other access tokens and refresh sessions will be revoked.</span>
+            <Button type="button" className="settings-submit" disabled={busy} onClick={() => void signOutOtherSessions()}>
+                {busy ? 'Signing out…' : 'Sign out other sessions'}
+            </Button>
+        </div>
+    </Card>;
 }
 
 function PasswordSettings() {

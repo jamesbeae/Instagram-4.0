@@ -127,6 +127,18 @@ exports.logout = async (res, userId) => {
         message: "Logout successfully",
     };
 };
+exports.revokeOtherSessions = async (res, userId) => {
+    const user = await findUserById(userId);
+    if (!user || user.disabled) throw httpError(StatusCodes.UNAUTHORIZED, 'Session is no longer active');
+    const tokenVersion = user.tokenVersion + 1;
+    const nextUser = { id: user.id, username: user.username, tokenVersion };
+    const accessToken = generateAccessToken(nextUser);
+    const refreshToken = generateRefreshToken(nextUser);
+    await user.update({ tokenVersion, refreshToken });
+    storeRefreshTokenToCookie(res, refreshToken);
+    require('./socialService').disconnectUser(user.id);
+    return { status: StatusCodes.OK, accessToken, message: 'Other sign-in sessions have been signed out.' };
+};
 exports.getCurrentUser = async (userId) => {
     const user = await findUserById(userId);
     if (!user) {

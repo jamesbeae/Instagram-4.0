@@ -73,6 +73,13 @@ export default function ReelCommentsPanel({ post, onClose, compact }: { post: Po
         window.dispatchEvent(new CustomEvent('post-updated', { detail: updatedPost }));
     }
 
+    function updateComment(updated: CommentModel) {
+        setComments(current => current.map(comment => comment._id === updated._id ? updated : comment));
+        const updatedPost = { ...post, comments: (post.comments || []).map(comment => comment._id === updated._id ? updated : comment) };
+        dispatch(postsListActions.updatePost(updatedPost));
+        window.dispatchEvent(new CustomEvent('post-updated', { detail: updatedPost }));
+    }
+
     function renderComment(comment: CommentModel, depth = 0): ReactNode {
         const replies = repliesByParent.get(comment._id) || [];
         const visibleCount = Math.min(expandedReplies[comment._id] || 0, replies.length);
@@ -80,6 +87,7 @@ export default function ReelCommentsPanel({ post, onClose, compact }: { post: Po
         return <div key={comment._id} className={`reel-comment-thread${depth ? ' reel-comment-thread-reply' : ''}`}>
             <Comment commentData={comment} postAuthorId={post.userId._id}
                 onDelete={() => removeCommentTree(comment._id)}
+                onUpdate={updateComment}
                 onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
             {replyTo === comment._id && <div className="reel-comment-reply">
                 <CommentComposer postId={post._id} postData={post} parentCommentId={comment._id} onCreated={addComment} />
