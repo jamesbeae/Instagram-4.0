@@ -6,7 +6,7 @@ import { useAppSelector } from "../../hooks/useStore";
 import SearchModal from "./Search";
 import NotificationsModal from "./Notifications";
 import CreatePost from "./CreatePost";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { socket } from "../../socket/socket";
 import type { Notification } from "../../models/Notification";
 import usePrivateHttp from "../../hooks/usePrivateHttp";
@@ -28,44 +28,49 @@ const SideBar = () => {
             return true;
         } catch { return false; }
     };
+    const notificationRequest = useRef<AbortController>();
+    const fetchNotifications = useCallback(async () => {
+        if (!userId) return;
+        notificationRequest.current?.abort();
+        const controller = new AbortController();
+        notificationRequest.current = controller;
+        try {
+            const { data } = await privateHttp.get<{ notifications: Notification[] }>("/notification/get-all", { signal: controller.signal });
+            if (!controller.signal.aborted) setNotifications(data.notifications);
+        } catch (error) {
+            if (!controller.signal.aborted) console.error("Error fetching notifications:", error);
+        }
+    }, [privateHttp, userId]);
     useEffect(() => {
         setNotifications([]);
         if (!userId) return;
-        let request: AbortController | undefined;
-        async function fetchNotifications() {
-            request?.abort();
-            const controller = new AbortController();
-            request = controller;
-            try {
-                const { data } = await privateHttp.get<{ notifications: Notification[] }>("/notification/get-all", { signal: controller.signal });
-                if (!controller.signal.aborted) setNotifications(data.notifications);
-            } catch (error) {
-                if (!controller.signal.aborted) console.error("Error fetching notifications:", error);
-            }
-        }
         void fetchNotifications();
         socket.on("receiveNotification", fetchNotifications);
         socket.on("notificationInboxChanged", fetchNotifications);
         socket.on("connect", fetchNotifications);
         return () => {
-            request?.abort();
+            notificationRequest.current?.abort();
             socket.off("receiveNotification", fetchNotifications);
             socket.off("notificationInboxChanged", fetchNotifications);
             socket.off("connect", fetchNotifications);
         };
-    }, [privateHttp, userId]);
+    }, [fetchNotifications, userId]);
     // Opening the panel marks every notification as read, on the server too, so the badge stays cleared after a reload.
     useEffect(() => {
         if (!notificationsOpen || !userId) return;
+        let active = true;
+        // Discard a list request started before the read-all write.
+        notificationRequest.current?.abort();
         setNotifications(current => current.some(item => !item.read) ? current.map(item => ({ ...item, read: true })) : current);
-        privateHttp.patch("/notification/read-all").catch(async error => {
+        privateHttp.patch("/notification/read-all").then(() => {
+            if (active) void fetchNotifications();
+        }).catch(async error => {
+            if (!active) return;
             console.error("Error marking notifications as read:", error);
-            try {
-                const { data } = await privateHttp.get<{ notifications: Notification[] }>("/notification/get-all");
-                setNotifications(data.notifications);
-            } catch { /* The next socket refresh restores the server state. */ }
+            await fetchNotifications();
         });
-    }, [notificationsOpen, privateHttp, userId]);
+        return () => { active = false; };
+    }, [notificationsOpen, privateHttp, userId, fetchNotifications]);
     return (<>
             <div className="sidebar-slot">
                 <Card className="app-sidebar sidebar-hover-expand relative z-10 flex shrink-0 flex-col px-3 pt-2 pb-5">

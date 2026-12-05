@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { configureStore } from "@reduxjs/toolkit";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ function Location() {
 
 afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     http.get.mockReset();
     http.patch.mockReset();
 });
@@ -124,4 +125,18 @@ it("restores the server state when marking all as read fails", async () => {
     fireEvent.click(badge);
     expect(await screen.findByRole("button", { name: "Notifications, 1 unread" })).toBe(badge);
     expect(screen.getByRole("listitem")).toHaveAttribute("data-unread", "true");
+});
+
+it("discards a pre-open response that arrives after read-all succeeds", async () => {
+    const createdAt = new Date().toISOString();
+    let oldResolve!: (value: ReturnType<typeof unreadNotice>) => void;
+    const readNotice = unreadNotice(createdAt); readNotice.data.notifications[0].read = true;
+    http.get.mockReturnValueOnce(new Promise(resolve => { oldResolve = resolve; })).mockResolvedValue(readNotice);
+    http.patch.mockResolvedValue({});
+    renderSideBar();
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    await waitFor(() => expect(screen.getByRole('listitem')).toHaveAttribute('data-unread', 'false'));
+    await act(async () => { oldResolve(unreadNotice(createdAt)); });
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('listitem')).toHaveAttribute('data-unread', 'false');
 });
