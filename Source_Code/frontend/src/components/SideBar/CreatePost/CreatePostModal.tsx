@@ -21,6 +21,7 @@ const typeOptions = [
     { value: "STORY", label: "Story", description: "Share photos or videos that disappear after 24 hours." },
     { value: "REEL", label: "Reel", description: "Publish one video as a Reel." },
 ] as const;
+const postAndReelOptions = typeOptions.filter(option => option.value !== "STORY");
 const reelMediaTypes = "video/mp4,video/webm";
 
 const audienceOptions = [
@@ -29,7 +30,10 @@ const audienceOptions = [
     { value: "group", label: "Relation list" },
 ] as const;
 
-export default function CreatePostModal({ onClose }: { onClose: () => void }) {
+export default function CreatePostModal({ onClose, flow = "post" }: {
+    onClose: () => void;
+    flow?: "post" | "story";
+}) {
     const privateHttp = usePrivateHttp();
     const dispatch = useAppDispatch();
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -37,10 +41,12 @@ export default function CreatePostModal({ onClose }: { onClose: () => void }) {
     const bodyRef = useRef<HTMLDivElement>(null);
     const nextMediaId = useRef(0);
     const titleId = useId();
-    const [step, setStep] = useState<"type" | "media" | "details">("type");
+    const isStoryFlow = flow === "story";
+    const initialKind = isStoryFlow ? "STORY" : "POST";
+    const [step, setStep] = useState<"type" | "media" | "details">(isStoryFlow ? "media" : "type");
     const [media, setMedia] = useState<PhotoVideo[]>([]);
     const [caption, setCaption] = useState("");
-    const [kind, setKind] = useState<typeof typeOptions[number]["value"]>("POST");
+    const [kind, setKind] = useState<typeof typeOptions[number]["value"]>(initialKind);
     const [visibility, setVisibility] = useState<typeof audienceOptions[number]["value"]>("public");
     const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
     const [groupId, setGroupId] = useState("");
@@ -48,7 +54,7 @@ export default function CreatePostModal({ onClose }: { onClose: () => void }) {
     const [sharing, setSharing] = useState(false);
     const [error, setError] = useState("");
     const { requestExit, markSaved } = useUnsavedChanges(
-        preparing || media.length > 0 || caption !== "" || kind !== "POST" || visibility !== "public" || groupId !== "",
+        preparing || media.length > 0 || caption !== "" || kind !== initialKind || visibility !== "public" || groupId !== "",
         onClose,
     );
     const isDetails = step === "details";
@@ -174,7 +180,7 @@ export default function CreatePostModal({ onClose }: { onClose: () => void }) {
             markSaved();
             onClose();
         } catch (error: any) {
-            setError(error.response?.data?.message || "Unable to share post. Please try again.");
+            setError(error.response?.data?.message || `Unable to share ${selectedType.label.toLowerCase()}. Please try again.`);
         } finally {
             setSharing(false);
         }
@@ -191,11 +197,11 @@ export default function CreatePostModal({ onClose }: { onClose: () => void }) {
             <Card className="create-post-card">
                 <Heading id={titleId} titleRef={titleRef} onClose={dismiss} busy={sharing}
                     title={step === "type" ? "Create" : step === "media" ? `Create ${selectedType.label}` : `New ${selectedType.label}`}
-                    onBack={step === "media" ? () => changeStep("type") : isDetails ? () => changeStep("media") : undefined} />
+                    onBack={isDetails ? () => changeStep("media") : step === "media" && !isStoryFlow ? () => changeStep("type") : undefined} />
 
                 <div ref={bodyRef} className="create-post-body">
                     {step === "type" && <section className="create-post-type-picker" aria-label="Choose what to create">
-                        {typeOptions.map(option => <button key={option.value} type="button"
+                        {postAndReelOptions.map(option => <button key={option.value} type="button"
                             className={`create-post-type-option${kind === option.value ? " is-selected" : ""}`}
                             aria-pressed={kind === option.value} onClick={() => selectType(option.value)}>
                             <span className="create-post-type-title">{option.label}</span>

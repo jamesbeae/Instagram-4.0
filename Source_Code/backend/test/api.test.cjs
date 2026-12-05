@@ -515,8 +515,19 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;
             const notice = notifications.find(n => n.type === 'REPORT_RESOLVED' && n.postId === item._id);
             assert(notice);
-            assert.equal((await request('PATCH', '/notification/' + notice._id + '/read', {}, o)).status, 404);
-            assert.equal((await request('PATCH', '/notification/' + notice._id + '/read', {}, v)).status, 200);
+            assert.equal(notice.read, false);
+            assert(Number.isFinite(Date.parse(notice.createdAt)));
+            const readUrl = '/notification/' + notice._id + '/read';
+            assert.equal((await request('PATCH', readUrl, {}, o)).status, 404);
+            assert.equal((await request('PATCH', readUrl, { read: 'false' }, v)).status, 400);
+            assert.equal((await request('PATCH', readUrl, {}, v)).data.read, true);
+            const reloadNotice = async () => (await request('GET', '/notification/get-all', null, v)).data.notifications
+                .find(notification => notification._id === notice._id);
+            assert.equal((await reloadNotice()).read, true);
+            assert.equal((await request('PATCH', readUrl, { read: false }, v)).data.read, false);
+            const unreadNotice = await reloadNotice();
+            assert.equal(unreadNotice.read, false);
+            assert.equal(unreadNotice.createdAt, notice.createdAt);
             const content = await request('GET', '/admin/content?q=' + item._id, null, o);
             assert.equal(content.data.postsList.length, 1);
             for (const action of ['hide', 'keep']) {
