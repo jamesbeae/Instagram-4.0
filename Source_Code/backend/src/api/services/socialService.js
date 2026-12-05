@@ -63,6 +63,11 @@ exports.setNotificationRead = async (receiverId, notificationId, read) => {
     realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
     return { status: 200, read };
 };
+exports.markAllNotificationsRead = async (receiverId) => {
+    const [updated] = await Notification.update({ read: true }, { where: { receiverId, read: false } });
+    if (updated) realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
+    return { status: 200, updated };
+};
 exports.dismissNotification = async (receiverId, notificationId) => {
     const removed = await Notification.destroy({ where: { id: id(notificationId), receiverId } });
     if (removed) realtime?.to('user:' + receiverId).emit('notificationInboxChanged');

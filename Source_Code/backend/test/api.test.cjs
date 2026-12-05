@@ -535,6 +535,12 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const unreadNotice = await reloadNotice();
             assert.equal(unreadNotice.read, false);
             assert.equal(unreadNotice.createdAt, notice.createdAt);
+            assert.equal((await request('PATCH', '/notification/read-all')).status, 401);
+            const readAll = await request('PATCH', '/notification/read-all', {}, v);
+            assert.equal(readAll.status, 200);
+            assert(readAll.data.updated >= 1);
+            assert((await request('GET', '/notification/get-all', null, v)).data.notifications.every(n => n.read));
+            assert.equal((await request('PATCH', '/notification/read-all', {}, v)).data.updated, 0);
             const content = await request('GET', '/admin/content?q=' + item._id, null, o);
             assert.equal(content.data.postsList.length, 1);
             for (const action of ['hide', 'keep']) {
