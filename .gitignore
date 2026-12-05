@@ -4,3 +4,4 @@
 !/Source_Code/recommendation_model/manifest.json
 !/Source_Code/recommendation_model/requirements.txt
 /Source_Code/recommendation_model/hybrid/__pycache__/
+/.env.production

@@ -55,6 +55,19 @@ exports.emitNotification = (receiverId, data) => {
         console.error('Realtime notification delivery failed', error);
     }
 };
+exports.setNotificationRead = async (receiverId, notificationId, read) => {
+    const [updated] = await Notification.update({ read }, {
+        where: { id: id(notificationId), receiverId },
+    });
+    if (!updated) throw error(404, 'Notification not found');
+    realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
+    return { status: 200, read };
+};
+exports.dismissNotification = async (receiverId, notificationId) => {
+    const removed = await Notification.destroy({ where: { id: id(notificationId), receiverId } });
+    if (removed) realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
+    return { status: 200 };
+};
 exports.like = async (userId, postId) => {
     const post = await findPost(postId, userId);
     const [like, created, notification] = await sequelize.transaction(async (transaction) => {

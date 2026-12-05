@@ -5,14 +5,15 @@ import { useAppDispatch, useAppSelector } from '../../../hooks/useStore';
 import { postDetailModalActions } from '../../../lib/redux/postDetailModalSlice';
 import Avatar from '../../../components/UI/Avatar/Avatar';
 import Card from '../../../components/UI/Card';
+import CreatePostModal from '../../../components/SideBar/CreatePost/CreatePostModal';
 import './StoryList.css';
-import { sideBarActions } from '../../../lib/redux/sideBarSlice';
 
 export default function StoryList() {
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
     const user = useAppSelector(state => state.authSlice.userInfo);
     const [stories, setStories] = useState<Post[]>([]);
+    const [creatingStory, setCreatingStory] = useState(false);
     const storyGroups = useMemo(() => {
         const grouped = new Map<string, Post[]>();
         stories.forEach(story => {
@@ -43,15 +44,15 @@ export default function StoryList() {
     }, [http]);
     if (!stories.length && !user) return null;
     const ownGroupIndex = user ? storyGroups.findIndex(group => group[0]?.userId._id === user._id) : -1;
-    return <Card as="section" className="feed-card story-strip mt-4" aria-label="Stories">
+    return <><Card as="section" className="feed-card story-strip mt-4" aria-label="Stories">
         {user && <div className={`story-item story-create${ownGroupIndex >= 0 ? ' has-story' : ''}`}>
             <button type="button" className="story-item-button" aria-label={ownGroupIndex >= 0 ? 'View your story' : 'Create story'}
-                onClick={() => ownGroupIndex >= 0 ? openStoryGroup(ownGroupIndex) : dispatch(sideBarActions.openCreatePost(true))}>
+                onClick={() => ownGroupIndex >= 0 ? openStoryGroup(ownGroupIndex) : setCreatingStory(true)}>
                 <span className="story-ring story-create-avatar"><Avatar className="story-avatar" avatarUrl={user.avatar} username={user.username} /></span>
                 <span className="story-username">Your story</span>
             </button>
             <button type="button" className="story-add-button" aria-label="Add to your story"
-                onClick={() => dispatch(sideBarActions.openCreatePost(true))}>+</button>
+                onClick={() => setCreatingStory(true)}>+</button>
         </div>}
         {storyGroups.map((group, groupIndex) => {
             const story = group[0]!;
@@ -63,5 +64,7 @@ export default function StoryList() {
                 <span className="story-username" title={story.userId.username}>{story.userId.username}</span>
             </button>;
         })}
-    </Card>;
+    </Card>
+        {creatingStory && user && <CreatePostModal flow="story" onClose={() => setCreatingStory(false)} />}
+    </>;
 }
