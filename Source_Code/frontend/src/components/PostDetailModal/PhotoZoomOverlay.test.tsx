@@ -8,13 +8,12 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 it('zooms with the mouse wheel and resets its pan when zooming back out', () => {
     render(<ZoomablePhoto src="/photo.jpg" alt="Post image" />);
-    const viewport = screen.getByRole('img', { name: 'Post image' }).parentElement!;
     const image = screen.getByRole('img', { name: 'Post image' });
 
-    fireEvent.wheel(viewport, { deltaY: -100 });
+    fireEvent.wheel(image, { deltaY: -100 });
     expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
 
-    fireEvent.wheel(viewport, { deltaY: 100 });
+    fireEvent.wheel(image, { deltaY: 100 });
     expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
 });
 
@@ -28,8 +27,8 @@ it('lets the user drag a zoomed photo and suppresses the click after dragging', 
         x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, toJSON: () => ({}),
     });
 
-    fireEvent.wheel(viewport, { deltaY: -100 });
-    fireEvent.wheel(viewport, { deltaY: -100 });
+    fireEvent.wheel(image, { deltaY: -100 });
+    fireEvent.wheel(image, { deltaY: -100 });
     fireEvent.pointerDown(viewport, { pointerId: 1, button: 0, clientX: 40, clientY: 40 });
     fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 60, clientY: 50 });
     fireEvent.pointerUp(viewport, { pointerId: 1 });
@@ -44,6 +43,6 @@ it('uses the wheel in the full-screen photo viewer and keeps only its close cont
     const image = screen.getByRole('img', { name: 'Enlarged post image' });
     expect(screen.queryByRole('button', { name: 'Zoom in' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zoom out' })).not.toBeInTheDocument();
-    fireEvent.wheel(image.parentElement!, { deltaY: -100 });
+    fireEvent.wheel(image, { deltaY: -100 });
     expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
 });

@@ -70,9 +70,9 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
     }
 
     return <>
-        <div className="flex pt-3">
-            <Avatar className="mr-3 h-8 w-8 shrink-0" username={commentData.userId.username} avatarUrl={commentData.userId.avatar} />
-            <div className="flex min-w-0 flex-1 flex-col">
+        <div className="comment-row">
+            <Avatar className="h-8 w-8 shrink-0" username={commentData.userId.username} avatarUrl={commentData.userId.avatar} />
+            <div className="comment-body flex min-w-0 flex-1 flex-col">
                 {editing ? <form onSubmit={event => void saveEdit(event)} className="comment-edit-form">
                     <label className="sr-only" htmlFor={`edit-comment-${commentData._id}`}>Edit comment</label>
                     <textarea id={`edit-comment-${commentData._id}`} autoFocus maxLength={2200} value={editContent}
@@ -93,10 +93,11 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
                 </div>
                 {error && <p role="alert" className="mt-1 text-xs text-errorText">{error}</p>}
             </div>
-            <button type="button" aria-label={liked ? 'Unlike comment' : 'Like comment'} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="ml-2 mt-1 shrink-0 disabled:opacity-50">
-                {liked ? <LikedIcon height={12} width={12} /> : <LikeIcon height={12} width={12} />}
-            </button>
-            {(mayEdit || mayDelete) && <div className="comment-menu-wrap">
+            <div className="comment-actions">
+                <button type="button" aria-label={liked ? 'Unlike comment' : 'Like comment'} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="comment-like-trigger disabled:opacity-50">
+                    {liked ? <LikedIcon height={14} width={14} /> : <LikeIcon height={14} width={14} />}
+                </button>
+                {(mayEdit || mayDelete) && <div className="comment-menu-wrap">
                 <button type="button" aria-label="Comment options" aria-expanded={menuOpen} title="Comment options" onClick={() => setMenuOpen(open => !open)} className="comment-menu-trigger">
                     <FontAwesomeIcon icon={faEllipsis} />
                 </button>
@@ -104,7 +105,8 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
                     {mayEdit && <button type="button" role="menuitem" onClick={() => { setEditContent(commentData.content); setEditing(true); setMenuOpen(false); }}><FontAwesomeIcon icon={faPen} /> Edit comment</button>}
                     {mayDelete && <button type="button" role="menuitem" disabled={deleting} onClick={() => { setMenuOpen(false); void deleteComment(); }}><FontAwesomeIcon icon={faTrash} /> Delete comment</button>}
                 </div>}
-            </div>}
+                </div>}
+            </div>
         </div>
         {deleteError && <p role="alert" className="ml-11 mt-1 text-xs text-errorText">{deleteError}</p>}
         {loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}
