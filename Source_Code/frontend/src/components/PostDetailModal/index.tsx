@@ -79,8 +79,14 @@ const PostDetailModal: React.FC<{
 };
 
 export function PhotoZoomOverlay({ photo, onClose }: { photo: PhotoVideo; onClose: () => void }) {
+    const closeRef = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        const opener = document.activeElement;
+        closeRef.current?.focus({ preventScroll: true });
+        return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true }); };
+    }, []);
     return <div className="photo-zoom-overlay" role="dialog" aria-modal="true" aria-label="Photo viewer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-        <button type="button" className="photo-zoom-close" aria-label="Close photo viewer" title="Close" onClick={onClose}><FontAwesomeIcon icon={faXmark} /></button>
+        <button ref={closeRef} type="button" className="photo-zoom-close" aria-label="Close photo viewer" title="Close" onClick={onClose}><FontAwesomeIcon icon={faXmark} /></button>
         <ZoomablePhoto src={photo.url} alt="Enlarged post image" className="photo-zoom-stage" />
     </div>;
 }
