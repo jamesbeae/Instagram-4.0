@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 - 2026-12-05
+
+- Đánh dấu mọi thông báo của tài khoản đã đọc khi mở bảng Notifications, lưu trên server và đồng bộ giữa các tab.
+- Khôi phục danh sách khi cập nhật thất bại; bỏ phản hồi tải cũ để badge không xuất hiện lại do request chậm.
+- Giữ thao tác đánh dấu đã đọc/chưa đọc từng thông báo và bổ sung kiểm tra cách ly dữ liệu giữa tài khoản.
+
 ## 0.1.4 - 2026-12-05
 
 - Thử tải lại ảnh bài viết lỗi tối đa hai lần; hiển thị thông báo khi ảnh vẫn không tải được.

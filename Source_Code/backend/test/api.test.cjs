@@ -535,6 +535,16 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const unreadNotice = await reloadNotice();
             assert.equal(unreadNotice.read, false);
             assert.equal(unreadNotice.createdAt, notice.createdAt);
+            assert.equal((await request('PATCH', '/notification/read-all')).status, 401);
+            const otherBefore = (await request('GET', '/notification/get-all', null, o)).data.notifications;
+            assert(otherBefore.some(n => !n.read), 'control user must have unread notifications');
+            const readAll = await request('PATCH', '/notification/read-all', {}, v);
+            assert.equal(readAll.status, 200);
+            const otherAfter = (await request('GET', '/notification/get-all', null, o)).data.notifications;
+            assert.deepEqual(otherAfter.map(n => [n._id, n.read]), otherBefore.map(n => [n._id, n.read]), 'read-all must not modify another account');
+            assert(readAll.data.updated >= 1);
+            assert((await request('GET', '/notification/get-all', null, v)).data.notifications.every(n => n.read));
+            assert.equal((await request('PATCH', '/notification/read-all', {}, v)).data.updated, 0);
             const content = await request('GET', '/admin/content?q=' + item._id, null, o);
             assert.equal(content.data.postsList.length, 1);
             for (const action of ['hide', 'keep']) {
