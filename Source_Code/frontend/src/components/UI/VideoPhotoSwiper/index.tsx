@@ -8,6 +8,7 @@ import SwiperPaginationNavigation from "../SwiperPaginationNavigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleXmark } from "@fortawesome/free-solid-svg-icons";
 import Button from "../Button/Button";
+import PostPhoto from "./PostPhoto";
 import { PhotoVideo } from "../../../models/PhotoVideo";
 
 const VideoPhotoSwiper: React.FC<{
@@ -24,7 +25,7 @@ const VideoPhotoSwiper: React.FC<{
                 <SwiperSlide key={item._id ?? index} className="h-full">
                     {item.type === "PHOTO" && typeof item.url === "string"
                         ? onPhotoClick ? <button type="button" aria-label={`Open photo ${index + 1} details`} onClick={() => onPhotoClick(index)} className="swiper-photo-open"><ZoomablePhoto src={item.url} alt={`Photo ${index + 1}`} enableZoom={enablePhotoZoom} /></button>
-                            : <img src={item.url} alt={deleteVideoPhoto ? `Photo ${index + 1}` : item._id} className="w-full h-full object-contain" />
+                            : <PostPhoto key={item.url} src={item.url} alt={`Photo ${index + 1}`} className="w-full h-full object-contain" />
                         : <video controls muted playsInline className="object-cover w-full h-full">
                             <source src={item.url} />
                         </video>}
@@ -105,6 +106,6 @@ export function ZoomablePhoto({ src, alt, enableZoom = true, className = "" }: {
         onClick={event => {
             if (moved.current) { event.preventDefault(); event.stopPropagation(); moved.current = false; return; }
         }}>
-        <img src={src} alt={alt} draggable={false} style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }} />
+        <PostPhoto key={src} src={src} alt={alt} draggable={false} style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }} />
     </div>;
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 - 2026-12-05
+
+- Thử tải lại ảnh bài viết lỗi tối đa hai lần; hiển thị thông báo khi ảnh vẫn không tải được.
+- Giữ URL ảnh ngoài có chữ ký và trạng thái phóng to/kéo ảnh trong lúc retry.
+- Giới hạn khung zoom để ảnh dọc hiển thị trọn nội dung ở mức zoom mặc định.
+
 ## 0.1.3 - 2026-12-05
 
 - Đồng bộ giao diện feed cuộn liên tục, thông báo, bình luận và luồng đăng nhập quản trị.
