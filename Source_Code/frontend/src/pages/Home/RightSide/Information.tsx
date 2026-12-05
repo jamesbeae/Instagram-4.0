@@ -32,10 +32,6 @@ const Information = () => {
             name: "Language",
             url: "#!",
         },
-        {
-            name: "Meta Verified",
-            url: "#!",
-        },
     ];
     return (<div className="text-xs text-textSecondGray">
             <div className="mb-4 flex flex-wrap gap-x-1 gap-y-[2px]">
@@ -48,7 +44,7 @@ const Information = () => {
         })}
             </div>
 
-            <div className="copy-right">© 2026 INSTAGRAM FROM HTT</div>
+            <div className="copy-right">© 2026 ZOCIAL FROM HTT</div>
         </div>);
 };
 export default Information;
