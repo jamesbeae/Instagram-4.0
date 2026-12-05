@@ -1,54 +1,113 @@
+import { isAxiosError } from "axios";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { DraftScope, useConfirmDiscard } from "../../../components/UnsavedChanges";
+import LoginPromptModal from "../../../components/LoginPromptModal";
+import PostCard from "../../../components/PostCard";
+import Button from "../../../components/UI/Button/Button";
 import Loading from "../../../components/UI/Loading";
-import { useEffect, useId, useRef, useState } from 'react';
-import { isAxiosError } from 'axios';
-import { DraftScope, useConfirmDiscard } from '../../../components/UnsavedChanges';
-import PostCard from '../../../components/PostCard';
-import OptionGroup from '../../../components/UI/OptionGroup';
+import OptionGroup from "../../../components/UI/OptionGroup";
+import useInfiniteScroll from "../../../hooks/useInfiniteScroll";
+import usePrivateHttp from "../../../hooks/usePrivateHttp";
+import { useAppDispatch, useAppSelector } from "../../../hooks/useStore";
+import { postsListActions } from "../../../lib/redux/postsListSlice";
+import type { Post } from "../../../models/Post";
 
-import { useAppDispatch, useAppSelector } from '../../../hooks/useStore';
-import { postsListActions } from '../../../lib/redux/postsListSlice';
-import usePrivateHttp from '../../../hooks/usePrivateHttp';
-import LoginPromptModal from '../../../components/LoginPromptModal';
-const feedOptions = [{ id: 'recommended', label: 'For you' }, { id: 'recent', label: 'Latest' }] as const;
+const feedOptions = [{ id: "recommended", label: "For you" }, { id: "recent", label: "Latest" }] as const;
+type FeedMode = typeof feedOptions[number]["id"];
+type FeedPage = { postsList: Post[]; pagination: { totalPages: number; feedId?: string }; fallback?: boolean };
 
-export default function PostsList() {
+export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement> }) {
     const draftScope = useId();
     const confirmDiscard = useConfirmDiscard();
-    const http = usePrivateHttp(), dispatch = useAppDispatch(), posts = useAppSelector(s => s.postsListSlice), userInfo = useAppSelector(s => s.authSlice.userInfo);
-    const [page, setPage] = useState(1), [pages, setPages] = useState(1), [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(false), [loginPrompt, setLoginPrompt] = useState(false), [mode, setMode] = useState<typeof feedOptions[number]['id']>(() => userInfo ? 'recommended' : 'recent');
+    const http = usePrivateHttp();
+    const dispatch = useAppDispatch();
+    const posts = useAppSelector(state => state.postsListSlice);
+    const userId = useAppSelector(state => state.authSlice.userInfo?._id);
+    const [mode, setMode] = useState<FeedMode>(() => userId ? "recommended" : "recent");
+    const [request, setRequest] = useState({ page: 1 });
+    const [totalPages, setTotalPages] = useState(1);
+    const [error, setError] = useState("");
+    const [fallback, setFallback] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [loginPrompt, setLoginPrompt] = useState(false);
+    const feedEndpoint = useRef("/post/feed");
     const feedId = useRef<string>();
-    const [retry, setRetry] = useState(0);
+    const hasMore = request.page < totalPages;
+
     useEffect(() => {
-        let active = true;
-        setLoading(true);
-        setError('');
-        setNotice('');
-        const recommended = Boolean(userInfo) && mode === 'recommended';
-        const params = { page, limit: 10, ...(recommended && page > 1 && feedId.current && { feedId: feedId.current }) };
-        http.get(recommended ? '/post/recommended' : '/post/feed', { params }).then(({ data }) => {
-            if (!active) return;
-            feedId.current = recommended ? data.pagination.feedId : undefined;
-            dispatch(page === 1 ? postsListActions.addPosts(data.postsList) : postsListActions.appendPosts(data.postsList));
-            setPages(data.pagination.totalPages);
-            if (recommended && data.fallback) setNotice('No recommendations are available. Showing the latest posts instead.');
-        }).catch(error => {
-            if (!active) return;
-            if (recommended && page > 1 && isAxiosError(error) && error.response?.data?.code === 'FEED_EXPIRED') {
-                feedId.current = undefined;
-                setPage(1);
-                return;
+        const controller = new AbortController();
+        const { page } = request;
+        const useRecommendations = Boolean(userId && mode === "recommended");
+        const options = {
+            params: { page, limit: 10, ...(page > 1 && useRecommendations && feedId.current && { feedId: feedId.current }) },
+            signal: controller.signal,
+        };
+
+        async function loadPage() {
+            let endpoint = page === 1 ? (useRecommendations ? "/post/recommended" : "/post/feed") : feedEndpoint.current;
+            try {
+                let result;
+                if (page === 1 && useRecommendations) {
+                    try {
+                        result = await http.get<FeedPage>(endpoint, options);
+                    } catch (reason) {
+                        if (controller.signal.aborted) throw reason;
+                    }
+                    if (!result?.data.pagination.feedId && !result?.data.postsList.length && !controller.signal.aborted) {
+                        endpoint = "/post/feed";
+                        result = await http.get<FeedPage>(endpoint, options);
+                    }
+                } else {
+                    result = await http.get<FeedPage>(endpoint, options);
+                }
+                if (!result || controller.signal.aborted) return;
+                const { data } = result;
+                feedEndpoint.current = endpoint;
+                feedId.current = endpoint === "/post/recommended" ? data.pagination.feedId : undefined;
+                setFallback(useRecommendations && (Boolean(data.fallback) || endpoint === "/post/feed"));
+                setTotalPages(data.pagination.totalPages);
+                dispatch(page === 1 ? postsListActions.addPosts(data.postsList) : postsListActions.appendPosts(data.postsList));
+            } catch (reason) {
+                if (controller.signal.aborted) return;
+                if (page > 1 && useRecommendations && isAxiosError(reason) && reason.response?.data?.code === "FEED_EXPIRED") {
+                    feedId.current = undefined;
+                    setRequest({ page: 1 });
+                    return;
+                }
+                setError("Unable to load feed.");
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
             }
-            setError('Unable to load feed');
-        }).finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
-    }, [http, dispatch, page, mode, userInfo, retry]);
-    function changeMode(value: typeof feedOptions[number]['id']) {
+        }
+
+        setLoading(true);
+        setError("");
+        void loadPage();
+        return () => controller.abort();
+    }, [http, dispatch, request, mode, userId]);
+
+    const loadMore = useCallback(() => {
+        if (loading || (!error && !hasMore)) return;
+        setLoading(true);
+        setRequest(current => current === request ? { page: error ? request.page : request.page + 1 } : current);
+    }, [error, hasMore, loading, request]);
+
+    const sentinelRef = useInfiniteScroll({
+        enabled: hasMore && !error && !loading, onReach: loadMore, rootRef, rootMargin: "0px 0px 240px",
+    });
+
+    function changeMode(value: FeedMode) {
         if (value === mode) return;
-        if (!userInfo && value === 'recommended') {
+        if (!userId && value === "recommended") {
             setLoginPrompt(true);
             return;
         }
-        confirmDiscard(() => { setMode(value); setPage(1); }, draftScope);
+        confirmDiscard(() => {
+            setMode(value);
+            setRequest({ page: 1 });
+            setLoading(true);
+            setFallback(false);
+        }, draftScope);
     }
 
     return (
@@ -56,22 +115,29 @@ export default function PostsList() {
             <div className="mb-4 w-full max-w-[248px]">
                 <OptionGroup label="Feed order" options={feedOptions} value={mode} onChange={changeMode} />
             </div>
-            {notice && <p role="status" className="text-sm mb-3">{notice}</p>}
-            {error && <div role="alert"><p>{error}</p><button onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
+            {fallback && <p role="status" className="text-sm mb-3">No recommendations are available. Showing the latest posts instead.</p>}
             <DraftScope.Provider value={draftScope}>
                 {posts.map(post => <PostCard key={post._id} postData={post} />)}
             </DraftScope.Provider>
-            {loading && <Loading className="py-4" />}
-            {!error && page < pages && <button disabled={loading} onClick={() => setPage(current => current + 1)}>Load more</button>}
+            {loading && <Loading className="py-4" message={request.page === 1 ? "Loading posts…" : "Loading more posts…"} />}
+            {!loading && error && <p role="alert">{error}</p>}
+            {!loading && (hasMore || error) && (
+                <Button className="mb-3 rounded-lg bg-lightDark px-4 py-2" onClick={loadMore}>
+                    {error ? "Try again" : "Load more"}
+                </Button>
+            )}
+            {hasMore && !error && <div ref={sentinelRef} className="h-px w-full shrink-0" aria-hidden="true" />}
             {!loading && !posts.length && !error && <p>No posts yet.</p>}
             {loginPrompt && (
-                <LoginPromptModal description="Log in to see personalized posts in your For you feed."
+                <LoginPromptModal
+                    description="Log in to see personalized posts in your For you feed."
                     onClose={() => setLoginPrompt(false)}
                     onLogin={() => {
-                        setPage(1);
-                        setMode('recommended');
+                        setRequest({ page: 1 });
+                        setMode("recommended");
                         setLoginPrompt(false);
-                    }} />
+                    }}
+                />
             )}
         </div>
     );

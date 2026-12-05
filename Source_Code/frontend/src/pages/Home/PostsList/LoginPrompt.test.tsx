@@ -58,7 +58,7 @@ it('opens a styled login prompt for a guest and continues to For you after login
     await user.type(within(dialog).getByLabelText('Password'), 'secret{Enter}');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(login).toHaveBeenCalledWith({ email: 'member@example.com', password: 'secret' });
-    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/post/recommended', { params: { page: 1, limit: 10 } }));
+    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/post/recommended', expect.objectContaining({ params: { page: 1, limit: 10 } })));
 });
 
 it('loads the next ten For you ranks from the same feed and keeps an empty page in that feed', async () => {
@@ -71,9 +71,9 @@ it('loads the next ten For you ranks from the same feed and keeps an empty page 
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
-    await waitFor(() => expect(http.get).toHaveBeenLastCalledWith('/post/recommended', {
+    await waitFor(() => expect(http.get).toHaveBeenLastCalledWith('/post/recommended', expect.objectContaining({
         params: { page: 2, limit: 10, feedId: 'stable-feed' },
-    }));
+    })));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument());
     expect(http.get).toHaveBeenCalledTimes(2);
 });

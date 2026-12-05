@@ -5,21 +5,24 @@ import NotificationsTag from "./NotificationsTag";
 import { Link, useNavigate } from "react-router-dom";
 import { sideBarActions } from "../../../lib/redux/sideBarSlice";
 
-export default function NotificationsModal({ notifications, onDismiss, onRead = async () => true }: { notifications: Notification[]; onDismiss: (id: string) => void; onRead?: (id: string) => Promise<boolean> }) {
+export default function NotificationsModal({ notifications, onDismiss, onSetRead }: {
+    notifications: Notification[];
+    onDismiss: (id: string) => void;
+    onSetRead: (id: string, read: boolean) => Promise<boolean>;
+}) {
     const isOpen = useAppSelector(state => state.sideBarSlice.openedModal === "notifications");
     const user = useAppSelector(state => state.authSlice.userInfo);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     if (!isOpen) return null;
 
-    async function openNotification(notification: Notification) {
-        if (!notification.read && !await onRead(notification._id)) return;
-        dispatch(sideBarActions.closePanel('notifications'));
-        if (notification.type === 'REPORT_RESOLVED') return;
-        if (notification.postId) navigate(`/post/${notification.postId}`);
-        else {
-            const senderId = notification.sender?._id || notification.senderId;
-            if (senderId) navigate(`/profile/${senderId}`);
+    function openNotification(notification: Notification) {
+        if (notification.type === "REPORT_RESOLVED") return;
+        const senderId = notification.sender?._id || notification.senderId;
+        const path = notification.postId ? `/post/${notification.postId}` : senderId && `/profile/${senderId}`;
+        if (path) {
+            dispatch(sideBarActions.closePanel("notifications"));
+            navigate(path);
         }
     }
 
@@ -29,9 +32,14 @@ export default function NotificationsModal({ notifications, onDismiss, onRead = 
             {user && notifications.length === 0 && (
                 <p className="px-6 text-textSecondGray">No notifications yet.</p>
             )}
-            {user && notifications.map(notification => (
-                <NotificationsTag key={notification._id} notification={notification} onDismiss={onDismiss} onOpen={openNotification} />
-            ))}
+            {user && notifications.length > 0 && (
+                <ul>
+                    {notifications.map(notification => (
+                        <NotificationsTag key={notification._id} notification={notification}
+                            onDismiss={onDismiss} onOpen={openNotification} onSetRead={onSetRead} />
+                    ))}
+                </ul>
+            )}
         </SidebarPanel>
     );
 }

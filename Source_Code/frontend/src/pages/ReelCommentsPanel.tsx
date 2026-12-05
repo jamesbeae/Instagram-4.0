@@ -8,9 +8,12 @@ import Button from '../components/UI/Button/Button';
 import Loading from '../components/UI/Loading';
 import Comment from '../components/PostDetailModal/PostDescription/CommentsList/Comment';
 import CommentComposer from '../components/CommentComposer';
+import { useAppDispatch } from '../hooks/useStore';
+import { postsListActions } from '../lib/redux/postsListSlice';
 
 export default function ReelCommentsPanel({ post, onClose, compact }: { post: Post; onClose: () => void; compact: boolean }) {
     const http = usePrivateHttp();
+    const dispatch = useAppDispatch();
     const [comments, setComments] = useState<CommentModel[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -51,12 +54,41 @@ export default function ReelCommentsPanel({ post, onClose, compact }: { post: Po
         setReplyTo(null);
     }
 
+    function removeCommentTree(commentId: string) {
+        const removed = new Set([commentId]);
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const comment of comments) {
+                if (comment.parentCommentId && removed.has(comment.parentCommentId) && !removed.has(comment._id)) {
+                    removed.add(comment._id);
+                    changed = true;
+                }
+            }
+        }
+        setComments(current => current.filter(comment => !removed.has(comment._id)));
+        setReplyTo(current => current && removed.has(current) ? null : current);
+        const updatedPost = { ...post, comments: (post.comments || []).filter(comment => !removed.has(comment._id)) };
+        dispatch(postsListActions.updatePost(updatedPost));
+        window.dispatchEvent(new CustomEvent('post-updated', { detail: updatedPost }));
+    }
+
+    function updateComment(updated: CommentModel) {
+        setComments(current => current.map(comment => comment._id === updated._id ? updated : comment));
+        const updatedPost = { ...post, comments: (post.comments || []).map(comment => comment._id === updated._id ? updated : comment) };
+        dispatch(postsListActions.updatePost(updatedPost));
+        window.dispatchEvent(new CustomEvent('post-updated', { detail: updatedPost }));
+    }
+
     function renderComment(comment: CommentModel, depth = 0): ReactNode {
         const replies = repliesByParent.get(comment._id) || [];
         const visibleCount = Math.min(expandedReplies[comment._id] || 0, replies.length);
         const visibleReplies = replies.slice(0, visibleCount);
         return <div key={comment._id} className={`reel-comment-thread${depth ? ' reel-comment-thread-reply' : ''}`}>
-            <Comment commentData={comment} onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
+            <Comment commentData={comment} postAuthorId={post.userId._id}
+                onDelete={() => removeCommentTree(comment._id)}
+                onUpdate={updateComment}
+                onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
             {replyTo === comment._id && <div className="reel-comment-reply">
                 <CommentComposer postId={post._id} postData={post} parentCommentId={comment._id} onCreated={addComment} />
                 <Button type="button" onClick={() => setReplyTo(null)} className="text-xs text-textSecondGray">Cancel reply</Button>

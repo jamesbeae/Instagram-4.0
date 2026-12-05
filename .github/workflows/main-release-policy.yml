@@ -1,6 +1,7 @@
 name: Main release policy
 on:
   pull_request_target:
+    branches: [main]
     types: [opened, reopened, synchronize, edited, ready_for_review, closed]
   push:
     branches: [main]

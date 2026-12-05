@@ -31,7 +31,8 @@ export default function SharePostDialog({ post, onClose, onSent }: {
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
-    const contacts = inbox?.contacts ?? [];
+    // Past conversations stay in the inbox after an unfollow, but only mutual followers can receive a share.
+    const contacts = (inbox?.contacts ?? []).filter(contact => contact.canMessage !== false);
     const normalized = query.trim().toLowerCase();
     const filtered = contacts.filter(contact => `${contact.fullName || ""} ${contact.username || ""}`.toLowerCase().includes(normalized));
     const recipient = filtered.find(contact => contact._id === recipientId);

@@ -1,0 +1,470 @@
+TAP version 13
+# Subtest: UT-UTAUTH-001
+ok 1 - UT-UTAUTH-001
+  ---
+  duration_ms: 13.406064
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-002
+ok 2 - UT-UTAUTH-002
+  ---
+  duration_ms: 3.060374
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-003
+ok 3 - UT-UTAUTH-003
+  ---
+  duration_ms: 1.648194
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-004
+ok 4 - UT-UTAUTH-004
+  ---
+  duration_ms: 1025.176037
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-005
+ok 5 - UT-UTAUTH-005
+  ---
+  duration_ms: 3.717612
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-006
+ok 6 - UT-UTAUTH-006
+  ---
+  duration_ms: 13.014442
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-007
+ok 7 - UT-UTAUTH-007
+  ---
+  duration_ms: 25.79337
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-008
+ok 8 - UT-UTAUTH-008
+  ---
+  duration_ms: 1.016258
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-009
+ok 9 - UT-UTAUTH-009
+  ---
+  duration_ms: 4.099933
+  type: 'test'
+  ...
+# Subtest: UT-UTAUTH-010
+ok 10 - UT-UTAUTH-010
+  ---
+  duration_ms: 0.954355
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-001
+ok 11 - UT-UTUSER-001
+  ---
+  duration_ms: 24.5591
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-002
+ok 12 - UT-UTUSER-002
+  ---
+  duration_ms: 4.230741
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-003
+ok 13 - UT-UTUSER-003
+  ---
+  duration_ms: 1.58629
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-004
+ok 14 - UT-UTUSER-004
+  ---
+  duration_ms: 1.248671
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-005
+ok 15 - UT-UTUSER-005
+  ---
+  duration_ms: 0.666938
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-006
+not ok 16 - UT-UTUSER-006
+  ---
+  duration_ms: 9.106519
+  type: 'test'
+  location: '/repo/Source_Code/backend/test/sheet-unit.test.cjs:27:30'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'admin'
+    - undefined
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual: 'admin'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/repo/Source_Code/backend/test/sheet-unit.test.cjs:50:411)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: UT-UTUSER-007
+ok 17 - UT-UTUSER-007
+  ---
+  duration_ms: 0.898451
+  type: 'test'
+  ...
+# Subtest: UT-UTUSER-008
+ok 18 - UT-UTUSER-008
+  ---
+  duration_ms: 0.497028
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-007
+ok 19 - UT-UTMIDDLEWARE-007
+  ---
+  duration_ms: 0.271216
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-001
+ok 20 - UT-UTPOST-001
+  ---
+  duration_ms: 1.04706
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-002
+ok 21 - UT-UTPOST-002
+  ---
+  duration_ms: 0.448425
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-003
+ok 22 - UT-UTPOST-003
+  ---
+  duration_ms: 1.243271
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-004
+ok 23 - UT-UTPOST-004
+  ---
+  duration_ms: 1.836005
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-005
+ok 24 - UT-UTPOST-005
+  ---
+  duration_ms: 4.236142
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-006
+ok 25 - UT-UTPOST-006
+  ---
+  duration_ms: 8.218369
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-007
+ok 26 - UT-UTPOST-007
+  ---
+  duration_ms: 9.316731
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-008
+ok 27 - UT-UTPOST-008
+  ---
+  duration_ms: 0.991657
+  type: 'test'
+  ...
+# Subtest: UT-UTPOST-009
+ok 28 - UT-UTPOST-009
+  ---
+  duration_ms: 0.303317
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-001
+ok 29 - UT-UTSOCIAL-001
+  ---
+  duration_ms: 7.998956
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-002
+ok 30 - UT-UTSOCIAL-002
+  ---
+  duration_ms: 7.406222
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-003
+ok 31 - UT-UTSOCIAL-003
+  ---
+  duration_ms: 14.843946
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-004
+ok 32 - UT-UTSOCIAL-004
+  ---
+  duration_ms: 7.511028
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-005
+ok 33 - UT-UTSOCIAL-005
+  ---
+  duration_ms: 28.94155
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-006
+ok 34 - UT-UTSOCIAL-006
+  ---
+  duration_ms: 26.422906
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-007
+ok 35 - UT-UTSOCIAL-007
+  ---
+  duration_ms: 0.53243
+  type: 'test'
+  ...
+# Subtest: UT-UTSOCIAL-008
+ok 36 - UT-UTSOCIAL-008
+  ---
+  duration_ms: 1.074261
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-001
+ok 37 - UT-UTFEED-001 # SKIP Workbook refers to removed heuristic rank(); current E5 + ALS contract needs revised acceptance criteria.
+  ---
+  duration_ms: 0.064104
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-002
+ok 38 - UT-UTFEED-002 # SKIP Workbook refers to removed heuristic rank(); current E5 + ALS contract needs revised acceptance criteria.
+  ---
+  duration_ms: 0.065404
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-003
+ok 39 - UT-UTFEED-003 # SKIP Workbook refers to removed heuristic rank(); current E5 + ALS contract needs revised acceptance criteria.
+  ---
+  duration_ms: 0.058903
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-004
+ok 40 - UT-UTFEED-004
+  ---
+  duration_ms: 92.511773
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-005
+ok 41 - UT-UTFEED-005 # SKIP Validation is owned by socialRoute Joi schema, not searchService.search; API coverage recorded separately.
+  ---
+  duration_ms: 0.066204
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-006
+ok 42 - UT-UTFEED-006
+  ---
+  duration_ms: 48.855685
+  type: 'test'
+  ...
+# Subtest: UT-UTFEED-007
+not ok 43 - UT-UTFEED-007
+  ---
+  duration_ms: 22.293971
+  type: 'test'
+  location: '/repo/Source_Code/backend/test/sheet-unit.test.cjs:27:30'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert(queries[2].includes('OR 1=1'))
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/repo/Source_Code/backend/test/sheet-unit.test.cjs:76:368)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: UT-UTFEED-008
+ok 44 - UT-UTFEED-008
+  ---
+  duration_ms: 5.989342
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-001
+ok 45 - UT-UTMEDIA-001
+  ---
+  duration_ms: 68.365297
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-002
+ok 46 - UT-UTMEDIA-002
+  ---
+  duration_ms: 114.37932
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-003
+ok 47 - UT-UTMEDIA-003
+  ---
+  duration_ms: 26.233096
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-004
+ok 48 - UT-UTMEDIA-004
+  ---
+  duration_ms: 19.395606
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-005
+ok 49 - UT-UTMEDIA-005
+  ---
+  duration_ms: 0.832148
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-006
+ok 50 - UT-UTMEDIA-006
+  ---
+  duration_ms: 0.607634
+  type: 'test'
+  ...
+# Subtest: UT-UTMEDIA-007
+ok 51 - UT-UTMEDIA-007
+  ---
+  duration_ms: 32.608959
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-001
+not ok 52 - UT-UTMESSAGE-001
+  ---
+  duration_ms: 0.716341
+  type: 'test'
+  location: '/repo/Source_Code/backend/test/sheet-unit.test.cjs:27:30'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'undefined'
+    - 'function'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'function'
+  actual: 'undefined'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/repo/Source_Code/backend/test/sheet-unit.test.cjs:86:43)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: UT-UTMESSAGE-002
+ok 53 - UT-UTMESSAGE-002
+  ---
+  duration_ms: 1.165467
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-003
+not ok 54 - UT-UTMESSAGE-003
+  ---
+  duration_ms: 13.064745
+  type: 'test'
+  location: '/repo/Source_Code/backend/test/sheet-unit.test.cjs:27:30'
+  failureType: 'testCodeFailure'
+  error: |-
+    The validation function is expected to return "true". Received false
+    
+    Caught error:
+    
+    TypeError: Cannot read properties of undefined (reading 'uuid')
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    async TestContext.<anonymous> (/repo/Source_Code/backend/test/sheet-unit.test.cjs:89:333)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: UT-UTMESSAGE-004
+ok 55 - UT-UTMESSAGE-004
+  ---
+  duration_ms: 1.269573
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-005
+ok 56 - UT-UTMESSAGE-005
+  ---
+  duration_ms: 0.87035
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-006
+ok 57 - UT-UTMESSAGE-006
+  ---
+  duration_ms: 1.22347
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-007
+ok 58 - UT-UTMESSAGE-007
+  ---
+  duration_ms: 0.739443
+  type: 'test'
+  ...
+# Subtest: UT-UTMESSAGE-008
+ok 59 - UT-UTMESSAGE-008
+  ---
+  duration_ms: 0.283316
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-001
+ok 60 - UT-UTMIDDLEWARE-001
+  ---
+  duration_ms: 1.276073
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-002
+ok 61 - UT-UTMIDDLEWARE-002
+  ---
+  duration_ms: 0.235514
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-003
+ok 62 - UT-UTMIDDLEWARE-003
+  ---
+  duration_ms: 0.302917
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-004
+ok 63 - UT-UTMIDDLEWARE-004
+  ---
+  duration_ms: 0.34892
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-005
+ok 64 - UT-UTMIDDLEWARE-005
+  ---
+  duration_ms: 51.649044
+  type: 'test'
+  ...
+# Subtest: UT-UTMIDDLEWARE-006
+ok 65 - UT-UTMIDDLEWARE-006 # SKIP Socket event guard requires connected real Socket.IO; executed by api.test.cjs typing revocation scenario rather than a mock unit.
+  ---
+  duration_ms: 0.061803
+  type: 'test'
+  ...
+# Error: Test "UT-UTMESSAGE-003" at test/sheet-unit.test.cjs:27:30 generated asynchronous activity after the test ended. This activity created the error "TypeError: Cannot read properties of undefined (reading 'query')" and would have caused the test to fail, but instead triggered an unhandledRejection event.
+1..65
+# tests 65
+# suites 0
+# pass 56
+# fail 4
+# cancelled 0
+# skipped 5
+# todo 0
+# duration_ms 22978.141452

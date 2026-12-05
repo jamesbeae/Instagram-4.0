@@ -1,6 +1,6 @@
 const { StatusCodes } = require("http-status-codes");
 const jwt = require("jsonwebtoken");
-const { Role, User } = require("../../database/models");
+const { Role, User, sequelize } = require("../../database/models");
 const { comparePassword, generateAccessToken, generateRefreshToken, hashPassword, storeRefreshTokenToCookie, } = require("../helpers/authHelper");
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 const userInclude = [
@@ -59,7 +59,7 @@ exports.register = async ({ username, password, email, fullName }) => {
         throw error;
     }
 };
-exports.login = async (res, email, password, requiredRole) => {
+exports.login = async (res, email, password, requiredRole, forbiddenRole) => {
     const invalidCredentials = field => httpError(StatusCodes.UNAUTHORIZED,
         requiredRole ? "Email or password is incorrect." : field);
     const user = await User.findOne({
@@ -75,6 +75,8 @@ exports.login = async (res, email, password, requiredRole) => {
     }
     if (requiredRole && user.role?.name !== requiredRole)
         throw httpError(StatusCodes.FORBIDDEN, "This account does not have administrator access.");
+    if (forbiddenRole && user.role?.name === forbiddenRole)
+        throw httpError(StatusCodes.FORBIDDEN, "Please use the administrator sign-in page for this account.");
     if (user.disabled)
         throw httpError(403, "Account disabled");
     const accessToken = generateAccessToken(user);
@@ -104,7 +106,7 @@ exports.refreshAccessToken = async (res, refreshToken) => {
         },
         include: userInclude,
     });
-    if (!user) {
+    if (!user || user.disabled) {
         throw httpError(StatusCodes.FORBIDDEN, "Forbidden");
     }
     const accessToken = generateAccessToken(user);
@@ -117,13 +119,29 @@ exports.refreshAccessToken = async (res, refreshToken) => {
 };
 exports.logout = async (res, userId) => {
     if (userId) {
-        await User.update({ refreshToken: null }, { where: { id: userId } });
+        await User.update({ refreshToken: null, tokenVersion: sequelize.literal('token_version + 1') }, { where: { id: userId } });
+        require('./socialService').disconnectUser(userId);
     }
     storeRefreshTokenToCookie(res, null, { maxAge: 0 });
     return {
         status: StatusCodes.OK,
         message: "Logout successfully",
     };
+};
+exports.revokeOtherSessions = async (res, userId) => {
+    const { accessToken, refreshToken } = await sequelize.transaction(async transaction => {
+        const user = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!user || user.disabled) throw httpError(StatusCodes.UNAUTHORIZED, 'Session is no longer active');
+        const tokenVersion = user.tokenVersion + 1;
+        const nextUser = { id: user.id, username: user.username, tokenVersion };
+        const accessToken = generateAccessToken(nextUser);
+        const refreshToken = generateRefreshToken(nextUser);
+        await user.update({ tokenVersion, refreshToken }, { transaction });
+        return { accessToken, refreshToken };
+    });
+    storeRefreshTokenToCookie(res, refreshToken);
+    require('./socialService').disconnectUser(userId);
+    return { status: StatusCodes.OK, accessToken, message: 'Other sign-in sessions have been signed out.' };
 };
 exports.getCurrentUser = async (userId) => {
     const user = await findUserById(userId);

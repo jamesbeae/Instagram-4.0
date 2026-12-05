@@ -326,6 +326,22 @@
     max-width: 620px;
 }
 
+.feed-post-media {
+    width: 100%;
+    height: min(585px, 72dvh);
+    min-height: 260px;
+    background: var(--theme-card, #080809);
+}
+
+.feed-post-media .swiper,
+.feed-post-media .swiper-wrapper,
+.feed-post-media .swiper-slide { height: 100%; }
+.feed-post-media .swiper-slide { display: flex; align-items: center; justify-content: center; }
+.feed-post-media .swiper-slide > img,
+.feed-post-media .swiper-photo-open > img,
+.feed-post-media .swiper-slide > video { width: 100%; height: 100%; max-height: 100%; object-fit: contain; }
+.feed-post-media .swiper-photo-open { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; }
+
 .home-feed-list {
     max-width: 100%;
 }

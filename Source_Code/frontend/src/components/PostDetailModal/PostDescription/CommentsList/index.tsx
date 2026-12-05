@@ -8,9 +8,12 @@ import usePrivateHttp from '../../../../hooks/usePrivateHttp';
 import { CommentListContext } from '..';
 import CommentComposer from '../../../CommentComposer';
 import Button from '../../../UI/Button/Button';
+import { useAppDispatch } from '../../../../hooks/useStore';
+import { postsListActions } from '../../../../lib/redux/postsListSlice';
 
 export default function CommentsList({ postData }: { postData: Post }) {
     const http = usePrivateHttp();
+    const dispatch = useAppDispatch();
     const { commentListState, commentListDispatch } = useContext(CommentListContext);
     const [loading, setLoading] = useState(true), [error, setError] = useState('');
     const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -33,6 +36,23 @@ export default function CommentsList({ postData }: { postData: Post }) {
         commentListState.commentsList.forEach(comment => append(comment, 0));
         return ordered;
     }, [commentListState.commentsList]);
+    function removeCommentTree(commentId: string) {
+        const removed = new Set([commentId]);
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const comment of commentListState.commentsList) {
+                if (comment.parentCommentId && removed.has(comment.parentCommentId) && !removed.has(comment._id)) {
+                    removed.add(comment._id);
+                    changed = true;
+                }
+            }
+        }
+        commentListDispatch({ type: 'REMOVE_COMMENT', payload: [...removed] });
+        const updatedPost = { ...postData, comments: (postData.comments || []).filter(comment => !removed.has(comment._id)) };
+        dispatch(postsListActions.updatePost(updatedPost));
+        window.dispatchEvent(new CustomEvent('post-updated', { detail: updatedPost }));
+    }
     useEffect(() => {
         let active = true;
         setLoading(true); setError('');
@@ -48,7 +68,10 @@ export default function CommentsList({ postData }: { postData: Post }) {
             <p className="text-foreground text-sm break-words min-w-0"><span className="font-semibold mr-1">{postData.userId.username}</span>{postData.caption}</p>
         </div>
         {threadComments.map(({ comment, depth }) => <div key={comment._id} className={depth ? 'border-l border-lightDark pl-3' : ''} style={depth ? { marginLeft: `${Math.min(depth, 3) * 24}px` } : undefined}>
-            <Comment commentData={comment} onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
+            <Comment commentData={comment} postAuthorId={postData.userId._id}
+                onDelete={() => removeCommentTree(comment._id)}
+                onUpdate={updated => commentListDispatch({ type: 'UPDATE_COMMENT', payload: updated })}
+                onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
             {replyTo === comment._id && <div className="ml-10">
                 <CommentComposer postId={postData._id} postData={postData} parentCommentId={comment._id} onCreated={reply => { commentListDispatch({ type: 'ADD_COMMENT', payload: reply }); setReplyTo(null); }} />
                 <Button type="button" onClick={() => setReplyTo(null)} className="text-xs text-textSecondGray">Cancel reply</Button>

@@ -92,7 +92,7 @@ export default function PostActions({ post, onComment, vertical = false }: {
   <button type="button" aria-label={liked ? 'Unlike post' : 'Like post'} aria-pressed={liked} disabled={busy} onClick={like}>{liked ? <LikedIcon /> : <LikeIcon />}{vertical && <span>{count}</span>}</button>
   <button type="button" aria-label="View comments" onClick={onComment}><CommentIcon />{vertical && <span>{post.comments.length}</span>}</button>
   <button type="button" aria-label="Share post" aria-haspopup="dialog" onClick={() => { setShareNotice(''); setShareOpen(true); }}><SharePostIcon />{vertical && <span>Share</span>}</button>
-  <button type="button" aria-label={saved ? 'Unsave post' : 'Save post'} aria-pressed={saved} disabled={busy} onClick={save} className={`ml-auto ${saved ? 'text-white' : ''}`}><SaveIcon saved={saved} />{vertical && <span>Save</span>}</button>
+  <button type="button" aria-label={saved ? 'Unsave post' : 'Save post'} aria-pressed={saved} disabled={busy} onClick={save} className={`ml-auto ${saved ? 'text-blue' : 'text-foreground'}`}><SaveIcon saved={saved} />{vertical && <span>Save</span>}</button>
   <button type="button" aria-label="Report post" onClick={() => setReportOpen(true)} className="text-xs">Report</button>
  </div><p className="text-sm font-semibold">{count} {count === 1 ? 'like' : 'likes'}</p>{error && <p role="status" className="text-xs text-red-400">{error}</p>}{reportOpen && <ReportPostDialog postId={post._id} onClose={() => setReportOpen(false)}
      onSubmitted={duplicate => setError(duplicate ? 'A report for this item is already awaiting review.' : 'Report submitted and awaiting review.')} />}
