@@ -202,15 +202,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;
-        assert.deepEqual(senderInbox.contacts, []);
-        assert.deepEqual(recipientInbox.contacts, []);
-        assert.deepEqual(recipientInbox.unread, []);
-        assert.equal(recipientInbox.unreadCount, 0);
+        // Existing conversations stay visible after an unfollow, but are marked as no longer messageable.
+        assert.deepEqual(senderInbox.contacts.map(contact => [contact._id, contact.canMessage]), [[ownerId, false]]);
+        assert.deepEqual(recipientInbox.contacts.map(contact => [contact._id, contact.canMessage]), [[viewerId, false]]);
         const afterUnfollow = await emit({ receiverId: ownerId, contents: 'After unfollow' });
         assert.equal(afterUnfollow.status, 404);
         assert.equal((await emit(firstPayload)).status, 404);
-        assert.equal((await request('GET', historyUrl, null, o)).status, 403);
-        assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, []);
+        const historyAfterUnfollow = await request('GET', historyUrl, null, o);
+        assert.equal(historyAfterUnfollow.status, 200);
+        assert(historyAfterUnfollow.data.some(message => message._id === sent.message._id));
         const typingAfterUnfollow = noTypingEvent();
         socket1.emit('messageTyping', { receiverId: ownerId, typing: true });
         assert.equal(await typingAfterUnfollow, null);

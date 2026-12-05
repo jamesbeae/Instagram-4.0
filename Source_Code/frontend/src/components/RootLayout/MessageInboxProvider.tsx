@@ -8,6 +8,7 @@ import { socket } from "../../socket/socket";
 import "./MessageInbox.css";
 
 export type InboxUser = User & {
+    canMessage?: boolean;
     lastMessage: { contents: string; senderId: string; createdAt: string } | null;
 };
 

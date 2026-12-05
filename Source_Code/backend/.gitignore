@@ -3,3 +3,4 @@ node_modules
 src/configs/cli/config.json
 
 uploads/
+test/sheet-api-results.json

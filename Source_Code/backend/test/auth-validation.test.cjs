@@ -14,7 +14,7 @@ const previousModels = require.cache[modelsPath];
 const unexpected = async () => { throw new Error('Unexpected database operation'); };
 const User = { findOne: unexpected, findByPk: unexpected, create: unexpected, update: unexpected };
 const Role = { findOne: unexpected };
-require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, Role } };
+require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, Role, sequelize: { literal: sql => ({ literal: sql }) } } };
 const helpers = require('../src/api/helpers/authHelper');
 const helperNames = ['hashPassword', 'comparePassword', 'generateAccessToken', 'generateRefreshToken', 'storeRefreshTokenToCookie'];
 const helperSpies = Object.fromEntries(helperNames.map(name => [name, mock.method(helpers, name)]));
@@ -161,7 +161,8 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
         User.update = mock.fn(async () => [1]);
         const id = randomUUID(), res = response(), result = await service.logout(res, id);
         assert.equal(result.status, 200);
-        assert.deepEqual(User.update.mock.calls.map(c => c.arguments), [[{ refreshToken: null }, { where: { id } }]]);
+        // Logout also bumps tokenVersion so previously issued access tokens are revoked.
+        assert.deepEqual(User.update.mock.calls.map(c => c.arguments), [[{ refreshToken: null, tokenVersion: { literal: 'token_version + 1' } }, { where: { id } }]]);
         assert.equal(res.cookies.length, 1);
         assert.equal(res.cookies[0][0], 'jwt');
         assert.equal(res.cookies[0][1], '');
