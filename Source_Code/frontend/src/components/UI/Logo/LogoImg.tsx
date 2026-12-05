@@ -1,5 +1,5 @@
 import ZLogo from "./ZLogo";
 
-const LogoImg = () => <ZLogo height={30} />;
+const LogoImg = () => <ZLogo height={24} />;
 
 export default LogoImg;

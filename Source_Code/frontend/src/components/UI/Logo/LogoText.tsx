@@ -8,7 +8,7 @@ const LogoText: React.FC<{
     color?: string;
     size: Size;
 }> = ({ color, size }) => {
-    const height = size === "small" ? 44 : 64;
+    const height = size === "small" ? 28 : 48;
     return (
         <svg aria-label="Zocial" role="img" viewBox="0 0 585 334" fillRule="evenodd"
             height={height} width={Math.round(height * 585 / 334)} fill={color ?? "currentColor"}>
