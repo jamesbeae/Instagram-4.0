@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider, useSelector } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -35,6 +35,7 @@ vi.mock('../hooks/usePrivateHttp', () => ({ default: () => http }));
 afterEach(() => {
     cleanup();
     http.get.mockReset();
+    vi.unstubAllGlobals();
 });
 
 function post(index: number, type: 'PHOTO' | 'VIDEO' = 'PHOTO'): Post {
@@ -59,6 +60,14 @@ function measure(element: Element, width: number, height: number) {
 }
 
 it('alternates full groups of five across pages and features portrait media of either type', async () => {
+    let reachBottom: (() => void) | undefined;
+    vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: IntersectionObserverCallback) {
+            reachBottom = () => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        }
+        observe() {}
+        disconnect() {}
+    });
     const firstPage = Array.from({ length: 10 }, (_, index) => post(index + 1, index === 0 || index === 6 ? 'VIDEO' : 'PHOTO'));
     const secondPage = Array.from({ length: 6 }, (_, index) => post(index + 11));
     http.get.mockResolvedValueOnce({ data: { postsList: firstPage, pagination: { totalPages: 2 } } });
@@ -73,7 +82,8 @@ it('alternates full groups of five across pages and features portrait media of e
     measure(media(6), 900, 900);
     measure(media(7), 900, 1600);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(reachBottom).toBeDefined());
+    act(() => reachBottom?.());
     await screen.findByRole('link', { name: /Post 16,/ });
     expect(http.get).toHaveBeenLastCalledWith('/post/explore', expect.objectContaining({ params: { page: 2, limit: 10 } }));
     measure(media(11), 700, 1100);

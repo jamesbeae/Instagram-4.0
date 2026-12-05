@@ -10,6 +10,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 const ADD_COMMENT = "ADD_COMMENT";
 const SET_COMMENTS = "SET_COMMENTS";
+const REMOVE_COMMENT = "REMOVE_COMMENT";
+const UPDATE_COMMENT = "UPDATE_COMMENT";
 const initialCommentListState: {
     commentsList: Comment[];
 } = {
@@ -29,6 +31,10 @@ const PostDescription: React.FC<{
 }> = ({ postData, onClose }) => {
     const commentReducer = (state: typeof initialCommentListState, action: any) => {
         switch (action.type) {
+            case REMOVE_COMMENT:
+                return { ...state, commentsList: state.commentsList.filter(comment => !action.payload.includes(comment._id)) };
+            case UPDATE_COMMENT:
+                return { ...state, commentsList: state.commentsList.map(comment => comment._id === action.payload._id ? action.payload : comment) };
             case ADD_COMMENT:
                 return {
                     ...state,

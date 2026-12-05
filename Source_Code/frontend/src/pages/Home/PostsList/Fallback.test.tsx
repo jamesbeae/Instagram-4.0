@@ -31,7 +31,7 @@ it('UI-006 falls back when recommendations have no pages', async () => {
     http.get.mockResolvedValueOnce(response([], 0)).mockResolvedValueOnce(response(['latest-post']));
     mount();
     expect(await screen.findByText('latest-post')).toBeVisible();
-    expect(http.get).toHaveBeenLastCalledWith('/post/feed', { params: { page: 1, limit: 10 } });
+    expect(http.get).toHaveBeenLastCalledWith('/post/feed', expect.objectContaining({ params: { page: 1, limit: 10 } }));
 });
 it('UI-007 shows an error when both sources fail and recovers on retry', async () => {
     http.get.mockRejectedValueOnce(new Error('recommendation')).mockRejectedValueOnce(new Error('feed'))
@@ -49,5 +49,5 @@ it('SYS-FEED-005 retains Latest pagination after fallback', async () => {
     mount();
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
-    expect(http.get).toHaveBeenLastCalledWith('/post/feed', { params: { page: 2, limit: 10 } });
+    expect(http.get).toHaveBeenLastCalledWith('/post/feed', expect.objectContaining({ params: { page: 2, limit: 10 } }));
 });

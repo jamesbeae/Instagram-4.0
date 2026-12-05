@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Suggested from './Suggested';
 
@@ -11,7 +11,7 @@ vi.mock('../../../services/userService', () => ({
     deleteFollow: vi.fn(),
 }));
 vi.mock('../../../hooks/usePrivateHttp', () => ({ default: () => mockHttp }));
-vi.mock('../../../components/UI/UserTagBar', () => ({ default: () => null }));
+vi.mock('../../../components/UI/UserTagBar', () => ({ default: ({ username, fullName }: { username?: string; fullName?: string }) => <div>{username || fullName}</div> }));
 
 beforeEach(() => {
     vi.resetAllMocks();
@@ -44,5 +44,24 @@ describe('suggested users loading states', () => {
         expect(await screen.findByText('No suggested users')).toBeInTheDocument();
         await waitFor(() => expect(getSuggestedUsersMock).toHaveBeenCalledTimes(2));
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('opens a searchable suggestions dialog with a clear empty state', async () => {
+        getSuggestedUsersMock.mockResolvedValue({ data: { users: [
+            { _id: '1', username: 'alice', fullName: 'Alice Nguyen' },
+            { _id: '2', username: 'bob', fullName: 'Bob Tran' },
+        ] } });
+        render(<Suggested />);
+        fireEvent.click(await screen.findByRole('button', { name: 'See all' }));
+        const dialog = screen.getByRole('dialog', { name: 'Suggested for you' });
+        expect(dialog).toBeVisible();
+        const search = screen.getByRole('searchbox', { name: 'Search suggested accounts' });
+        fireEvent.change(search, { target: { value: 'alice' } });
+        expect(within(dialog).getByText('alice')).toBeVisible();
+        expect(within(dialog).queryByText('bob')).not.toBeInTheDocument();
+        fireEvent.change(search, { target: { value: 'missing' } });
+        expect(screen.getByText('No accounts match your search.')).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+        expect(within(dialog).getByText('bob')).toBeVisible();
     });
 });

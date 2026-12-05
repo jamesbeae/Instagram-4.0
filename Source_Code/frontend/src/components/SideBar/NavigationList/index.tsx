@@ -17,7 +17,7 @@ import { sideBarActions } from "../../../lib/redux/sideBarSlice";
 import useRedirect from "../../../hooks/useRedirect";
 import Avatar from "../../UI/Avatar/Avatar";
 
-export default function NavigationList({ unreadNotificationCount = 0, onNotificationsOpen = () => {} }: { unreadNotificationCount?: number; onNotificationsOpen?: () => void }) {
+export default function NavigationList({ unreadNotificationCount = 0 }: { unreadNotificationCount?: number }) {
     const navigate = useNavigate();
     const { unreadBadgeCount: unreadMessageCount } = useMessageInbox();
     const user = useAppSelector(state => state.authSlice.userInfo);
@@ -62,7 +62,7 @@ export default function NavigationList({ unreadNotificationCount = 0, onNotifica
                 }} />
             <NavigationItem icon={<span className="sidebar-badge-icon"><NotificationIcon />{unreadNotificationCount > 0 && <span className="sidebar-count-badge" aria-hidden="true">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}</span>}
                 accessibleLabel={unreadNotificationCount ? `Notifications, ${unreadNotificationCount} unread` : 'Notifications'} title="Notifications" panel="notifications"
-                onClick={() => { onNotificationsOpen(); dispatch(sideBarActions.openModal("notifications")); }} />
+                onClick={() => dispatch(sideBarActions.openModal("notifications"))} />
             <NavigationItem icon={<CreateIcon />} title="Create" onClick={() => user ? dispatch(sideBarActions.openCreatePost(true)) : navigate("/login")} />
             {user && <NavigationItem icon={<Avatar avatarUrl={user.avatar} username={user.username} className="h-6 w-6 rounded-full" />}
                 title="Profile" onClick={() => goTo("profile", () => gotoProfilePage(user._id))} />}

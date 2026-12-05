@@ -66,6 +66,8 @@ export default function CreatorAnalytics() {
     const [canEnable, setCanEnable] = useState(false);
     const [enabling, setEnabling] = useState(false);
     const [error, setError] = useState('');
+    const chartValues = metrics.map(([key, label]) => ({ label, value: data?.posts.reduce((sum, post) => sum + post[key], 0) || 0 }));
+    const chartMax = Math.max(1, ...chartValues.map(item => item.value));
 
     useEffect(() => {
         const controller = new AbortController();
@@ -152,6 +154,19 @@ export default function CreatorAnalytics() {
                                 </div>
                             ))}
                         </dl>
+                        <section className="creator-analytics-chart" aria-labelledby="creator-analytics-chart-title">
+                            <div><h2 id="creator-analytics-chart-title">Engagement overview</h2><p>Totals for the selected content and date range</p></div>
+                            {data.posts.length ? <div className="creator-chart" role="img" aria-label={`Interaction totals: ${chartValues.map(item => `${item.label} ${numberFormat.format(item.value)}`).join(', ')}`}>
+                                <div className="creator-chart-scale" aria-hidden="true"><span>0</span><span>{numberFormat.format(chartMax / 2)}</span><span>{numberFormat.format(chartMax)}</span></div>
+                                <ul className="creator-chart-list" role="list">
+                                    {chartValues.map(item => <li key={item.label} className="creator-chart-row" aria-label={`${item.label}: ${numberFormat.format(item.value)}`}>
+                                        <div className="creator-chart-row-heading"><span>{item.label}</span><strong>{numberFormat.format(item.value)}</strong></div>
+                                        <div className="creator-chart-track" aria-hidden="true"><span style={{ width: `${item.value / chartMax * 100}%` }} /></div>
+                                    </li>)}
+                                </ul>
+                                <p className="creator-chart-note">Bars use the same count scale. These totals are activity counts, not engagement rates.</p>
+                            </div> : <p className="creator-analytics-chart-empty">No metrics to chart for this selection.</p>}
+                        </section>
                         <section className="creator-analytics-performance" aria-labelledby="creator-analytics-performance-title">
                             <h2 id="creator-analytics-performance-title">Content performance</h2>
                             {data.posts.length ? (
