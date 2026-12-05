@@ -32,7 +32,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             catch { }
             await new Promise(r => setTimeout(r, 200));
         }
-        const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json() }; };
+        const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json(), headers: r.headers }; };
         assert.equal((await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'Different123' })).status, 400);
         const registered = await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'NewUser123' });
         assert.equal(registered.status, 201);
@@ -64,6 +64,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         const comment = await request('POST', '/comment/create-comment', { postId: post._id, content: 'A comment' }, v);
         assert.equal(comment.status, 201);
         assert.equal(comment.data.comment.userId._id, viewerId);
+        assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: 'Edited by the comment author' }, v)).status, 200);
+        assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: 'Edited by the post author' }, o)).status, 403);
+        assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: '   ' }, v)).status, 400);
         assert.equal((await request('GET', '/comment/get-comments?postId=' + post._id)).data.comments.length, 1);
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
@@ -544,7 +547,18 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             assert.equal((await request('POST', '/auth/reset-password', { token, password: 'OtherTestPass123' })).status, 400);
             assert.equal((await request('GET', '/auth/me', null, v)).status, 401);
             assert.equal((await request('POST', '/auth/login', { email: 'viewer@example.com', password: '12345678' })).status, 401);
-            assert.equal((await request('POST', '/auth/login', { email: 'viewer@example.com', password: 'NewTestPass123' })).status, 200);
+            const signedIn = await request('POST', '/auth/login', { email: 'viewer@example.com', password: 'NewTestPass123' });
+            assert.equal(signedIn.status, 200);
+            const revoke = await request('POST', '/auth/sessions/revoke-others', null, signedIn.data.accessToken);
+            assert.equal(revoke.status, 200);
+            assert.match(revoke.data.accessToken, /^eyJ/);
+            assert.equal((await request('GET', '/auth/me', null, signedIn.data.accessToken)).status, 401);
+            assert.equal((await request('GET', '/auth/me', null, revoke.data.accessToken)).status, 200);
+            const oldCookie = signedIn.headers.get('set-cookie').split(';')[0];
+            const newCookie = revoke.headers.get('set-cookie').split(';')[0];
+            assert.notEqual(oldCookie, newCookie);
+            assert.equal((await fetch(api + '/auth/refresh-access-token', { headers: { Cookie: oldCookie } })).status, 403);
+            assert.equal((await fetch(api + '/auth/refresh-access-token', { headers: { Cookie: newCookie } })).status, 200);
         });
         assert.equal((await request('DELETE', '/post/' + post._id, null, o)).status, 200);
         assert.equal((await request('GET', '/post/' + post._id)).status, 404);

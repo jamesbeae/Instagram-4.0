@@ -49,6 +49,14 @@ exports.logout = async (req, res, next) => {
         next(error);
     }
 };
+exports.revokeOtherSessions = async (req, res, next) => {
+    try {
+        const result = await sequelizeAuthService.revokeOtherSessions(res, req.currentUser.id);
+        res.status(result.status).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
 
 // refresh access token:
 exports.refreshAccessToken = async (req, res, next) => {

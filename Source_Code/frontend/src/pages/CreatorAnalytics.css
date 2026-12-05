@@ -75,11 +75,15 @@
 .creator-analytics-chart { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--theme-border); border-radius: 18px; background: var(--theme-card); }
 .creator-analytics-chart h2 { font-size: 18px; font-weight: 650; }
 .creator-analytics-chart p { color: var(--theme-copy); font-size: 13px; }
-.creator-analytics-chart svg { width: 100%; max-height: 260px; overflow: visible; }
-.creator-chart-axis { stroke: var(--theme-border); stroke-width: 2; }
-.creator-chart-bar { fill: var(--theme-focus, #6f9fff); }
-.creator-chart-value { fill: var(--theme-ink); font-size: 12px; font-weight: 650; }
-.creator-chart-label { fill: var(--theme-copy); font-size: 12px; }
+.creator-chart { display: grid; gap: 10px; }
+.creator-chart-scale { display: flex; justify-content: space-between; margin-left: clamp(0px, 23%, 170px); color: var(--theme-dim, #a8a8b2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.creator-chart-list { display: grid; gap: 14px; }
+.creator-chart-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr); align-items: center; gap: 10px 14px; }
+.creator-chart-row-heading { display: flex; justify-content: space-between; gap: 8px; color: var(--theme-ink, #f5f5f7); font-size: 13px; }
+.creator-chart-row-heading strong { font-variant-numeric: tabular-nums; }
+.creator-chart-track { height: 12px; overflow: hidden; border: 1px solid var(--theme-border, #383840); border-radius: 999px; background: var(--theme-field, #232328); }
+.creator-chart-track span { display: block; height: 100%; border-radius: inherit; background: #4387f5; }
+.creator-chart-note { grid-column: 1 / -1; padding-top: 4px; }
 .creator-analytics-chart-empty { padding: 28px 4px; }
 
 .creator-analytics-summary {
@@ -150,4 +154,6 @@
     .creator-analytics-summary { gap: 6px; }
     .creator-analytics-summary > div { padding: 10px 8px; }
     .creator-analytics-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .creator-chart-scale { margin-left: 0; }
+    .creator-chart-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
 }

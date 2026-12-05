@@ -5,6 +5,9 @@ import { getSuggestedUsers as getSuggestedUsersList, createFollow, deleteFollow 
 import UserTagBar from "../../../components/UI/UserTagBar";
 import usePrivateHttp from "../../../hooks/usePrivateHttp";
 import Button from "../../../components/UI/Button/Button";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faMagnifyingGlass, faXmark } from "@fortawesome/free-solid-svg-icons";
+import './Suggested.css';
 
 const SuggestedUsersAction: React.FC<{ userId?: string }> = ({ userId }) => {
     const [isFollowing, setIsFollowing] = useState(false);
@@ -33,6 +36,7 @@ const Suggested = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [showAll, setShowAll] = useState(false);
+    const [search, setSearch] = useState('');
     const loadSuggestions = useCallback(async () => {
         setLoading(true);
         setError("");
@@ -50,7 +54,8 @@ const Suggested = () => {
 
     const suggestionRow = (user: User) => <UserTagBar key={user._id} _id={user._id} username={user.username}
         fullName={user.fullName} avatar={user.avatar} annotate="Suggested for you" ActionButton={SuggestedUsersAction}
-        className="py-2" annotateClassName="text-xs" />;
+        className="suggestion-user-row" annotateClassName="text-xs" />;
+    const visibleSuggestions = suggestedUsers.filter(user => `${user.username || ''} ${user.fullName || ''}`.toLowerCase().includes(search.trim().toLowerCase()));
 
     return <>
         <div className="home-suggestion-card mx-4 mb-3 mt-6">
@@ -65,14 +70,20 @@ const Suggested = () => {
                             : <div className="text-center text-sm italic text-textSecondGray">No suggested users</div>}
             </div>
         </div>
-        {showAll && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4" onMouseDown={event => { if (event.target === event.currentTarget) setShowAll(false); }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="suggested-all-title" className="flex max-h-[min(82vh,700px)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-lightDark bg-dark text-foreground shadow-2xl">
-                <header className="flex items-center justify-between border-b border-lightDark px-5 py-4">
-                    <div><h2 id="suggested-all-title" className="font-semibold">Suggested for you</h2><p className="text-xs text-textSecondGray">{suggestedUsers.length} accounts</p></div>
-                    <Button onClick={() => setShowAll(false)} aria-label="Close suggestions" className="rounded-full px-3 py-2">×</Button>
+        {showAll && <div className="suggestion-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowAll(false); }} onKeyDown={event => { if (event.key === 'Escape') setShowAll(false); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="suggested-all-title" className="suggestion-modal">
+                <header className="suggestion-modal-header">
+                    <div><h2 id="suggested-all-title">Suggested for you</h2><p>{suggestedUsers.length} accounts selected for you</p></div>
+                    <Button onClick={() => setShowAll(false)} aria-label="Close suggestions" className="suggestion-modal-close"><FontAwesomeIcon icon={faXmark} /></Button>
                 </header>
-                <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                    {suggestedUsers.length ? suggestedUsers.map(suggestionRow) : <p className="p-6 text-center text-sm text-textSecondGray">No suggested users.</p>}
+                <label className="suggestion-modal-search">
+                    <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                    <span className="sr-only">Search suggested accounts</span>
+                    <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search accounts" />
+                    {search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><FontAwesomeIcon icon={faXmark} /></button>}
+                </label>
+                <div className="suggestion-modal-list">
+                    {visibleSuggestions.length ? visibleSuggestions.map(suggestionRow) : <p className="suggestion-modal-empty">{suggestedUsers.length ? 'No accounts match your search.' : 'No suggested accounts right now.'}</p>}
                 </div>
             </section>
         </div>}

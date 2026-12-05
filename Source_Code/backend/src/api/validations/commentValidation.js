@@ -5,3 +5,6 @@ exports.createCommentValidation = Joi.object({
     parentCommentId: Joi.string().uuid(),
     content: Joi.string().trim().min(1).max(2200).required(),
 });
+exports.updateCommentValidation = Joi.object({
+    content: Joi.string().trim().min(1).max(2200).required(),
+});

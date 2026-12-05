@@ -22,6 +22,7 @@ router.post("/login-with-facebook", authController.loginWithFacebook);
 
 // Log out router:
 router.post("/logout", verifyJWT, authController.logout);
+router.post("/sessions/revoke-others", verifyJWT, authController.revokeOtherSessions);
 
 // Refresh Access Token:
 router.get("/refresh-access-token", authController.refreshAccessToken);

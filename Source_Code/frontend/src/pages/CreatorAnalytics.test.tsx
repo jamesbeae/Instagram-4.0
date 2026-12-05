@@ -28,6 +28,8 @@ it('shows metric totals and individual post cards, with filters that can be clea
     expect(within(firstCard!).getByText('Shares').nextElementSibling).toHaveTextContent('1');
     const overview = within(screen.getByLabelText('Analytics overview'));
     expect(overview.getByText('Views').nextElementSibling).toHaveTextContent('42');
+    expect(screen.getByRole('img', { name: /Interaction totals: Views 42, Likes 12, Comments 6, Saves 4, Shares 2/ })).toBeInTheDocument();
+    expect(screen.getByText('Bars use the same count scale. These totals are activity counts, not engagement rates.')).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-20' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-19' } });

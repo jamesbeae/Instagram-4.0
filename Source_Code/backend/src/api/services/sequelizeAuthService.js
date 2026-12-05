@@ -1,6 +1,6 @@
 const { StatusCodes } = require("http-status-codes");
 const jwt = require("jsonwebtoken");
-const { Role, User } = require("../../database/models");
+const { Role, User, sequelize } = require("../../database/models");
 const { comparePassword, generateAccessToken, generateRefreshToken, hashPassword, storeRefreshTokenToCookie, } = require("../helpers/authHelper");
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 const userInclude = [
@@ -126,6 +126,21 @@ exports.logout = async (res, userId) => {
         status: StatusCodes.OK,
         message: "Logout successfully",
     };
+};
+exports.revokeOtherSessions = async (res, userId) => {
+    const { accessToken, refreshToken } = await sequelize.transaction(async transaction => {
+        const user = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!user || user.disabled) throw httpError(StatusCodes.UNAUTHORIZED, 'Session is no longer active');
+        const tokenVersion = user.tokenVersion + 1;
+        const nextUser = { id: user.id, username: user.username, tokenVersion };
+        const accessToken = generateAccessToken(nextUser);
+        const refreshToken = generateRefreshToken(nextUser);
+        await user.update({ tokenVersion, refreshToken }, { transaction });
+        return { accessToken, refreshToken };
+    });
+    storeRefreshTokenToCookie(res, refreshToken);
+    require('./socialService').disconnectUser(userId);
+    return { status: StatusCodes.OK, accessToken, message: 'Other sign-in sessions have been signed out.' };
 };
 exports.getCurrentUser = async (userId) => {
     const user = await findUserById(userId);

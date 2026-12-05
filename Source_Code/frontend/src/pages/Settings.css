@@ -132,6 +132,15 @@
     background: var(--theme-hover, #242429);
 }
 
+.settings-session-current { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--theme-border, #383840); border-radius: 16px; background: var(--theme-field, #1d1d21); }
+.settings-session-device { display: grid; width: 42px; height: 42px; flex: none; place-items: center; border-radius: 12px; background: var(--theme-card, #151516); color: var(--theme-selected-ink, #b9d8ff); }
+.settings-session-current > div { flex: 1; min-width: 0; }
+.settings-session-current strong { font-size: .95rem; }
+.settings-session-current p { margin-top: 3px; }
+.settings-session-badge { flex: none; padding: 4px 8px; border-radius: 999px; background: rgb(34 197 94 / 14%); color: #4ade80; font-size: .75rem; font-weight: 700; }
+.settings-success { color: #4ade80; font-size: .875rem; }
+.settings-sessions .settings-form-actions { align-items: flex-start; }
+
 .settings-theme-options { display: grid; gap: 7px; }
 
 .settings-appearance .option-group {
@@ -197,7 +206,7 @@
     .settings-grid { grid-template-columns: minmax(0, 1fr); }
 
     .settings-section-menu nav {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
     .settings-section-link {
@@ -211,4 +220,5 @@
     .settings-section-link { font-size: .8125rem; }
     .settings-section-link svg { display: none; }
     .settings-form-actions .settings-submit { width: 100%; }
+    .settings-session-current { flex-wrap: wrap; }
 }
