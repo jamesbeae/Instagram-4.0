@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
 import "swiper/css";
@@ -49,6 +49,7 @@ export function ZoomablePhoto({ src, alt, enableZoom = true, className = "" }: {
     enableZoom?: boolean;
     className?: string;
 }) {
+    const photoRef = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(1);
     const scaleRef = useRef(1);
     const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -56,15 +57,26 @@ export function ZoomablePhoto({ src, alt, enableZoom = true, className = "" }: {
     const drag = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
     const moved = useRef(false);
 
-    const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-        if (!enableZoom) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const next = Math.min(4, Math.max(1, Math.round((scaleRef.current + (event.deltaY < 0 ? 0.15 : -0.15)) * 100) / 100));
-        scaleRef.current = next;
-        setScale(next);
-        if (next === 1) setOffset({ x: 0, y: 0 });
-    };
+    useEffect(() => {
+        const element = photoRef.current;
+        if (!element || !enableZoom) return;
+
+        // Use a non-passive native listener so the browser doesn't scroll the
+        // page instead of zooming when the pointer is over the photo.
+        const onWheel = (event: WheelEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const direction = event.deltaY || event.deltaX;
+            if (!direction) return;
+            const next = Math.min(4, Math.max(1, Math.round((scaleRef.current + (direction < 0 ? 0.15 : -0.15)) * 100) / 100));
+            scaleRef.current = next;
+            setScale(next);
+            if (next === 1) setOffset({ x: 0, y: 0 });
+        };
+
+        element.addEventListener("wheel", onWheel, { passive: false, capture: true });
+        return () => element.removeEventListener("wheel", onWheel, true);
+    }, [enableZoom]);
 
     const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
         if (!enableZoom || scale <= 1 || event.button !== 0) return;
@@ -100,9 +112,9 @@ export function ZoomablePhoto({ src, alt, enableZoom = true, className = "" }: {
         event.currentTarget.releasePointerCapture?.(event.pointerId);
     };
 
-    return <div className={`zoomable-photo ${scale > 1 ? (isDragging ? "is-dragging" : "is-zoomed") : ""} ${className}`.trim()}
+    return <div ref={photoRef} className={`zoomable-photo ${scale > 1 ? (isDragging ? "is-dragging" : "is-zoomed") : ""} ${className}`.trim()}
         title={enableZoom ? "Scroll to zoom · drag to move" : undefined}
-        onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onClick={event => {
             if (moved.current) { event.preventDefault(); event.stopPropagation(); moved.current = false; return; }
         }}>
