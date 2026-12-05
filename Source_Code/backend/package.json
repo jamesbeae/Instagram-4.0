@@ -27,7 +27,7 @@
     "start": "node src/app.js",
     "admin:bootstrap": "node scripts/bootstrap-admin.cjs",
     "recommendation:fit": "node scripts/fit-recommendation-als.cjs",
-    "test": "node --test test/api.test.cjs test/modelRecommendation.test.cjs",
+    "test": "node --test test/api.test.cjs test/modelRecommendation.test.cjs test/auth-validation.test.cjs test/refresh-uniqueness.test.cjs",
     "test:workbook": "node --test test/sheet-unit.test.cjs test/sheet-security.test.cjs",
     "db:migrate": "sequelize-cli db:migrate",
     "db:seed": "sequelize-cli db:seed:all",

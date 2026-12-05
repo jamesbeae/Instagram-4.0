@@ -96,3 +96,14 @@ it('keeps password fields after a failed request and returns to login after a su
     });
     expect(store.getState().authSlice.userInfo).toBeUndefined();
 });
+
+it('revokes other sign-in sessions and keeps this browser signed in with its rotated token', async () => {
+    const store = openSettings();
+    http.post.mockResolvedValueOnce({ data: { accessToken: 'rotated-token' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sessions' }));
+    expect(screen.getByText('This browser')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out other sessions' }));
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/auth/sessions/revoke-others'));
+    expect(await screen.findByRole('status')).toHaveTextContent('This browser stays signed in');
+    expect(store.getState().authSlice.accessToken).toBe('rotated-token');
+});

@@ -23,6 +23,10 @@ exports.deleteComment = async (req, res, next) => {
     try { const result = await commentService.deleteComment(req.currentUser.id, req.params.commentId); return res.status(result.status).json(result); }
     catch (error) { next(error); }
 };
+exports.updateComment = async (req, res, next) => {
+    try { const result = await commentService.updateComment(req.currentUser.id, req.params.commentId, req.body.content); return res.status(result.status).json(result); }
+    catch (error) { next(error); }
+};
 exports.getComments = async (req, res, next) => {
     try {
         const { postId } = req.query;

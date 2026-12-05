@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { randomUUID } = require('node:crypto');
 require("dotenv").config();
 const getSecret = (name) => {
     const secret = process.env[name];
@@ -38,6 +39,7 @@ exports.generateRefreshToken = (userInfo) => {
         },
     }, getSecret("REFRESH_TOKEN_CODE"), {
         expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "30d",
+        jwtid: randomUUID(),
     });
     return refreshToken;
 };

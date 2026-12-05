@@ -156,18 +156,16 @@ export default function CreatorAnalytics() {
                         </dl>
                         <section className="creator-analytics-chart" aria-labelledby="creator-analytics-chart-title">
                             <div><h2 id="creator-analytics-chart-title">Engagement overview</h2><p>Totals for the selected content and date range</p></div>
-                            {data.posts.length ? <svg viewBox="0 0 600 240" role="img" aria-label={chartValues.map(item => `${item.label}: ${numberFormat.format(item.value)}`).join(', ')}>
-                                <line x1="38" y1="184" x2="580" y2="184" className="creator-chart-axis" />
-                                {chartValues.map((item, index) => {
-                                    const x = 62 + index * 108;
-                                    const height = Math.max(item.value ? 3 : 0, item.value / chartMax * 135);
-                                    return <g key={item.label}>
-                                        <rect x={x} y={184 - height} width="54" height={height} rx="8" className="creator-chart-bar" />
-                                        <text x={x + 27} y={Math.max(34, 172 - height)} textAnchor="middle" className="creator-chart-value">{numberFormat.format(item.value)}</text>
-                                        <text x={x + 27} y="212" textAnchor="middle" className="creator-chart-label">{item.label}</text>
-                                    </g>;
-                                })}
-                            </svg> : <p className="creator-analytics-chart-empty">No metrics to chart for this selection.</p>}
+                            {data.posts.length ? <div className="creator-chart" role="img" aria-label={`Interaction totals: ${chartValues.map(item => `${item.label} ${numberFormat.format(item.value)}`).join(', ')}`}>
+                                <div className="creator-chart-scale" aria-hidden="true"><span>0</span><span>{numberFormat.format(chartMax / 2)}</span><span>{numberFormat.format(chartMax)}</span></div>
+                                <ul className="creator-chart-list" role="list">
+                                    {chartValues.map(item => <li key={item.label} className="creator-chart-row" aria-label={`${item.label}: ${numberFormat.format(item.value)}`}>
+                                        <div className="creator-chart-row-heading"><span>{item.label}</span><strong>{numberFormat.format(item.value)}</strong></div>
+                                        <div className="creator-chart-track" aria-hidden="true"><span style={{ width: `${item.value / chartMax * 100}%` }} /></div>
+                                    </li>)}
+                                </ul>
+                                <p className="creator-chart-note">Bars use the same count scale. These totals are activity counts, not engagement rates.</p>
+                            </div> : <p className="creator-analytics-chart-empty">No metrics to chart for this selection.</p>}
                         </section>
                         <section className="creator-analytics-performance" aria-labelledby="creator-analytics-performance-title">
                             <h2 id="creator-analytics-performance-title">Content performance</h2>

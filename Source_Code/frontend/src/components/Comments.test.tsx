@@ -9,23 +9,46 @@ import FeedComment from './CommentComposer';
 import postsListSlice from '../lib/redux/postsListSlice';
 import { Post } from '../models/Post';
 
-const http = { post: vi.fn(), get: vi.fn() };
+const http = { post: vi.fn(), get: vi.fn(), patch: vi.fn(), delete: vi.fn() };
 vi.mock('../hooks/usePrivateHttp', () => ({ default: () => http }));
 vi.mock('@emoji-mart/react', () => ({ default: () => <div>Emoji picker</div> }));
 vi.mock('./PostDetailModal/PostDescription/PostActions/PostReact', () => ({ default: () => null }));
 vi.mock('./PostManagement', () => ({ default: () => null }));
 const author = { _id: 'owner', username: 'owner', fullName: 'Owner', email: 'owner@example.com', avatar: null, bio: null };
 const post: Post = { _id: 'post', caption: 'Example caption', userId: author, photoVideo: [], likes: [], comments: [] };
-const comment = { _id: 'comment', content: 'New comment', userId: author, postId: 'post', likes: [], createdAt: new Date().toISOString() };
-const mount = (feed = false) => {
-    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: author }), postsListSlice: postsListSlice.reducer }, preloadedState: { postsListSlice: [post] } });
-    render(<Provider store={store}><MemoryRouter>{feed ? <FeedComment postId={post._id} /> : <PostDescription postData={post} />}</MemoryRouter></Provider>);
+const comment = { _id: 'comment', content: 'New comment', userId: author, postId: post, likes: [], createdAt: new Date() };
+const mount = (feed = false, currentUser = author, postData = post) => {
+    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: currentUser }), postsListSlice: postsListSlice.reducer }, preloadedState: { postsListSlice: [postData] } });
+    render(<Provider store={store}><MemoryRouter>{feed ? <FeedComment postId={postData._id} /> : <PostDescription postData={postData} />}</MemoryRouter></Provider>);
     return store;
 };
 beforeEach(() => {
     vi.resetAllMocks();
     http.get.mockImplementation(url => Promise.resolve({ data: url.startsWith('/comment/') ? { comments: [] } : { post: { ...post, comments: [comment] } } }));
     http.post.mockResolvedValue({ data: { comment } });
+    http.patch.mockResolvedValue({ data: { comment: { ...comment, content: 'Edited comment' } } });
+});
+
+it('offers edit and delete in the comment options for the author, then saves edits', async () => {
+    mount(false, author, { ...post, comments: [comment] });
+    fireEvent.click(screen.getByRole('button', { name: 'Comment options' }));
+    expect(screen.getByRole('menuitem', { name: 'Edit comment' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Delete comment' })).toBeVisible();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit comment' }));
+    const editor = screen.getByLabelText('Edit comment');
+    fireEvent.change(editor, { target: { value: 'Edited comment' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(http.patch).toHaveBeenCalledWith('/comment/comment', { content: 'Edited comment' }));
+    expect(await screen.findByText('Edited comment')).toBeVisible();
+});
+
+it('lets a post owner delete another user comment but does not offer edit', async () => {
+    const commenter = { ...author, _id: 'commenter', username: 'commenter' };
+    const otherComment = { ...comment, userId: commenter };
+    mount(false, author, { ...post, comments: [otherComment] });
+    fireEvent.click(screen.getByRole('button', { name: 'Comment options' }));
+    expect(screen.queryByRole('menuitem', { name: 'Edit comment' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete comment' })).toBeVisible();
 });
 afterEach(cleanup);
 
