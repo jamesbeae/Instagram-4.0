@@ -43,8 +43,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 64px;
-    margin-bottom: 16px;
+    min-height: 40px;
+    margin-bottom: 8px;
     padding: 0;
     overflow: hidden;
 }
@@ -129,7 +129,7 @@
     }
 
     .app-sidebar.sidebar-hover-expand:hover .sidebar-brand-wordmark {
-        width: 103px;
+        width: 120px;
         opacity: 1;
         transition-delay: 80ms;
     }
