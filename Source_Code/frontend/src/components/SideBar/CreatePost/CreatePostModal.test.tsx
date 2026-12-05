@@ -1,10 +1,11 @@
 import "@testing-library/jest-dom";
 import { configureStore } from "@reduxjs/toolkit";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import postsListSlice from "../../../lib/redux/postsListSlice";
+import StoryList from "../../../pages/Home/StoryList";
 import CreatePostModal from "./CreatePostModal";
 import UnsavedChangesProvider from "../../UnsavedChanges";
 
@@ -17,10 +18,12 @@ vi.mock("@emoji-mart/react", () => ({
 
 afterEach(() => {
     cleanup();
+    http.get.mockReset();
+    http.post.mockReset();
     vi.restoreAllMocks();
 });
 
-it("preserves the draft across steps and shares after the required options are set", async () => {
+beforeEach(() => {
     if (!HTMLDialogElement.prototype.showModal) {
         Object.defineProperties(HTMLDialogElement.prototype, {
             showModal: {
@@ -33,7 +36,9 @@ it("preserves the draft across steps and shares after the required options are s
             },
         });
     }
+});
 
+it("preserves the draft across steps and shares after the required options are set", async () => {
     const groupId = "11111111-1111-4111-8111-111111111111";
     const post = { _id: "test-post" };
     http.get.mockResolvedValue({ data: { groups: [{ id: groupId, name: "Friends" }] } });
@@ -49,6 +54,8 @@ it("preserves the draft across steps and shares after the required options are s
 
     const next = () => screen.getByRole("button", { name: "Next" });
     const share = () => screen.getByRole("button", { name: "Share post" });
+    expect(screen.getByRole("button", { name: /^Reel / })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Story / })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     const continueButton = screen.getByRole("button", { name: "Continue" });
     expect(continueButton).toHaveClass("ui-button-primary");
@@ -113,4 +120,55 @@ it("preserves the draft across steps and shares after the required options are s
         groupId,
         photoVideoList: [{ type: "PHOTO", url: expect.stringMatching(/^data:image\/png;base64,/) }],
     });
+});
+
+it("opens the Story composer directly from Your story and publishes only a Story", async () => {
+    const user = { _id: "owner", username: "owner", avatar: null };
+    const story = { _id: "new-story", userId: user, kind: "STORY" };
+    let published = false;
+    http.get.mockImplementation(async path => ({
+        data: path === "/post/stories" ? { postsList: published ? [story] : [] } : { groups: [] },
+    }));
+    http.post.mockImplementation(async () => {
+        published = true;
+        return { data: { post: story } };
+    });
+    const store = configureStore({
+        reducer: { authSlice: () => ({ userInfo: user }), postsListSlice: postsListSlice.reducer },
+    });
+    const router = createMemoryRouter([{ element: <UnsavedChangesProvider />, children: [
+        { path: "/", element: <StoryList /> },
+    ] }]);
+    const { container } = render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create story" }));
+    expect(screen.getByRole("dialog", { name: "Create Story" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Go back" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Choose what to create" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add to your story" }));
+    const image = new File(["sample"], "sample.png", { type: "image/png" });
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [image] } });
+    await screen.findByRole("img", { name: "Photo 1" });
+    fireEvent.click(screen.getByRole("dialog", { name: "Create Story" }));
+    expect(screen.getByRole("alertdialog", { name: "Discard changes?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("dialog", { name: "New Story" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Share to story" }));
+
+    expect(await screen.findByRole("button", { name: "View your story" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(http.post).toHaveBeenCalledWith("/post/create-post", {
+        kind: "STORY", visibility: "public",
+        photoVideoList: [{ type: "PHOTO", url: expect.stringMatching(/^data:image\/png;base64,/) }],
+    });
+    expect(store.getState().postsListSlice).toEqual([]);
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Add to your story" }));
+    });
+    expect(screen.getByRole("dialog", { name: "Create Story" })).toBeVisible();
 });

@@ -8,6 +8,7 @@ import Button from '../components/UI/Button/Button';
 import Loading from '../components/UI/Loading';
 import PostActions from '../components/PostActions';
 import ReelCommentsPanel from './ReelCommentsPanel';
+import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import './ReelsFeed.css';
 
 type ReelsFeedProps = {
@@ -20,19 +21,10 @@ type ReelsFeedProps = {
 
 export default function ReelsFeed({ posts, loading, error, hasMore, onLoadMore }: ReelsFeedProps) {
     const feedRef = useRef<HTMLElement>(null);
-    const sentinelRef = useRef<HTMLDivElement>(null);
+    const sentinelRef = useInfiniteScroll({
+        enabled: hasMore && !loading && !error, onReach: onLoadMore, rootRef: feedRef, rootMargin: '500px 0px',
+    });
     const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
-
-    useEffect(() => {
-        const root = feedRef.current;
-        const sentinel = sentinelRef.current;
-        if (!root || !sentinel || loading || error || !hasMore) return;
-        const observer = new IntersectionObserver(entries => {
-            if (entries.some(entry => entry.isIntersecting)) onLoadMore();
-        }, { root, rootMargin: '500px 0px' });
-        observer.observe(sentinel);
-        return () => observer.disconnect();
-    }, [error, hasMore, loading, onLoadMore, posts.length]);
 
     return <main ref={feedRef} className="reels-page min-w-0 flex-1" aria-label="Reels feed">
         <h1 className="sr-only">Reels</h1>
