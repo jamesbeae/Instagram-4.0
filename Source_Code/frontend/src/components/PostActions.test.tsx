@@ -9,8 +9,8 @@ import postsListSlice from '../lib/redux/postsListSlice';
 const http = { post: vi.fn(), delete: vi.fn(), get: vi.fn() };
 const emit = vi.fn();
 const inboxState = { inbox: { contacts: [
-    { _id: 'first', fullName: 'First Person', username: 'first' },
-    { _id: 'second', fullName: 'Second Person', username: 'second' },
+    { _id: 'first', fullName: 'First Person', username: 'first', canMessage: true },
+    { _id: 'second', fullName: 'Second Person', username: 'second', canMessage: true },
 ] }, failed: false };
 vi.mock('../hooks/usePrivateHttp', () => ({ default: () => http }));
 vi.mock('./RootLayout/MessageInboxProvider', () => ({ useMessageInbox: () => inboxState }));
@@ -60,4 +60,14 @@ describe('Post interactions', () => {
         expect(screen.getByText('Post sent to Second Person.')).toBeInTheDocument();
         expect(http.post).toHaveBeenCalledWith('/post/post/interaction', { type: 'SHARE' });
     });
+});
+
+it('excludes past conversations without sending permission from post sharing', () => {
+    inboxState.inbox.contacts[1].canMessage = false;
+    try {
+        mount(); fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
+        const popup = within(screen.getByRole('dialog', { name: 'Share post' }));
+        expect(popup.getAllByRole('radio')).toHaveLength(1);
+        expect(popup.queryByRole('radio', { name: /Second Person/ })).not.toBeInTheDocument();
+    } finally { inboxState.inbox.contacts[1].canMessage = true; }
 });
