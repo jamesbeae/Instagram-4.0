@@ -46,6 +46,7 @@ router.post('/auth/change-password', verifyJWT, wrap(async (req) => {
     s.disconnectUser(user.id);
     return { status: 200, message: 'Password changed. Sign in again to renew your session.' };
 }));
+router.patch('/notification/read-all', verifyJWT, wrap(req => s.markAllNotificationsRead(req.currentUser.id)));
 router.patch('/notification/:id/read', verifyJWT, wrap(req => {
     const { read } = validated(Joi.object({ read: Joi.boolean().strict().default(true) }), req.body ?? {});
     return s.setNotificationRead(req.currentUser.id, req.params.id, read);
