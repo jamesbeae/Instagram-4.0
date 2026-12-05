@@ -32,7 +32,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             catch { }
             await new Promise(r => setTimeout(r, 200));
         }
-        const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json() }; };
+        const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json(), headers: r.headers }; };
         assert.equal((await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'Different123' })).status, 400);
         const registered = await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'NewUser123' });
         assert.equal(registered.status, 201);
@@ -554,6 +554,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             assert.match(revoke.data.accessToken, /^eyJ/);
             assert.equal((await request('GET', '/auth/me', null, signedIn.data.accessToken)).status, 401);
             assert.equal((await request('GET', '/auth/me', null, revoke.data.accessToken)).status, 200);
+            const oldCookie = signedIn.headers.get('set-cookie').split(';')[0];
+            const newCookie = revoke.headers.get('set-cookie').split(';')[0];
+            assert.notEqual(oldCookie, newCookie);
+            assert.equal((await fetch(api + '/auth/refresh-access-token', { headers: { Cookie: oldCookie } })).status, 403);
+            assert.equal((await fetch(api + '/auth/refresh-access-token', { headers: { Cookie: newCookie } })).status, 200);
         });
         assert.equal((await request('DELETE', '/post/' + post._id, null, o)).status, 200);
         assert.equal((await request('GET', '/post/' + post._id)).status, 404);

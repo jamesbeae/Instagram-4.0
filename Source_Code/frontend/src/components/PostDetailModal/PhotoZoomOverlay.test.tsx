@@ -1,10 +1,10 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PhotoZoomOverlay } from './index';
 import { ZoomablePhoto } from '../UI/VideoPhotoSwiper';
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it('zooms with the mouse wheel and resets its pan when zooming back out', () => {
     render(<ZoomablePhoto src="/photo.jpg" alt="Post image" />);
