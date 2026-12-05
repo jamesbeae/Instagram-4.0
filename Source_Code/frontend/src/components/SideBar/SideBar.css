@@ -129,7 +129,7 @@
     }
 
     .app-sidebar.sidebar-hover-expand:hover .sidebar-brand-wordmark {
-        width: 103px;
+        width: 120px;
         opacity: 1;
         transition-delay: 80ms;
     }
