@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.5 - 2026-12-05
+
+- Đánh dấu mọi thông báo của tài khoản đã đọc khi mở bảng Notifications, lưu trên server và đồng bộ giữa các tab.
+- Khôi phục danh sách khi cập nhật thất bại; bỏ phản hồi tải cũ để badge không xuất hiện lại do request chậm.
+- Giữ thao tác đánh dấu đã đọc/chưa đọc từng thông báo và bổ sung kiểm tra cách ly dữ liệu giữa tài khoản.
+
+## 0.1.4 - 2026-12-05
+
+- Thử tải lại ảnh bài viết lỗi tối đa hai lần; hiển thị thông báo khi ảnh vẫn không tải được.
+- Giữ URL ảnh ngoài có chữ ký và trạng thái phóng to/kéo ảnh trong lúc retry.
+- Giới hạn khung zoom để ảnh dọc hiển thị trọn nội dung ở mức zoom mặc định.
+
+## 0.1.3 - 2026-12-05
+
+- Đồng bộ giao diện feed cuộn liên tục, thông báo, bình luận và luồng đăng nhập quản trị.
+- Bổ sung sửa bình luận, phóng to ảnh, tìm tài khoản gợi ý và biểu đồ thống kê cùng thang đo.
+- Thu hồi phiên đăng nhập với refresh token duy nhất và cập nhật token version nguyên tử; chặn refresh của tài khoản bị khóa.
+- Giới hạn cập nhật hồ sơ theo trường cho phép; giữ điều kiện follow hai chiều khi nhắn tin, thử lại và typing.
+- Giữ fallback Latest và phân trang khi dịch vụ gợi ý không sẵn sàng; bổ sung bộ kiểm thử workbook và cấu hình triển khai production.
+
 ## 0.1.2 - 2026-12-01
 
 - Tách web và tiến trình gợi ý E5/ALS để web vẫn phục vụ bảng tin công khai khi model chưa sẵn sàng.

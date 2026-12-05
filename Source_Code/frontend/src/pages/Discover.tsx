@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import Button from '../components/UI/Button/Button';
 import Loading from '../components/UI/Loading';
 import usePrivateHttp from '../hooks/usePrivateHttp';
+import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import publicHttp from '../lib/axios/http';
 import { useAppSelector } from '../hooks/useStore';
 import type { Post } from '../models/Post';
@@ -28,6 +29,8 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
     const query = mode === 'explore' ? (searchParams.get('q') || '').trim() : '';
     const scope = searchParams.get('scope') === 'posts' ? 'posts' : 'users';
     const isExplore = mode === 'explore';
+    const accountsOnly = Boolean(query && scope === 'users');
+    const exploreRoot = useRef<HTMLElement>(null);
     const [request, setRequest] = useState<PageRequest>({ page: 1 });
     const [posts, setPosts] = useState<Post[]>([]);
     const [users, setUsers] = useState<NonNullable<FeedPage['users']>>([]);
@@ -74,13 +77,20 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
     }, []);
 
     const loadNextPage = useCallback(() => {
+        if (loading || (!error && request.page >= pages)) return;
         loadPage(error ? request.page : request.page + 1);
-    }, [error, loadPage, request.page]);
+    }, [error, loadPage, loading, pages, request.page]);
 
-    if (mode === 'reels') return <ReelsFeed posts={posts} loading={loading} error={error} hasMore={request.page < pages} onLoadMore={loadNextPage} />;
+    const hasMore = request.page < pages;
+    const sentinelRef = useInfiniteScroll({
+        enabled: isExplore && !accountsOnly && hasMore && !error && !loading,
+        onReach: loadNextPage, rootRef: exploreRoot, rootMargin: '0px 0px 240px',
+    });
+
+    if (mode === 'reels') return <ReelsFeed posts={posts} loading={loading} error={error} hasMore={hasMore} onLoadMore={loadNextPage} />;
 
     return (
-        <main className="discover-page explore-page min-w-0 flex-1 overflow-auto">
+        <main ref={exploreRoot} className="discover-page explore-page min-w-0 flex-1 overflow-auto">
             <div className="explore-content">
                 <h1 className="mb-4 text-xl">{query ? `Search ${scope}: ${query}` : 'Explore'}</h1>
                 {query && scope === 'users' ? <div className="flex flex-col gap-3">{users.map(user => <Link key={user._id} to={`/profile/${user._id}`} className="border border-lightDark rounded p-3">{user.fullName || user.username} <span className="text-textGray">@{user.username}</span></Link>)}</div> : <ExploreGrid posts={posts} />}
@@ -88,11 +98,12 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
                 <div className="explore-pagination">
                     {loading && <Loading message="Loading posts…" className="py-4" />}
                     {error && <p role="alert">{error}</p>}
-                    {!loading && (error || request.page < pages) && (
+                    {!loading && (error || hasMore) && (
                         <Button className="explore-load-more" onClick={loadNextPage}>
                             {error ? 'Try again' : 'Load more'}
                         </Button>
                     )}
+                    {!accountsOnly && hasMore && !error && <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />}
                 </div>
             </div>
         </main>

@@ -55,6 +55,24 @@ exports.emitNotification = (receiverId, data) => {
         console.error('Realtime notification delivery failed', error);
     }
 };
+exports.setNotificationRead = async (receiverId, notificationId, read) => {
+    const [updated] = await Notification.update({ read }, {
+        where: { id: id(notificationId), receiverId },
+    });
+    if (!updated) throw error(404, 'Notification not found');
+    realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
+    return { status: 200, read };
+};
+exports.markAllNotificationsRead = async (receiverId) => {
+    const [updated] = await Notification.update({ read: true }, { where: { receiverId, read: false } });
+    if (updated) realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
+    return { status: 200, updated };
+};
+exports.dismissNotification = async (receiverId, notificationId) => {
+    const removed = await Notification.destroy({ where: { id: id(notificationId), receiverId } });
+    if (removed) realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
+    return { status: 200 };
+};
 exports.like = async (userId, postId) => {
     const post = await findPost(postId, userId);
     const [like, created, notification] = await sequelize.transaction(async (transaction) => {
@@ -183,6 +201,9 @@ exports.messageInbox = async userId => {
             UNION SELECT sender_id FROM messages WHERE receiver_id = $userId
         )
         SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
+            (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
+                AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
+                AND NOT u.disabled) AS "canMessage",
             (SELECT COUNT(*)::int FROM messages m
                 WHERE m.receiver_id = $userId AND m.sender_id = u.id AND m.read_at IS NULL
             ) AS "unreadCount",
@@ -200,12 +221,11 @@ exports.messageInbox = async userId => {
             LIMIT 1
         ) last_message ON true
         WHERE u.id <> $userId
-            AND EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
-            AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
         ORDER BY last_message.created_at DESC, u.username
     `, { bind: { userId }, type: QueryTypes.SELECT });
     const toInboxUser = peer => ({
         ...safeUser(peer),
+        canMessage: peer.canMessage,
         lastMessage: peer.lastMessageContents == null ? null : {
             contents: peer.lastMessageContents,
             senderId: peer.lastMessageSenderId,
@@ -263,7 +283,7 @@ exports.getMessages = async (senderId, receiverId, { page = 1, limit = 50, befor
     id(receiverId);
     if (!await User.findByPk(receiverId))
         throw error(404, 'Recipient not found');
-    if (!await exports.canMessage(senderId, receiverId)) throw error(403, 'Messaging is available only between mutual followers');
+    // Participants keep read access to their existing history after an unfollow; sending still requires mutual follows.
     const messages = await sequelize.query(`
         WITH conversation AS NOT MATERIALIZED (
             SELECT * FROM messages

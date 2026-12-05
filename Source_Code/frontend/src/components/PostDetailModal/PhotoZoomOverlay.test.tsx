@@ -1,10 +1,10 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PhotoZoomOverlay } from './index';
 import { ZoomablePhoto } from '../UI/VideoPhotoSwiper';
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it('zooms with the mouse wheel and resets its pan when zooming back out', () => {
     render(<ZoomablePhoto src="/photo.jpg" alt="Post image" />);
@@ -45,4 +45,28 @@ it('uses the wheel in the full-screen photo viewer and keeps only its close cont
     expect(screen.queryByRole('button', { name: 'Zoom out' })).not.toBeInTheDocument();
     fireEvent.wheel(image, { deltaY: -100 });
     expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
+});
+
+it('focuses the viewer so Escape reaches the parent and restores the opener on close', () => {
+    const opener = document.createElement('button'); document.body.append(opener); opener.focus();
+    const onEscape = vi.fn();
+    const view = render(<div onKeyDown={event => { if (event.key === 'Escape') onEscape(); }}>
+        <PhotoZoomOverlay photo={{ url: '/photo.jpg', type: 'PHOTO' }} onClose={vi.fn()} />
+    </div>);
+    expect(screen.getByRole('button', { name: 'Close photo viewer' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); expect(onEscape).toHaveBeenCalledOnce();
+    view.unmount(); expect(opener).toHaveFocus(); opener.remove();
+});
+
+it('preserves zoom when a photo is retried', () => {
+    vi.useFakeTimers();
+    render(<ZoomablePhoto src="/uploads/post.jpg" alt="Post image" />);
+    const image = screen.getByRole('img', { name: 'Post image' });
+    fireEvent.wheel(image.parentElement!, { deltaY: -100 });
+    fireEvent.error(image);
+
+    act(() => { vi.advanceTimersByTime(400); });
+    const retry = screen.getByRole('img', { name: 'Post image' });
+    expect(retry).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
+    expect(retry).toHaveAttribute('draggable', 'false');
 });

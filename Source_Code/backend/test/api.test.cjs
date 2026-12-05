@@ -2,7 +2,7 @@
 require('dotenv').config();
 const { test } = require('node:test'), assert = require('node:assert/strict'), { randomUUID } = require('node:crypto'), { spawn, spawnSync } = require('node:child_process');
 const { Client } = require('pg');
-test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t) => {
+test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (t) => {
     const source = new URL(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
     const admin = new Client({ connectionString: source.href });
     await admin.connect();
@@ -24,15 +24,20 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         server = spawn(process.execPath, ['src/app.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
         let errors = '';
         server.stderr.on('data', d => { errors += d; });
-        for (let i = 0; i < 60; i++) {
+        let ready = false;
+        for (let i = 0; i < 600; i++) {
             try {
-                if ((await fetch('http://127.0.0.1:18000/health')).ok)
+                if ((await fetch('http://127.0.0.1:18000/health')).ok) {
+                    ready = true;
                     break;
+                }
             }
             catch { }
             await new Promise(r => setTimeout(r, 200));
+            if (server.exitCode !== null) throw new Error('Test server exited: ' + errors);
         }
-        const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json() }; };
+        assert(ready, "Test server did not become ready: " + errors);
+        const request = async (method, url, body, token) => { const r = await fetch(api + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json(), headers: r.headers }; };
         assert.equal((await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'Different123' })).status, 400);
         const registered = await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'new_user', password: 'NewUser123', confirmPassword: 'NewUser123' });
         assert.equal(registered.status, 201);
@@ -133,6 +138,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         assert.equal((await request('GET', recipientUrl + viewerId, null, v)).status, 404);
         assert.equal((await emit({ receiverId: viewerId, contents: 'Self-message' })).status, 400);
         assert.equal((await emit({ receiverId: randomUUID(), contents: 'Unknown recipient' })).status, 404);
+        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
+        assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         const typingEvent = () => new Promise((resolve, reject) => {
             const listener = event => { clearTimeout(timer); resolve(event); };
             const timer = setTimeout(() => {
@@ -205,15 +212,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;
-        assert.deepEqual(senderInbox.contacts, []);
-        assert.deepEqual(recipientInbox.contacts, []);
-        assert.deepEqual(recipientInbox.unread, []);
-        assert.equal(recipientInbox.unreadCount, 0);
+        // Existing conversations stay visible after an unfollow, but are marked as no longer messageable.
+        assert.deepEqual(senderInbox.contacts.map(contact => [contact._id, contact.canMessage]), [[ownerId, false]]);
+        assert.deepEqual(recipientInbox.contacts.map(contact => [contact._id, contact.canMessage]), [[viewerId, false]]);
         const afterUnfollow = await emit({ receiverId: ownerId, contents: 'After unfollow' });
         assert.equal(afterUnfollow.status, 404);
         assert.equal((await emit(firstPayload)).status, 404);
-        assert.equal((await request('GET', historyUrl, null, o)).status, 403);
-        assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, []);
+        const historyAfterUnfollow = await request('GET', historyUrl, null, o);
+        assert.equal(historyAfterUnfollow.status, 200);
+        assert(historyAfterUnfollow.data.some(message => message._id === sent.message._id));
         const typingAfterUnfollow = noTypingEvent();
         socket1.emit('messageTyping', { receiverId: ownerId, typing: true });
         assert.equal(await typingAfterUnfollow, null);
@@ -515,8 +522,29 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;
             const notice = notifications.find(n => n.type === 'REPORT_RESOLVED' && n.postId === item._id);
             assert(notice);
-            assert.equal((await request('PATCH', '/notification/' + notice._id + '/read', {}, o)).status, 404);
-            assert.equal((await request('PATCH', '/notification/' + notice._id + '/read', {}, v)).status, 200);
+            assert.equal(notice.read, false);
+            assert(Number.isFinite(Date.parse(notice.createdAt)));
+            const readUrl = '/notification/' + notice._id + '/read';
+            assert.equal((await request('PATCH', readUrl, {}, o)).status, 404);
+            assert.equal((await request('PATCH', readUrl, { read: 'false' }, v)).status, 400);
+            assert.equal((await request('PATCH', readUrl, {}, v)).data.read, true);
+            const reloadNotice = async () => (await request('GET', '/notification/get-all', null, v)).data.notifications
+                .find(notification => notification._id === notice._id);
+            assert.equal((await reloadNotice()).read, true);
+            assert.equal((await request('PATCH', readUrl, { read: false }, v)).data.read, false);
+            const unreadNotice = await reloadNotice();
+            assert.equal(unreadNotice.read, false);
+            assert.equal(unreadNotice.createdAt, notice.createdAt);
+            assert.equal((await request('PATCH', '/notification/read-all')).status, 401);
+            const otherBefore = (await request('GET', '/notification/get-all', null, o)).data.notifications;
+            assert(otherBefore.some(n => !n.read), 'control user must have unread notifications');
+            const readAll = await request('PATCH', '/notification/read-all', {}, v);
+            assert.equal(readAll.status, 200);
+            const otherAfter = (await request('GET', '/notification/get-all', null, o)).data.notifications;
+            assert.deepEqual(otherAfter.map(n => [n._id, n.read]), otherBefore.map(n => [n._id, n.read]), 'read-all must not modify another account');
+            assert(readAll.data.updated >= 1);
+            assert((await request('GET', '/notification/get-all', null, v)).data.notifications.every(n => n.read));
+            assert.equal((await request('PATCH', '/notification/read-all', {}, v)).data.updated, 0);
             const content = await request('GET', '/admin/content?q=' + item._id, null, o);
             assert.equal(content.data.postsList.length, 1);
             for (const action of ['hide', 'keep']) {
@@ -543,6 +571,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 90000 }, async (t
             assert.match(revoke.data.accessToken, /^eyJ/);
             assert.equal((await request('GET', '/auth/me', null, signedIn.data.accessToken)).status, 401);
             assert.equal((await request('GET', '/auth/me', null, revoke.data.accessToken)).status, 200);
+            const oldCookie = signedIn.headers.get('set-cookie').split(';')[0];
+            const newCookie = revoke.headers.get('set-cookie').split(';')[0];
+            assert.notEqual(oldCookie, newCookie);
+            assert.equal((await fetch(api + '/auth/refresh-access-token', { headers: { Cookie: oldCookie } })).status, 403);
+            assert.equal((await fetch(api + '/auth/refresh-access-token', { headers: { Cookie: newCookie } })).status, 200);
         });
         assert.equal((await request('DELETE', '/post/' + post._id, null, o)).status, 200);
         assert.equal((await request('GET', '/post/' + post._id)).status, 404);

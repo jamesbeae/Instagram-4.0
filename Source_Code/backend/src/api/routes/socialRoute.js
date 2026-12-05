@@ -1,6 +1,6 @@
 const { Router } = require('express'), Joi = require('joi');
 const { verifyJWT, optionalJWT } = require('../middlewares/verifyJWT');
-const { User, Post, Interaction, Notification } = require('../../database/models');
+const { User, Post, Interaction } = require('../../database/models');
 const s = require('../services/socialService');
 const wrap = fn => async (req, res, next) => { try {
     const data = await fn(req);
@@ -46,7 +46,11 @@ router.post('/auth/change-password', verifyJWT, wrap(async (req) => {
     s.disconnectUser(user.id);
     return { status: 200, message: 'Password changed. Sign in again to renew your session.' };
 }));
-router.patch('/notification/:id/read', verifyJWT, wrap(async (req) => { const [updated] = await Notification.update({ read: true }, { where: { id: s.id(req.params.id), receiverId: req.currentUser.id } }); if (!updated) throw s.error(404, 'Notification not found'); return { status: 200 }; }));
-router.delete('/notification/:id', verifyJWT, wrap(async (req) => { await Notification.destroy({ where: { id: s.id(req.params.id), receiverId: req.currentUser.id } }); return { status: 200 }; }));
+router.patch('/notification/read-all', verifyJWT, wrap(req => s.markAllNotificationsRead(req.currentUser.id)));
+router.patch('/notification/:id/read', verifyJWT, wrap(req => {
+    const { read } = validated(Joi.object({ read: Joi.boolean().strict().default(true) }), req.body ?? {});
+    return s.setNotificationRead(req.currentUser.id, req.params.id, read);
+}));
+router.delete('/notification/:id', verifyJWT, wrap(req => s.dismissNotification(req.currentUser.id, req.params.id)));
 router.get('/user/activity', verifyJWT, wrap(async (req) => ({ status: 200, activity: await Interaction.findAll({ where: { userId: req.currentUser.id }, order: [['createdAt', 'DESC']], limit: 100 }) })));
 module.exports = router;

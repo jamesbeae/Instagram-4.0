@@ -1,32 +1,120 @@
-import React from "react";
-import Avatar from "../../UI/Avatar/Avatar";
+import { useEffect, useId, useRef, useState } from "react";
+import { faEllipsis } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Notification } from "../../../models/Notification";
 import calculateTimeAgo from "../../../utils/calculateTimeAgo";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
+import Avatar from "../../UI/Avatar/Avatar";
+import Button from "../../UI/Button/Button";
+import Card from "../../UI/Card";
 import "./NotificationsTag.css";
 
-const NotificationsTag: React.FC<{ notification: Notification; onDismiss: (id: string) => void; onOpen: (notification: Notification) => void }> = ({ notification, onDismiss, onOpen }) => {
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export default function NotificationsTag({ notification, onDismiss, onOpen, onSetRead }: {
+    notification: Notification;
+    onDismiss: (id: string) => void;
+    onOpen: (notification: Notification) => void;
+    onSetRead: (id: string, read: boolean) => Promise<boolean>;
+}) {
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState(false);
+    const [options, setOptions] = useState<"above" | "below" | null>(null);
+    const optionsId = useId();
+    const optionsRoot = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const createdAt = new Date(notification.createdAt);
+    const hasTime = Number.isFinite(createdAt.getTime());
+    const timeAgo = hasTime
+        ? Date.now() - createdAt.getTime() < 60_000 ? "Just now" : `${calculateTimeAgo(createdAt)} ago`
+        : "";
     const senderName = notification.sender?.username || notification.sender?.fullName || "Someone";
     const action = notification.sender?.username && notification.content.startsWith(notification.sender.username)
         ? notification.content.slice(notification.sender.username.length).trim()
         : notification.content;
 
+    useEffect(() => {
+        if (!options) return;
+        function closeOnOutsideClick(event: PointerEvent) {
+            if (event.target instanceof Node && !optionsRoot.current?.contains(event.target)) setOptions(null);
+        }
+        document.addEventListener("pointerdown", closeOnOutsideClick);
+        return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+    }, [options]);
+
+    function closeOptions() {
+        setOptions(null);
+        trigger.current?.focus({ preventScroll: true });
+    }
+
+    async function changeRead(read: boolean) {
+        if (saving) return false;
+        setSaving(true);
+        setError(false);
+        let saved = false;
+        try {
+            saved = await onSetRead(notification._id, read);
+        } catch {
+            saved = false;
+        } finally {
+            setSaving(false);
+        }
+        setError(!saved);
+        return saved;
+    }
+
+    async function openNotification() {
+        if (notification.read || await changeRead(true)) onOpen(notification);
+    }
+
     return (
-        <div className={`notification-item${notification.read ? " is-read" : " is-unread"}`}>
-            <button type="button" onClick={() => onOpen(notification)} className="notification-open" aria-label={`${senderName}: ${action}`}>
+        <li className={`notification-item notification-row${notification.read ? " is-read" : " is-unread"}`} data-unread={!notification.read}>
+            <button type="button" onClick={() => void openNotification()} disabled={saving}
+                className="notification-open" aria-label={notification.content}>
                 <Avatar className="h-10 w-10 shrink-0" avatarUrl={notification.sender?.avatar} username={senderName} />
                 <span className="notification-copy">
                     <span className="notification-message"><strong>{senderName}</strong>{action && <> {action}</>}</span>
-                    <time className="notification-time" dateTime={String(notification.createdAt)}>{calculateTimeAgo(notification.createdAt, true)} ago</time>
+                    {hasTime && <time className="notification-time" dateTime={createdAt.toISOString()} title={dateFormat.format(createdAt)}>{timeAgo}</time>}
+                    <span className="sr-only">{notification.read ? "Read" : "Unread"}</span>
                 </span>
                 {!notification.read && <span className="notification-unread-dot" aria-label="Unread" />}
             </button>
-            <button type="button" onClick={() => onDismiss(notification._id)} className="notification-dismiss" aria-label="Dismiss notification" title="Dismiss">
-                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </button>
-        </div>
+            <div ref={optionsRoot} className="notification-options-wrap"
+                onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setOptions(null);
+                }}
+                onKeyDown={event => {
+                    if (event.key !== "Escape" || !options) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeOptions();
+                }}>
+                <Button ref={trigger} className="notification-options-trigger" aria-label="Notification options"
+                    aria-expanded={Boolean(options)} aria-controls={options ? optionsId : undefined} disabled={saving}
+                    onClick={event => {
+                        const button = event.currentTarget.getBoundingClientRect();
+                        const panel = event.currentTarget.closest(".sidebar-panel-body")?.getBoundingClientRect();
+                        const fitsAbove = panel && button.top - panel.top >= 100;
+                        const fitsBelow = !panel || panel.bottom - button.bottom >= 100;
+                        setOptions(current => current ? null : fitsAbove && !fitsBelow ? "above" : "below");
+                    }}>
+                    <FontAwesomeIcon icon={faEllipsis} aria-hidden="true" />
+                </Button>
+                {options && (
+                    <Card id={optionsId} className="notification-options" data-placement={options}>
+                        <Button onClick={() => {
+                            closeOptions();
+                            void changeRead(!notification.read);
+                        }}>
+                            {notification.read ? "Mark as unread" : "Mark as read"}
+                        </Button>
+                        <Button onClick={() => {
+                            closeOptions();
+                            onDismiss(notification._id);
+                        }}>Dismiss</Button>
+                    </Card>
+                )}
+            </div>
+            {error && <p role="alert" className="notification-error">Unable to update this notification. Try again.</p>}
+        </li>
     );
-};
-
-export default NotificationsTag;
+}

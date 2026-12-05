@@ -1,6 +1,6 @@
 const { StatusCodes } = require("http-status-codes");
 const jwt = require("jsonwebtoken");
-const { Role, User } = require("../../database/models");
+const { Role, User, sequelize } = require("../../database/models");
 const { comparePassword, generateAccessToken, generateRefreshToken, hashPassword, storeRefreshTokenToCookie, } = require("../helpers/authHelper");
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 const userInclude = [
@@ -106,7 +106,7 @@ exports.refreshAccessToken = async (res, refreshToken) => {
         },
         include: userInclude,
     });
-    if (!user) {
+    if (!user || user.disabled) {
         throw httpError(StatusCodes.FORBIDDEN, "Forbidden");
     }
     const accessToken = generateAccessToken(user);
@@ -119,7 +119,8 @@ exports.refreshAccessToken = async (res, refreshToken) => {
 };
 exports.logout = async (res, userId) => {
     if (userId) {
-        await User.update({ refreshToken: null }, { where: { id: userId } });
+        await User.update({ refreshToken: null, tokenVersion: sequelize.literal('token_version + 1') }, { where: { id: userId } });
+        require('./socialService').disconnectUser(userId);
     }
     storeRefreshTokenToCookie(res, null, { maxAge: 0 });
     return {
@@ -128,15 +129,18 @@ exports.logout = async (res, userId) => {
     };
 };
 exports.revokeOtherSessions = async (res, userId) => {
-    const user = await findUserById(userId);
-    if (!user || user.disabled) throw httpError(StatusCodes.UNAUTHORIZED, 'Session is no longer active');
-    const tokenVersion = user.tokenVersion + 1;
-    const nextUser = { id: user.id, username: user.username, tokenVersion };
-    const accessToken = generateAccessToken(nextUser);
-    const refreshToken = generateRefreshToken(nextUser);
-    await user.update({ tokenVersion, refreshToken });
+    const { accessToken, refreshToken } = await sequelize.transaction(async transaction => {
+        const user = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!user || user.disabled) throw httpError(StatusCodes.UNAUTHORIZED, 'Session is no longer active');
+        const tokenVersion = user.tokenVersion + 1;
+        const nextUser = { id: user.id, username: user.username, tokenVersion };
+        const accessToken = generateAccessToken(nextUser);
+        const refreshToken = generateRefreshToken(nextUser);
+        await user.update({ tokenVersion, refreshToken }, { transaction });
+        return { accessToken, refreshToken };
+    });
     storeRefreshTokenToCookie(res, refreshToken);
-    require('./socialService').disconnectUser(user.id);
+    require('./socialService').disconnectUser(userId);
     return { status: StatusCodes.OK, accessToken, message: 'Other sign-in sessions have been signed out.' };
 };
 exports.getCurrentUser = async (userId) => {
