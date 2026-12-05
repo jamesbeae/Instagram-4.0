@@ -60,7 +60,46 @@ Pop-Location
 
 Khởi động lại dịch vụ để nạp `recommendation_model/.project-als`. Với checkpoint UUID đã nạp, lượt thích và bỏ thích cập nhật điểm ALS của bài ở lần tạo bảng tin tiếp theo. Mỗi lượt duyệt giữ thứ tự xếp hạng để **Load more** lấy tiếp 10 bài. Để chạy kiểm thử API với Python thật, đặt `RECOMMENDATION_TEST_PYTHON` bằng đường dẫn trên và chạy `npm.cmd test` trong backend.
 
-Khi deploy trên Render, Docker tự tải encoder và khởi động Python cùng backend. Checkpoint ALS theo UUID được giữ trong PostgreSQL của bản deploy. [Chạy mô hình trên Render](deploy/RENDER.md#home--for-you-trên-render)
+### Bật và tắt tunnel ngrok cho web Render
+
+Docker Desktop chạy hai dịch vụ trên máy thành viên. `ranker` chạy mô hình và `tunnel` kết nối Render với mô hình qua ngrok. Mở Docker Desktop và chạy các lệnh dưới đây trong PowerShell tại thư mục gốc repo.
+
+**Thiết lập lần đầu.** Tạo file local từ mẫu nếu chưa có.
+
+```powershell
+if (-not (Test-Path .env.recommendation-live)) {
+    Copy-Item .env.recommendation-live.example .env.recommendation-live
+}
+notepad .env.recommendation-live
+```
+
+Điền `NGROK_AUTHTOKEN` của tài khoản ngrok dùng cho nhóm và `RECOMMENDATION_SERVICE_TOKEN` đúng với giá trị trên Render. Giữ file chứa token trên máy chạy Docker.
+
+**Bật model và tunnel.** Build image ở lần chạy đầu rồi kiểm tra trạng thái và URL.
+
+```powershell
+docker compose --env-file .env.recommendation-live -f deploy/compose.recommendation.yml up -d --build
+docker compose --env-file .env.recommendation-live -f deploy/compose.recommendation.yml ps
+docker compose --env-file .env.recommendation-live -f deploy/compose.recommendation.yml logs --tail 30 tunnel
+```
+
+Khi `ranker` báo `healthy`, tìm URL HTTPS ở dòng `started tunnel`. Nếu thiết lập Render lần đầu, đặt URL gốc vào `RECOMMENDATION_SERVICE_URL` trong **Environment** của web rồi chọn **Save and deploy**. Khi bàn giao sang máy khác, dừng tunnel trên máy cũ. Máy mới dùng cùng tài khoản ngrok để giữ nguyên URL đã cấu hình.
+
+**Tắt tunnel.** Lệnh sau ngắt kết nối từ Render và để model tiếp tục chạy trong Docker. **For you** trên Render sẽ hiện bài công khai mới nhất.
+
+```powershell
+docker compose --env-file .env.recommendation-live -f deploy/compose.recommendation.yml stop tunnel
+```
+
+Để dừng cả model và tunnel, dùng lệnh trên với `stop` và bỏ tên `tunnel`.
+
+**Bật lại.** Docker tự khởi động các container đã để chạy khi Docker Desktop khởi động. Nếu trước đó đã dừng bằng `stop` hoặc nút **Stop**, dùng lệnh sau.
+
+```powershell
+docker compose --env-file .env.recommendation-live -f deploy/compose.recommendation.yml up -d
+```
+
+Xem [hướng dẫn Docker và ngrok](deploy/RECOMMENDATION-LOCAL.md) để kiểm tra **For you** trên web hoặc tạo checkpoint ALS.
 
 ## Cấu hình cần bổ sung
 
