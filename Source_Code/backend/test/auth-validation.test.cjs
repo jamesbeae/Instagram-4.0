@@ -14,7 +14,11 @@ const previousModels = require.cache[modelsPath];
 const unexpected = async () => { throw new Error('Unexpected database operation'); };
 const User = { findOne: unexpected, findByPk: unexpected, create: unexpected, update: unexpected };
 const Role = { findOne: unexpected };
-require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, Role } };
+require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, Role, sequelize: { literal: require("sequelize").literal } } };
+const socialPath = require.resolve('../src/api/services/socialService');
+const previousSocial = require.cache[socialPath];
+const disconnect = mock.fn();
+require.cache[socialPath] = { id: socialPath, filename: socialPath, loaded: true, exports: { disconnectUser: disconnect } };
 const helpers = require('../src/api/helpers/authHelper');
 const helperNames = ['hashPassword', 'comparePassword', 'generateAccessToken', 'generateRefreshToken', 'storeRefreshTokenToCookie'];
 const helperSpies = Object.fromEntries(helperNames.map(name => [name, mock.method(helpers, name)]));
@@ -51,7 +55,7 @@ const safeIdentity = (actual, user) => {
 };
 
 test('Auth-Validation spreadsheet plan (10 cases)', async t => {
-    t.after(() => { mock.restoreAll(); if (previousModels) require.cache[modelsPath] = previousModels; else delete require.cache[modelsPath]; });
+    t.after(() => { if(previousSocial) require.cache[socialPath]=previousSocial; else delete require.cache[socialPath]; mock.restoreAll(); if (previousModels) require.cache[modelsPath] = previousModels; else delete require.cache[modelsPath]; });
     await t.test('UT-UTAUTH-001 signup accepts valid input and rejects arbitrary role', async t => {
         reset();
         assert.equal(signUpSchema.validate(payload()).error, undefined);
@@ -161,7 +165,8 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
         User.update = mock.fn(async () => [1]);
         const id = randomUUID(), res = response(), result = await service.logout(res, id);
         assert.equal(result.status, 200);
-        assert.deepEqual(User.update.mock.calls.map(c => c.arguments), [[{ refreshToken: null }, { where: { id } }]]);
+        assert.deepEqual(User.update.mock.calls.map(c => c.arguments), [[{ refreshToken: null, tokenVersion: require('sequelize').literal('token_version + 1') }, { where: { id } }]]);
+        assert.equal(disconnect.mock.calls.at(-1).arguments[0], id);
         assert.equal(res.cookies.length, 1);
         assert.equal(res.cookies[0][0], 'jwt');
         assert.equal(res.cookies[0][1], '');

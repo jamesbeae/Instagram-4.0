@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: For you uses UUID ALS, chronological cold start and stable Load more pages
+ok 1 - For you uses UUID ALS, chronological cold start and stable Load more pages
+  ---
+  duration_ms: 13221.27219
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13419.520714
