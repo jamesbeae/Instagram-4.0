@@ -196,6 +196,9 @@ exports.messageInbox = async userId => {
             UNION SELECT sender_id FROM messages WHERE receiver_id = $userId
         )
         SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
+            (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
+                AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
+                AND NOT u.disabled) AS "canMessage",
             (SELECT COUNT(*)::int FROM messages m
                 WHERE m.receiver_id = $userId AND m.sender_id = u.id AND m.read_at IS NULL
             ) AS "unreadCount",
@@ -213,12 +216,11 @@ exports.messageInbox = async userId => {
             LIMIT 1
         ) last_message ON true
         WHERE u.id <> $userId
-            AND EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
-            AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
         ORDER BY last_message.created_at DESC, u.username
     `, { bind: { userId }, type: QueryTypes.SELECT });
     const toInboxUser = peer => ({
         ...safeUser(peer),
+        canMessage: peer.canMessage,
         lastMessage: peer.lastMessageContents == null ? null : {
             contents: peer.lastMessageContents,
             senderId: peer.lastMessageSenderId,
@@ -276,7 +278,7 @@ exports.getMessages = async (senderId, receiverId, { page = 1, limit = 50, befor
     id(receiverId);
     if (!await User.findByPk(receiverId))
         throw error(404, 'Recipient not found');
-    if (!await exports.canMessage(senderId, receiverId)) throw error(403, 'Messaging is available only between mutual followers');
+    // Participants keep read access to their existing history after an unfollow; sending still requires mutual follows.
     const messages = await sequelize.query(`
         WITH conversation AS NOT MATERIALIZED (
             SELECT * FROM messages
