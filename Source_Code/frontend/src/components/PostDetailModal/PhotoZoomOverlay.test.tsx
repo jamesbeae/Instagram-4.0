@@ -47,3 +47,14 @@ it('uses the wheel in the full-screen photo viewer and keeps only its close cont
     fireEvent.wheel(image.parentElement!, { deltaY: -100 });
     expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1.15)' });
 });
+
+it('focuses the viewer so Escape reaches the parent and restores the opener on close', () => {
+    const opener = document.createElement('button'); document.body.append(opener); opener.focus();
+    const onEscape = vi.fn();
+    const view = render(<div onKeyDown={event => { if (event.key === 'Escape') onEscape(); }}>
+        <PhotoZoomOverlay photo={{ url: '/photo.jpg', type: 'PHOTO' }} onClose={vi.fn()} />
+    </div>);
+    expect(screen.getByRole('button', { name: 'Close photo viewer' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); expect(onEscape).toHaveBeenCalledOnce();
+    view.unmount(); expect(opener).toHaveFocus(); opener.remove();
+});

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 - 2026-12-05
+
+- Đồng bộ giao diện feed cuộn liên tục, thông báo, bình luận và luồng đăng nhập quản trị.
+- Bổ sung sửa bình luận, phóng to ảnh, tìm tài khoản gợi ý và biểu đồ thống kê cùng thang đo.
+- Thu hồi phiên đăng nhập với refresh token duy nhất và cập nhật token version nguyên tử; chặn refresh của tài khoản bị khóa.
+- Giới hạn cập nhật hồ sơ theo trường cho phép; giữ điều kiện follow hai chiều khi nhắn tin, thử lại và typing.
+- Giữ fallback Latest và phân trang khi dịch vụ gợi ý không sẵn sàng; bổ sung bộ kiểm thử workbook và cấu hình triển khai production.
+
 ## 0.1.2 - 2026-12-01
 
 - Tách web và tiến trình gợi ý E5/ALS để web vẫn phục vụ bảng tin công khai khi model chưa sẵn sàng.

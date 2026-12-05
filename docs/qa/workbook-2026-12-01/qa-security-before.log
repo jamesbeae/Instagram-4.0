@@ -1,0 +1,229 @@
+TAP version 13
+# Subtest: Workbook system and security cases
+    # Subtest: SEC-001 / SYS-AUTH-004 / SYS-SECURITY-003 signup rejects client role assignment
+    ok 1 - SEC-001 / SYS-AUTH-004 / SYS-SECURITY-003 signup rejects client role assignment
+      ---
+      duration_ms: 11.321474
+      type: 'test'
+      ...
+    # Subtest: SEC-002 / SYS-AUTH-001 / SYS-PROFILE-001 hash and serializers
+    ok 2 - SEC-002 / SYS-AUTH-001 / SYS-PROFILE-001 hash and serializers
+      ---
+      duration_ms: 455.5953
+      type: 'test'
+      ...
+    # Subtest: SYS-AUTH-002 / SYS-AUTH-003 signup required fields and conflicts
+    ok 3 - SYS-AUTH-002 / SYS-AUTH-003 signup required fields and conflicts
+      ---
+      duration_ms: 26.952903
+      type: 'test'
+      ...
+    # Subtest: SEC-003 / SYS-SECURITY-002 missing malformed expired forged JWT
+    ok 4 - SEC-003 / SYS-SECURITY-002 missing malformed expired forged JWT
+      ---
+      duration_ms: 12.44374
+      type: 'test'
+      ...
+    # Subtest: SEC-004 / SYS-AUTH-007 logout revokes access and refresh
+    not ok 5 - SEC-004 / SYS-AUTH-007 logout revokes access and refresh
+      ---
+      duration_ms: 385.563035
+      type: 'test'
+      location: '/app/test/sheet-security.test.cjs:12:41'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        200 !== 401
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 401
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        /app/test/sheet-security.test.cjs:28:214
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async TestContext.<anonymous> (/app/test/sheet-security.test.cjs:12:92)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (/app/test/sheet-security.test.cjs:28:2)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: SYS-AUTH-005 / SYS-AUTH-006 roles login and disabled credentials
+    ok 6 - SYS-AUTH-005 / SYS-AUTH-006 roles login and disabled credentials
+      ---
+      duration_ms: 1890.865724
+      type: 'test'
+      ...
+    # Subtest: SEC-006 invalid and replaced refresh cookies
+    ok 7 - SEC-006 invalid and replaced refresh cookies
+      ---
+      duration_ms: 11.929715
+      type: 'test'
+      ...
+    # Subtest: SEC-008 / SYS-ADMIN-004 / SYS-STATS-004 admin routes enforce all roles
+    ok 8 - SEC-008 / SYS-ADMIN-004 / SYS-STATS-004 admin routes enforce all roles
+      ---
+      duration_ms: 103.758616
+      type: 'test'
+      ...
+    # Subtest: SEC-009 / SYS-POST-004 / SYS-SECURITY-001 post ownership
+    ok 9 - SEC-009 / SYS-POST-004 / SYS-SECURITY-001 post ownership
+      ---
+      duration_ms: 50.822544
+      type: 'test'
+      ...
+    # Subtest: SEC-010 / SYS-POST-006 / SYS-POST-007 / SYS-PROFILE-007 / SYS-FEED-004 ACL across guest follower member and owner
+    ok 10 - SEC-010 / SYS-POST-006 / SYS-POST-007 / SYS-PROFILE-007 / SYS-FEED-004 ACL across guest follower member and owner
+      ---
+      duration_ms: 165.40601
+      type: 'test'
+      ...
+    # Subtest: SEC-012 / SYS-REL-005 / SYS-REL-006 foreign group edits and membership eligibility
+    ok 11 - SEC-012 / SYS-REL-005 / SYS-REL-006 foreign group edits and membership eligibility
+      ---
+      duration_ms: 56.963712
+      type: 'test'
+      ...
+    # Subtest: SEC-013 / SYS-PROFILE-003 profile ID role status injection
+    ok 12 - SEC-013 / SYS-PROFILE-003 profile ID role status injection
+      ---
+      duration_ms: 33.809325
+      type: 'test'
+      ...
+    # Subtest: SEC-014 / SYS-INTERACT-005 denied interactions have no side effects
+    ok 13 - SEC-014 / SYS-INTERACT-005 denied interactions have no side effects
+      ---
+      duration_ms: 64.304952
+      type: 'test'
+      ...
+    # Subtest: SEC-015 / SYS-REL-002 / SYS-REL-003 follow actor self missing and disabled target
+    ok 14 - SEC-015 / SYS-REL-002 / SYS-REL-003 follow actor self missing and disabled target
+      ---
+      duration_ms: 75.27531
+      type: 'test'
+      ...
+    # Subtest: SEC-016 notification recipient isolation
+    ok 15 - SEC-016 notification recipient isolation
+      ---
+      duration_ms: 37.501447
+      type: 'test'
+      ...
+    # Subtest: SEC-018 / SYS-MESSAGING-005 socket auth and revocation
+    ok 16 - SEC-018 / SYS-MESSAGING-005 socket auth and revocation
+      ---
+      duration_ms: 444.84225
+      type: 'test'
+      ...
+    # Subtest: SEC-019 / SYS-MESSAGING-003 / SYS-SECURITY-008 sender spoofing and non mutual recipient denied
+    ok 17 - SEC-019 / SYS-MESSAGING-003 / SYS-SECURITY-008 sender spoofing and non mutual recipient denied
+      ---
+      duration_ms: 27.890971
+      type: 'test'
+      ...
+    # Subtest: SYS-MESSAGING-001 / SYS-MESSAGING-002 / SYS-MESSAGING-004 / SYS-MESSAGING-007 / SEC-017 mutual message realtime history read ownership
+    not ok 18 - SYS-MESSAGING-001 / SYS-MESSAGING-002 / SYS-MESSAGING-004 / SYS-MESSAGING-007 / SEC-017 mutual message realtime history read ownership
+      ---
+      duration_ms: 102.445637
+      type: 'test'
+      location: '/app/test/sheet-security.test.cjs:12:41'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        401 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 401
+      operator: 'strictEqual'
+      stack: |-
+        /app/test/sheet-security.test.cjs:47:670
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async TestContext.<anonymous> (/app/test/sheet-security.test.cjs:12:92)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (/app/test/sheet-security.test.cjs:47:2)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: SEC-020 / SYS-SECURITY-009 CORS credential allowlist
+    ok 19 - SEC-020 / SYS-SECURITY-009 CORS credential allowlist
+      ---
+      duration_ms: 4.638778
+      type: 'test'
+      ...
+    # Subtest: SEC-021 / SYS-PROFILE-006 / SYS-SECURITY-005 literal search and admin search
+    ok 20 - SEC-021 / SYS-PROFILE-006 / SYS-SECURITY-005 literal search and admin search
+      ---
+      duration_ms: 80.579427
+      type: 'test'
+      ...
+    # Subtest: SEC-023 / SYS-SECURITY-007 MIME corrupt oversize paths leave no orphan
+    ok 21 - SEC-023 / SYS-SECURITY-007 MIME corrupt oversize paths leave no orphan
+      ---
+      duration_ms: 368.608484
+      type: 'test'
+      ...
+    # Subtest: SEC-011 / SYS-REL-004 / SYS-REL-007 / SYS-REL-008 / SYS-POST-008 / SYS-SECURITY-004 private media and revoked group access
+    ok 22 - SEC-011 / SYS-REL-004 / SYS-REL-007 / SYS-REL-008 / SYS-POST-008 / SYS-SECURITY-004 private media and revoked group access
+      ---
+      duration_ms: 150.616023
+      type: 'test'
+      ...
+    # Subtest: SEC-024 / SYS-ADMIN-009 admin cannot change own access
+    ok 23 - SEC-024 / SYS-ADMIN-009 admin cannot change own access
+      ---
+      duration_ms: 30.073002
+      type: 'test'
+      ...
+    # Subtest: SEC-025 / SYS-ADMIN-001 / SYS-ADMIN-002 / SYS-ADMIN-003 report validation duplicates self report
+    ok 24 - SEC-025 / SYS-ADMIN-001 / SYS-ADMIN-002 / SYS-ADMIN-003 report validation duplicates self report
+      ---
+      duration_ms: 61.558288
+      type: 'test'
+      ...
+    # Subtest: SEC-026 / SEC-028 / SYS-ADMIN-007 / SYS-SECURITY-012 moderation state and audit actor
+    ok 25 - SEC-026 / SEC-028 / SYS-ADMIN-007 / SYS-SECURITY-012 moderation state and audit actor
+      ---
+      duration_ms: 85.429318
+      type: 'test'
+      ...
+    # Subtest: SEC-007 / SYS-AUTH-008 / SYS-SECURITY-011 reset token hash expiry single use and rate limit
+    ok 26 - SEC-007 / SYS-AUTH-008 / SYS-SECURITY-011 reset token hash expiry single use and rate limit
+      ---
+      duration_ms: 917.628775
+      type: 'test'
+      ...
+    # Subtest: SEC-027 / SYS-SECURITY-010 response and captured log secret scan
+    ok 27 - SEC-027 / SYS-SECURITY-010 response and captured log secret scan
+      ---
+      duration_ms: 426.267937
+      type: 'test'
+      ...
+    # Subtest: SEC-029 isolated sandbox configuration
+    ok 28 - SEC-029 isolated sandbox configuration
+      ---
+      duration_ms: 0.290117
+      type: 'test'
+      ...
+    1..28
+not ok 1 - Workbook system and security cases
+  ---
+  duration_ms: 14345.709093
+  type: 'test'
+  location: '/app/test/sheet-security.test.cjs:5:1'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 29
+# suites 0
+# pass 26
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 14494.266892

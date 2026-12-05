@@ -47,10 +47,9 @@ exports.deleteFollow = async (userId, followingId) => {
     return { status: 200, following: false };
 };
 
-const profileFields = ['username', 'email', 'fullName', 'bio', 'avatar'];
 exports.updateProfile = async (userId, { avatarData, ...input }) => {
-    // Whitelist at the service boundary so callers cannot change role, status or token fields.
-    const update = Object.fromEntries(profileFields.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
+    const allowed = ['username', 'email', 'fullName', 'bio', 'avatar'];
+    const update = Object.fromEntries(allowed.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
     const user = await User.findByPk(userId, { include: [{ model: Role, as: 'role' }] });
     if (!user) throw s.error(404, 'User not found');
     if (update.username !== undefined && await User.findOne({ where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col('username')), update.username.toLowerCase()), { id: { [Op.ne]: userId } }] } })) throw s.error(409, 'username');

@@ -119,7 +119,6 @@ exports.refreshAccessToken = async (res, refreshToken) => {
 };
 exports.logout = async (res, userId) => {
     if (userId) {
-        // Bump tokenVersion so access tokens issued before logout stop working immediately.
         await User.update({ refreshToken: null, tokenVersion: sequelize.literal('token_version + 1') }, { where: { id: userId } });
         require('./socialService').disconnectUser(userId);
     }

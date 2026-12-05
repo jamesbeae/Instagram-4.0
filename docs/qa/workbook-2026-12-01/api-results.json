@@ -1,0 +1,334 @@
+{
+  "results": [
+    {
+      "ids": [
+        "SEC-001",
+        "SYS-AUTH-004",
+        "SYS-SECURITY-003"
+      ],
+      "status": "PASS",
+      "description": "signup rejects client role assignment"
+    },
+    {
+      "ids": [
+        "SEC-002",
+        "SYS-AUTH-001",
+        "SYS-PROFILE-001"
+      ],
+      "status": "PASS",
+      "description": "hash and serializers"
+    },
+    {
+      "ids": [
+        "SYS-AUTH-002",
+        "SYS-AUTH-003"
+      ],
+      "status": "PASS",
+      "description": "signup required fields and conflicts"
+    },
+    {
+      "ids": [
+        "SEC-003",
+        "SYS-SECURITY-002"
+      ],
+      "status": "PASS",
+      "description": "missing malformed expired forged JWT"
+    },
+    {
+      "ids": [
+        "SEC-004",
+        "SYS-AUTH-007"
+      ],
+      "status": "PASS",
+      "description": "logout revokes access and refresh"
+    },
+    {
+      "ids": [
+        "SYS-AUTH-005",
+        "SYS-AUTH-006"
+      ],
+      "status": "PASS",
+      "description": "roles login and disabled credentials"
+    },
+    {
+      "ids": [
+        "SEC-006"
+      ],
+      "status": "PASS",
+      "description": "invalid and replaced refresh cookies"
+    },
+    {
+      "ids": [
+        "SEC-008",
+        "SYS-ADMIN-004",
+        "SYS-STATS-004"
+      ],
+      "status": "PASS",
+      "description": "admin routes enforce all roles"
+    },
+    {
+      "ids": [
+        "SEC-009",
+        "SYS-POST-004",
+        "SYS-SECURITY-001"
+      ],
+      "status": "PASS",
+      "description": "post ownership"
+    },
+    {
+      "ids": [
+        "SEC-010",
+        "SYS-POST-006",
+        "SYS-POST-007",
+        "SYS-PROFILE-007",
+        "SYS-FEED-004"
+      ],
+      "status": "PASS",
+      "description": "ACL across guest follower member and owner"
+    },
+    {
+      "ids": [
+        "SEC-012",
+        "SYS-REL-005",
+        "SYS-REL-006"
+      ],
+      "status": "PASS",
+      "description": "foreign group edits and membership eligibility"
+    },
+    {
+      "ids": [
+        "SEC-013",
+        "SYS-PROFILE-003"
+      ],
+      "status": "PASS",
+      "description": "profile ID role status injection"
+    },
+    {
+      "ids": [
+        "SEC-014",
+        "SYS-INTERACT-005"
+      ],
+      "status": "PASS",
+      "description": "denied interactions have no side effects"
+    },
+    {
+      "ids": [
+        "SEC-015",
+        "SYS-REL-002",
+        "SYS-REL-003"
+      ],
+      "status": "PASS",
+      "description": "follow actor self missing and disabled target"
+    },
+    {
+      "ids": [
+        "SEC-016"
+      ],
+      "status": "PASS",
+      "description": "notification recipient isolation"
+    },
+    {
+      "ids": [
+        "SEC-018",
+        "SYS-MESSAGING-005"
+      ],
+      "status": "PASS",
+      "description": "socket auth and revocation"
+    },
+    {
+      "ids": [
+        "SEC-019",
+        "SYS-MESSAGING-003",
+        "SYS-SECURITY-008"
+      ],
+      "status": "PASS",
+      "description": "sender spoofing and non mutual recipient denied"
+    },
+    {
+      "ids": [
+        "SYS-MESSAGING-001",
+        "SYS-MESSAGING-002",
+        "SYS-MESSAGING-004",
+        "SYS-MESSAGING-007",
+        "SEC-017"
+      ],
+      "status": "PASS",
+      "description": "mutual message realtime history read ownership"
+    },
+    {
+      "ids": [
+        "SEC-020",
+        "SYS-SECURITY-009"
+      ],
+      "status": "PASS",
+      "description": "CORS credential allowlist"
+    },
+    {
+      "ids": [
+        "SEC-021",
+        "SYS-PROFILE-006",
+        "SYS-SECURITY-005"
+      ],
+      "status": "PASS",
+      "description": "literal search and admin search"
+    },
+    {
+      "ids": [
+        "SEC-023",
+        "SYS-SECURITY-007"
+      ],
+      "status": "PASS",
+      "description": "MIME corrupt oversize paths leave no orphan"
+    },
+    {
+      "ids": [
+        "SEC-011",
+        "SYS-REL-004",
+        "SYS-REL-007",
+        "SYS-REL-008",
+        "SYS-POST-008",
+        "SYS-SECURITY-004"
+      ],
+      "status": "PASS",
+      "description": "private media and revoked group access"
+    },
+    {
+      "ids": [
+        "SEC-024",
+        "SYS-ADMIN-009"
+      ],
+      "status": "PASS",
+      "description": "admin cannot change own access"
+    },
+    {
+      "ids": [
+        "SEC-025",
+        "SYS-ADMIN-001",
+        "SYS-ADMIN-002",
+        "SYS-ADMIN-003"
+      ],
+      "status": "PASS",
+      "description": "report validation duplicates self report"
+    },
+    {
+      "ids": [
+        "SEC-026",
+        "SEC-028",
+        "SYS-ADMIN-007",
+        "SYS-SECURITY-012"
+      ],
+      "status": "PASS",
+      "description": "moderation state and audit actor"
+    },
+    {
+      "ids": [
+        "SEC-007",
+        "SYS-AUTH-008",
+        "SYS-SECURITY-011"
+      ],
+      "status": "PASS",
+      "description": "reset token hash expiry single use and rate limit"
+    },
+    {
+      "ids": [
+        "SEC-027",
+        "SYS-SECURITY-010"
+      ],
+      "status": "PASS",
+      "description": "response and captured log secret scan"
+    },
+    {
+      "ids": [
+        "SYS-AUTH-009"
+      ],
+      "status": "PASS",
+      "description": "Facebook unavailable is explicit"
+    },
+    {
+      "ids": [
+        "SYS-PROFILE-004",
+        "SYS-MISSING-003"
+      ],
+      "status": "PASS",
+      "description": "profile null invalid and boundaries"
+    },
+    {
+      "ids": [
+        "SYS-POST-002",
+        "SYS-POST-003",
+        "SYS-POST-005",
+        "SYS-STORY-004",
+        "SYS-STORY-005"
+      ],
+      "status": "PASS",
+      "description": "post reel and caption boundaries"
+    },
+    {
+      "ids": [
+        "SYS-FEED-001",
+        "SYS-FEED-003",
+        "SYS-FEED-006"
+      ],
+      "status": "PASS",
+      "description": "feed pagination and hidden expired disabled exclusion"
+    },
+    {
+      "ids": [
+        "SYS-FEED-002",
+        "SYS-FEED-005"
+      ],
+      "status": "PASS",
+      "description": "cold start and unavailable model preserve feed"
+    },
+    {
+      "ids": [
+        "SYS-STORY-001",
+        "SYS-STORY-002",
+        "SYS-STORY-003"
+      ],
+      "status": "PASS",
+      "description": "story visibility and expiry boundary"
+    },
+    {
+      "ids": [
+        "SYS-MISSING-004"
+      ],
+      "status": "PASS",
+      "description": "missing foreign targets do not create orphan data"
+    },
+    {
+      "ids": [
+        "SYS-MISSING-006"
+      ],
+      "status": "PASS",
+      "description": "idempotent membership and repeated legitimate comments"
+    },
+    {
+      "ids": [
+        "SYS-STATS-001",
+        "SYS-STATS-002",
+        "SYS-STATS-003",
+        "SYS-STATS-005"
+      ],
+      "status": "PASS",
+      "description": "creator ownership date bounds and current interaction state"
+    },
+    {
+      "ids": [
+        "SYS-ADMIN-005",
+        "SYS-ADMIN-006"
+      ],
+      "status": "PASS",
+      "description": "concurrent moderation has one winner"
+    },
+    {
+      "ids": [
+        "SEC-029"
+      ],
+      "status": "PASS",
+      "description": "isolated sandbox configuration"
+    }
+  ],
+  "cleanup": "temporary database dropped; local test mail only",
+  "runtime": "Node v22.23.5"
+}
