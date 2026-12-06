@@ -13,6 +13,7 @@ import usePrivateHttp from "../../../hooks/usePrivateHttp";
 import { createPost, validateCreatePostData } from "../../../services/postService";
 import { useAppDispatch } from "../../../hooks/useStore";
 import { postsListActions } from "../../../lib/redux/postsListSlice";
+import { shortContentActions } from "../../../lib/redux/shortContentSlice";
 import { PhotoVideo } from "../../../models/PhotoVideo";
 import "./CreatePostModal.css";
 
@@ -172,10 +173,10 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
             const result = await createPost(privateHttp, validation.data);
             if (kind === "POST") {
                 dispatch(postsListActions.addPost(result.data.post));
-            } else if (kind === "REEL") {
-                window.dispatchEvent(new CustomEvent("reels-updated", { detail: result.data.post }));
             } else {
-                window.dispatchEvent(new Event("stories-updated"));
+                dispatch(shortContentActions.published({
+                    feed: kind === "REEL" ? "reels" : "stories", post: result.data.post, at: Date.now(),
+                }));
             }
             markSaved();
             onClose();

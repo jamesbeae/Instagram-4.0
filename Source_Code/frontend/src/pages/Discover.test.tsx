@@ -5,6 +5,8 @@ import { Provider, useSelector } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import PostDetailModal from '../components/PostDetailModal';
 import postDetailModalSlice from '../lib/redux/postDetailModalSlice';
+import authSlice, { authActions } from '../lib/redux/authSlice';
+import shortContentSlice, { shortContentActions } from '../lib/redux/shortContentSlice';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Post } from '../models/Post';
 import Discover from './Discover';
@@ -14,7 +16,7 @@ vi.mock('../components/UI/VideoPhotoSwiper', () => ({ default: () => null }));
 
 function renderExplore() {
     const store = configureStore({
-        reducer: { postDetailModalSlice: postDetailModalSlice.reducer, postsListSlice: () => [] as Post[], authSlice: () => ({ userInfo: { _id: "viewer" } }) },
+        reducer: { shortContentSlice: shortContentSlice.reducer, postDetailModalSlice: postDetailModalSlice.reducer, postsListSlice: () => [] as Post[], authSlice: () => ({ userInfo: { _id: "viewer" } }) },
     });
     type State = ReturnType<typeof store.getState>;
     function Page() {
@@ -123,4 +125,35 @@ it('opens the shared post dialog over Explore and returns focus to the selected 
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(tile).toHaveFocus());
+});
+
+it('shows a newly published Reel immediately, without refetching or duplicating it on the next page', async () => {
+    let loadNextPage: (() => void) | undefined;
+    vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
+            if (options.root) loadNextPage = () => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        }
+        observe() {}
+        disconnect() {}
+    });
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const first = post(1, 'VIDEO');
+    const newReel = { ...post(2, 'VIDEO'), kind: 'REEL' as const };
+    const next = post(3, 'VIDEO');
+    http.get.mockResolvedValueOnce({ data: { postsList: [first], pagination: { totalPages: 2 } } });
+    http.get.mockResolvedValueOnce({ data: { postsList: [newReel, first, next], pagination: { totalPages: 2 } } });
+    const store = configureStore({ reducer: { authSlice: authSlice.reducer, shortContentSlice: shortContentSlice.reducer } });
+    store.dispatch(authActions.loggedIn({ userInfo: newReel.userId, accessToken: 'test' }));
+    render(<Provider store={store}><MemoryRouter initialEntries={['/reels']}><Discover /></MemoryRouter></Provider>);
+
+    await screen.findByText('Post 1');
+    act(() => store.dispatch(shortContentActions.published({ feed: 'reels', post: newReel, at: Date.now() })));
+    expect(screen.getByText('Post 2')).toBeVisible();
+    expect(http.get).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(loadNextPage).toBeDefined());
+    act(() => loadNextPage?.());
+    await screen.findByText('Post 3');
+    expect(screen.getAllByRole('article').map(article => article.querySelector('p')?.textContent)).toEqual(['Post 2', 'Post 1', 'Post 3']);
+    pause.mockRestore();
 });
