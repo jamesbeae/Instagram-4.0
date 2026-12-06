@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 - 2026-12-06
+
+- Đổi nhận diện giao diện sang Zocial: logo Syne dạng SVG, favicon, tiêu đề và footer theo theme.
+- Bổ sung Docker Compose chạy model local và hướng dẫn ngrok kết nối web Render, cùng lệnh xuất lượt thích công khai để fit ALS.
+- Điều chỉnh khung ảnh/video theo tỉ lệ, nền mờ cho media dọc và điều khiển phát/dừng, âm lượng, thanh thời gian.
+- Đồng bộ cải tiến bình luận, thông báo và phóng to ảnh của dev; bổ sung kiểm thử xuất dữ liệu ALS và thao tác video.
+
 ## 0.1.5 - 2026-12-05
 
 - Đánh dấu mọi thông báo của tài khoản đã đọc khi mở bảng Notifications, lưu trên server và đồng bộ giữa các tab.
