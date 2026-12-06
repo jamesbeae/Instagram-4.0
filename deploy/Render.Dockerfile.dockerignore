@@ -1,6 +1,7 @@
 .git
 .tmp
 .venv-recommendation
+.recommendation-live
 **/.env
 **/.env.*
 **/node_modules

@@ -7,6 +7,10 @@ const { loadTrainingLikes } = require('../src/api/services/recommendationCheckpo
 async function main() {
     const likes = await loadTrainingLikes();
     if (!likes.length) throw new Error('No active likes on public posts. Add some likes before fitting project ALS.');
+    if (process.argv[2] === '--export-likes') {
+        process.stdout.write(JSON.stringify(likes) + '\n');
+        return;
+    }
     const script = process.env.RECOMMENDATION_PYTHON_SCRIPT || path.resolve(__dirname, '../../recommendation/serve_recommendation.py');
     const fit = spawnSync(process.env.RECOMMENDATION_PYTHON || 'python', ['-B', script, 'fit', ...process.argv.slice(2)], {
         input: JSON.stringify(likes), encoding: 'utf8', stdio: ['pipe', 'inherit', 'inherit'],
