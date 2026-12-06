@@ -20,17 +20,23 @@ module.exports = {
                     false,
                     COALESCE(review.created_at, report.updated_at, NOW()),
                     NOW()
-                FROM reports AS report
+                FROM (
+                    -- NOT EXISTS cannot deduplicate rows produced by the same INSERT.
+                    -- Use the most recently resolved hide-post report for each post.
+                    SELECT DISTINCT ON (post_id) id, post_id, updated_at
+                    FROM reports
+                    WHERE status = 'hide-post' AND post_id IS NOT NULL
+                    ORDER BY post_id, updated_at DESC, id DESC
+                ) AS report
                 JOIN posts AS post ON post.id = report.post_id
                 LEFT JOIN LATERAL (
                     SELECT admin_id, details, created_at
                     FROM admin_actions
                     WHERE report_id = report.id AND action = 'RESOLVE_REPORT'
-                    ORDER BY created_at DESC
+                    ORDER BY created_at DESC, id DESC
                     LIMIT 1
                 ) AS review ON true
-                WHERE report.status = 'hide-post'
-                    AND post.hidden = true
+                WHERE post.hidden = true
                     AND NOT EXISTS (
                         SELECT 1 FROM notifications AS existing
                         WHERE existing.receiver_id = post.user_id
