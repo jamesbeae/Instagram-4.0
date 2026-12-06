@@ -16,7 +16,7 @@ type AuthLayoutProps = {
 export default function AuthLayout({ title, prompt, link, children, className, icon, description }: AuthLayoutProps) {
     useEffect(() => {
         const previousTitle = document.title;
-        document.title = title;
+        document.title = `${title} · Zocial`;
         return () => { document.title = previousTitle; };
     }, [title]);
 

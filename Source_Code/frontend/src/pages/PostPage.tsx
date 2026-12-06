@@ -3,8 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Loading from '../components/UI/Loading';
 import Card from '../components/UI/Card';
 import VideoPhotoSwiper from '../components/UI/VideoPhotoSwiper';
+import { PhotoZoomOverlay } from '../components/PostDetailModal';
 import PostDescription from '../components/PostDetailModal/PostDescription';
 import { Post } from '../models/Post';
+import type { PhotoVideo } from '../models/PhotoVideo';
 import usePrivateHttp from '../hooks/usePrivateHttp';
 import '../components/PostDetailModal/PostDetailModal.css';
 
@@ -14,11 +16,13 @@ export default function PostPage() {
     const navigate = useNavigate();
     const [post, setPost] = useState<Post>();
     const [error, setError] = useState('');
+    const [zoomPhoto, setZoomPhoto] = useState<PhotoVideo | null>(null);
 
     useEffect(() => {
         let active = true;
         setPost(undefined);
         setError('');
+        setZoomPhoto(null);
         http.get('/post/' + postId)
             .then(response => { if (active) setPost(response.data.post); })
             .catch(() => { if (active) setError('Post not found or unavailable.'); });
@@ -47,12 +51,16 @@ export default function PostPage() {
     if (error) return <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto p-6 text-foreground"><p role="alert">{error}</p></main>;
     if (!post) return <Loading className="min-w-0 flex-1 self-start p-6 text-foreground" />;
 
-    return <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto p-6">
-        <Card className="post-detail-dialog relative">
-            <div className="post-detail-media">
-                <VideoPhotoSwiper videoPhotoList={post.photoVideo} />
-            </div>
-            <PostDescription key={post._id} postData={post} onClose={() => navigate(-1)} />
-        </Card>
-    </main>;
+    return <>
+        <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto p-6">
+            <Card className="post-detail-dialog relative">
+                <div className="post-detail-media">
+                    <VideoPhotoSwiper videoPhotoList={post.photoVideo}
+                        onPhotoClick={index => setZoomPhoto(post.photoVideo[index] || null)} enablePhotoZoom />
+                </div>
+                <PostDescription key={post._id} postData={post} onClose={() => navigate(-1)} />
+            </Card>
+        </main>
+        {zoomPhoto?.type === 'PHOTO' && <PhotoZoomOverlay photo={zoomPhoto} onClose={() => setZoomPhoto(null)} />}
+    </>;
 }
