@@ -1,0 +1,21 @@
+.expandable-caption { min-width: 0; }
+.expandable-caption-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.expandable-caption-text:not([data-expanded="true"]) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+.expandable-caption-toggle {
+    display: inline-block;
+    margin-top: 2px;
+    color: rgb(var(--theme-secondary));
+    font-size: .875rem;
+    line-height: 1.4;
+}
+.expandable-caption-toggle:hover { text-decoration: underline; }
+.expandable-caption-toggle:focus-visible { outline: 2px solid rgb(var(--theme-accent)); outline-offset: 2px; border-radius: 3px; }

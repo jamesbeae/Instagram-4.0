@@ -27,10 +27,11 @@ export default function NotificationsTag({ notification, onDismiss, onOpen, onSe
     const timeAgo = hasTime
         ? Date.now() - createdAt.getTime() < 60_000 ? "Just now" : `${calculateTimeAgo(createdAt)} ago`
         : "";
-    const senderName = notification.sender?.username || notification.sender?.fullName || "Someone";
-    const action = notification.sender?.username && notification.content.startsWith(notification.sender.username)
+    const isSystemNotification = notification.type === "REPORT_SUBMITTED" || notification.type === "REPORT_RESOLVED" || notification.type === "CONTENT_MODERATED";
+    const senderName = isSystemNotification ? "Zocial" : notification.sender?.username || notification.sender?.fullName || "Someone";
+    const action = !isSystemNotification && notification.sender?.username && notification.content.startsWith(notification.sender.username)
         ? notification.content.slice(notification.sender.username.length).trim()
-        : notification.content;
+        : isSystemNotification ? "" : notification.content;
 
     useEffect(() => {
         if (!options) return;
@@ -72,7 +73,7 @@ export default function NotificationsTag({ notification, onDismiss, onOpen, onSe
                 className="notification-open" aria-label={notification.content}>
                 <Avatar className="h-10 w-10 shrink-0" avatarUrl={notification.sender?.avatar} username={senderName} />
                 <span className="notification-copy">
-                    <span className="notification-message"><strong>{senderName}</strong>{action && <> {action}</>}</span>
+                    <span className="notification-message">{isSystemNotification ? <><strong>{senderName}</strong> {notification.content}</> : <><strong>{senderName}</strong>{action && <> {action}</>}</>}</span>
                     {hasTime && <time className="notification-time" dateTime={createdAt.toISOString()} title={dateFormat.format(createdAt)}>{timeAgo}</time>}
                     <span className="sr-only">{notification.read ? "Read" : "Unread"}</span>
                 </span>

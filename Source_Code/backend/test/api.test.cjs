@@ -424,6 +424,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 200);
             const report = await request('POST', '/reports', { postId: post._id, reason: 'Integration moderation report' }, v);
             assert.equal(report.status, 201);
+            const reporterNotifications = await request('GET', '/notification/get-all', null, v);
+            assert(reporterNotifications.data.notifications.some(notification => notification.type === 'REPORT_SUBMITTED' && notification.content.includes('awaiting review')));
             assert.equal((await request('PATCH', '/admin/reports/' + report.data.report.id, { action: 'hide-post' }, v)).status, 403);
             const testClient = new Client({ connectionString: source.href });
             await testClient.connect();
@@ -442,6 +444,12 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
             const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'Test moderation action' }, o)).data.report;
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
+            const [reviewerNotifications, authorNotifications] = await Promise.all([
+                request('GET', '/notification/get-all', null, o),
+                request('GET', '/notification/get-all', null, v),
+            ]);
+            assert(reviewerNotifications.data.notifications.some(notification => notification.type === 'REPORT_RESOLVED' && notification.content.includes('Reviewed and hid')));
+            assert(authorNotifications.data.notifications.some(notification => notification.type === 'CONTENT_MODERATED' && notification.postId === flagged._id && notification.content.includes('was hidden after review')));
             assert.equal((await request('GET', '/post/' + flagged._id, null, v)).status, 404);
             assert.equal((await request('GET', '/search?scope=posts&q=Moderation', null, v)).data.postsList.some(p => p._id === flagged._id), false);
         });

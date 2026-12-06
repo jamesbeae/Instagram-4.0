@@ -1,6 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import MessageBubble from "./MessageBubble";
+
+vi.mock("../../../../hooks/usePrivateHttp", () => ({ default: () => ({ get: vi.fn().mockResolvedValue({ data: { post: {
+    _id: "post-123", caption: "A shared caption", userId: { username: "creator" }, photoVideo: [],
+} } }) }) }));
 
 afterEach(cleanup);
 
@@ -23,4 +28,16 @@ it("keeps unsupported schemes, malformed links and markup as text", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(container.querySelector(".message-bubble")?.textContent).toBe(text);
     expect(container.querySelector("b")).toBeNull();
+});
+
+it("shows same-site post links as previews that navigate within the app", async () => {
+    const { container } = render(<MemoryRouter><MessageBubble isOwn message={{
+        _id: "three", contents: `${window.location.origin}/post/post-123`, createdAt: new Date(),
+    }} /></MemoryRouter>);
+
+    const preview = await screen.findByRole("link", { name: "Open shared post" });
+    expect(preview).toHaveAttribute("href", "/post/post-123");
+    expect(preview).not.toHaveAttribute("target");
+    expect(await screen.findByText("A shared caption")).toBeInTheDocument();
+    expect(container.querySelector(".shared-post-preview")).toBeInTheDocument();
 });

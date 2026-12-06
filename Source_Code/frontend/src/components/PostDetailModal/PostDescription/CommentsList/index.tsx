@@ -10,6 +10,7 @@ import CommentComposer from '../../../CommentComposer';
 import Button from '../../../UI/Button/Button';
 import { useAppDispatch } from '../../../../hooks/useStore';
 import { postsListActions } from '../../../../lib/redux/postsListSlice';
+import ExpandableCaption from '../../../../components/ExpandableCaption';
 
 export default function CommentsList({ postData }: { postData: Post }) {
     const http = usePrivateHttp();
@@ -65,7 +66,7 @@ export default function CommentsList({ postData }: { postData: Post }) {
     return <section aria-label="Comments" className="post-detail-comments absolute inset-0 p-4 overflow-y-auto">
         <div className="flex items-start pb-4">
             <Avatar avatarUrl={postData.userId.avatar} username={postData.userId.username} className="w-8 h-8 mr-4 shrink-0" />
-            <p className="text-foreground text-sm break-words min-w-0"><span className="font-semibold mr-1">{postData.userId.username}</span>{postData.caption}</p>
+            <ExpandableCaption className="text-foreground text-sm break-words min-w-0"><span className="font-semibold mr-1">{postData.userId.username}</span>{postData.caption}</ExpandableCaption>
         </div>
         {threadComments.map(({ comment, depth }) => <div key={comment._id} className={depth ? 'border-l border-lightDark pl-3' : ''} style={depth ? { marginLeft: `${Math.min(depth, 3) * 24}px` } : undefined}>
             <Comment commentData={comment} postAuthorId={postData.userId._id}

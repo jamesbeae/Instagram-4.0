@@ -21,6 +21,7 @@ export default function PostActions({ post, onComment, vertical = false }: {
     const userId = useAppSelector(s => s.authSlice.userInfo?._id);
     const [liked, setLiked] = useState(false), [count, setCount] = useState(post.likes.length), [saved, setSaved] = useState(!!post.isSaved), [busy, setBusy] = useState(false), [error, setError] = useState('');
     const [reportOpen, setReportOpen] = useState(false), [loginPrompt, setLoginPrompt] = useState(false);
+    const [reportNotice, setReportNotice] = useState('');
     const [shareOpen, setShareOpen] = useState(false);
     const [shareNotice, setShareNotice] = useState('');
     useEffect(() => { setLiked(post.likes.some(l => l.userId === userId)); setCount(post.likes.length); setSaved(!!post.isSaved); }, [post, userId]);
@@ -93,9 +94,9 @@ export default function PostActions({ post, onComment, vertical = false }: {
   <button type="button" aria-label="View comments" onClick={onComment}><CommentIcon />{vertical && <span>{post.comments.length}</span>}</button>
   <button type="button" aria-label="Share post" aria-haspopup="dialog" onClick={() => { setShareNotice(''); setShareOpen(true); }}><SharePostIcon />{vertical && <span>Share</span>}</button>
   <button type="button" aria-label={saved ? 'Unsave post' : 'Save post'} aria-pressed={saved} disabled={busy} onClick={save} className={`ml-auto ${saved ? 'text-blue' : 'text-foreground'}`}><SaveIcon saved={saved} />{vertical && <span>Save</span>}</button>
-  <button type="button" aria-label="Report post" onClick={() => setReportOpen(true)} className="text-xs">Report</button>
- </div><p className="text-sm font-semibold">{count} {count === 1 ? 'like' : 'likes'}</p>{error && <p role="status" className="text-xs text-red-400">{error}</p>}{reportOpen && <ReportPostDialog postId={post._id} onClose={() => setReportOpen(false)}
-     onSubmitted={duplicate => setError(duplicate ? 'A report for this item is already awaiting review.' : 'Report submitted and awaiting review.')} />}
+  <button type="button" aria-label="Report post" onClick={() => { setReportNotice(''); setReportOpen(true); }} className="text-xs">Report</button>
+ </div><p className="text-sm font-semibold">{count} {count === 1 ? 'like' : 'likes'}</p>{error && <p role="alert" className="text-xs text-red-400">{error}</p>}{reportNotice && <p role="status" className="text-xs text-textSecondGray">{reportNotice}</p>}{reportOpen && <ReportPostDialog postId={post._id} onClose={() => setReportOpen(false)}
+     onSubmitted={duplicate => setReportNotice(duplicate ? 'A report for this item is already awaiting review.' : 'Report submitted and awaiting review.')} />}
      {shareNotice && <p role="status" className="text-sm">{shareNotice}</p>}
      {shareOpen && <SharePostDialog key={post._id} post={post} onClose={() => setShareOpen(false)} onSent={name => {
          setShareOpen(false);
