@@ -14,6 +14,7 @@ import {
 } from "redux-persist";
 import storage from "redux-persist/lib/storage"; // defaults to localStorage for web
 import postsListSlice from "./postsListSlice";
+import shortContentSlice from "./shortContentSlice";
 import postDetailModalSlice from "./postDetailModalSlice";
 
 const persistConfig = {
@@ -39,6 +40,7 @@ const rootReducer = combineReducers({
     authSlice: authSlice.reducer,
     sideBarSlice: persistReducer(sideBarPersistConfig, sideBarSlice.reducer),
     postsListSlice: postsListSlice.reducer,
+    shortContentSlice: shortContentSlice.reducer,
     postDetailModalSlice: postDetailModalSlice.reducer,
 });
 

@@ -3,6 +3,7 @@ import { Post } from '../../../models/Post';
 import usePrivateHttp from '../../../hooks/usePrivateHttp';
 import { useAppDispatch, useAppSelector } from '../../../hooks/useStore';
 import { postDetailModalActions } from '../../../lib/redux/postDetailModalSlice';
+import { shortContentActions } from '../../../lib/redux/shortContentSlice';
 import Avatar from '../../../components/UI/Avatar/Avatar';
 import Card from '../../../components/UI/Card';
 import CreatePostModal from '../../../components/SideBar/CreatePost/CreatePostModal';
@@ -12,7 +13,8 @@ export default function StoryList() {
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
     const user = useAppSelector(state => state.authSlice.userInfo);
-    const [stories, setStories] = useState<Post[]>([]);
+    const viewerId = user?._id ?? null;
+    const stories = useAppSelector(state => state.shortContentSlice.stories.items);
     const [creatingStory, setCreatingStory] = useState(false);
     const storyGroups = useMemo(() => {
         const grouped = new Map<string, Post[]>();
@@ -37,11 +39,15 @@ export default function StoryList() {
         }));
     };
     useEffect(() => {
-        const load = () => http.get('/post/stories').then(r => setStories(r.data.postsList)).catch(() => {});
-        load();
-        window.addEventListener('stories-updated', load);
-        return () => window.removeEventListener('stories-updated', load);
-    }, [http]);
+        const controller = new AbortController();
+        const startedAt = Date.now();
+        void http.get<{ postsList: Post[] }>('/post/stories', { signal: controller.signal }).then(({ data }) => {
+            if (!controller.signal.aborted) dispatch(shortContentActions.received({
+                feed: 'stories', viewerId, posts: data.postsList, page: 1, startedAt,
+            }));
+        }).catch(() => {});
+        return () => controller.abort();
+    }, [dispatch, http, viewerId]);
     if (!stories.length && !user) return null;
     const ownGroupIndex = user ? storyGroups.findIndex(group => group[0]?.userId._id === user._id) : -1;
     return <><Card as="section" className="feed-card story-strip mt-4" aria-label="Stories">
