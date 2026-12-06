@@ -24,7 +24,13 @@ export default function NotificationsTag({ notification, onDismiss, onOpen, onSe
     const trigger = useRef<HTMLButtonElement>(null);
     const createdAt = new Date(notification.createdAt);
     const hasTime = Number.isFinite(createdAt.getTime());
-    const timeAgo = Date.now() - createdAt.getTime() < 60_000 ? "Just now" : calculateTimeAgo(createdAt) + " ago";
+    const timeAgo = hasTime
+        ? Date.now() - createdAt.getTime() < 60_000 ? "Just now" : `${calculateTimeAgo(createdAt)} ago`
+        : "";
+    const senderName = notification.sender?.username || notification.sender?.fullName || "Someone";
+    const action = notification.sender?.username && notification.content.startsWith(notification.sender.username)
+        ? notification.content.slice(notification.sender.username.length).trim()
+        : notification.content;
 
     useEffect(() => {
         if (!options) return;
@@ -44,68 +50,71 @@ export default function NotificationsTag({ notification, onDismiss, onOpen, onSe
         if (saving) return false;
         setSaving(true);
         setError(false);
-        const saved = await onSetRead(notification._id, read);
-        setSaving(false);
+        let saved = false;
+        try {
+            saved = await onSetRead(notification._id, read);
+        } catch {
+            saved = false;
+        } finally {
+            setSaving(false);
+        }
         setError(!saved);
         return saved;
     }
 
-    async function open() {
+    async function openNotification() {
         if (notification.read || await changeRead(true)) onOpen(notification);
     }
 
     return (
-        <li className="notification-row w-full border-b border-lightDark px-4 py-3" data-unread={!notification.read}>
-            <div className="flex items-start gap-3">
-                <Button onClick={() => void open()} disabled={saving} className="flex min-w-0 flex-1 items-start gap-3 text-left hover:opacity-80">
-                    <Avatar className="h-10 w-10 shrink-0" avatarUrl={notification.sender?.avatar} username={notification.sender?.username || notification.sender?.fullName} />
-                    <span className="min-w-0 flex-1">
-                        <span className="block break-words text-sm text-foreground">{notification.content}</span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-textSecondGray">
-                            {hasTime && <time dateTime={createdAt.toISOString()} title={dateFormat.format(createdAt)}>{timeAgo}</time>}
-                            <span className="sr-only">{notification.read ? "Read" : "Unread"}</span>
-                        </span>
-                    </span>
-                </Button>
-                <div ref={optionsRoot} className="relative shrink-0"
-                    onBlur={event => {
-                        if (!event.currentTarget.contains(event.relatedTarget)) setOptions(null);
-                    }}
-                    onKeyDown={event => {
-                        if (event.key !== "Escape" || !options) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        closeOptions();
+        <li className={`notification-item notification-row${notification.read ? " is-read" : " is-unread"}`} data-unread={!notification.read}>
+            <button type="button" onClick={() => void openNotification()} disabled={saving}
+                className="notification-open" aria-label={notification.content}>
+                <Avatar className="h-10 w-10 shrink-0" avatarUrl={notification.sender?.avatar} username={senderName} />
+                <span className="notification-copy">
+                    <span className="notification-message"><strong>{senderName}</strong>{action && <> {action}</>}</span>
+                    {hasTime && <time className="notification-time" dateTime={createdAt.toISOString()} title={dateFormat.format(createdAt)}>{timeAgo}</time>}
+                    <span className="sr-only">{notification.read ? "Read" : "Unread"}</span>
+                </span>
+                {!notification.read && <span className="notification-unread-dot" aria-label="Unread" />}
+            </button>
+            <div ref={optionsRoot} className="notification-options-wrap"
+                onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setOptions(null);
+                }}
+                onKeyDown={event => {
+                    if (event.key !== "Escape" || !options) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeOptions();
+                }}>
+                <Button ref={trigger} className="notification-options-trigger" aria-label="Notification options"
+                    aria-expanded={Boolean(options)} aria-controls={options ? optionsId : undefined} disabled={saving}
+                    onClick={event => {
+                        const button = event.currentTarget.getBoundingClientRect();
+                        const panel = event.currentTarget.closest(".sidebar-panel-body")?.getBoundingClientRect();
+                        const fitsAbove = panel && button.top - panel.top >= 100;
+                        const fitsBelow = !panel || panel.bottom - button.bottom >= 100;
+                        setOptions(current => current ? null : fitsAbove && !fitsBelow ? "above" : "below");
                     }}>
-                    <Button ref={trigger} className="notification-options-trigger" aria-label="Notification options"
-                        aria-expanded={Boolean(options)} aria-controls={options ? optionsId : undefined} aria-disabled={saving || undefined}
-                        onClick={event => {
-                            if (saving) return;
-                            const button = event.currentTarget.getBoundingClientRect();
-                            const panel = event.currentTarget.closest(".sidebar-panel-body")?.getBoundingClientRect();
-                            const fitsAbove = panel && button.top - panel.top >= 100;
-                            const fitsBelow = !panel || panel.bottom - button.bottom >= 100;
-                            setOptions(current => current ? null : fitsAbove && !fitsBelow ? "above" : "below");
+                    <FontAwesomeIcon icon={faEllipsis} aria-hidden="true" />
+                </Button>
+                {options && (
+                    <Card id={optionsId} className="notification-options" data-placement={options}>
+                        <Button onClick={() => {
+                            closeOptions();
+                            void changeRead(!notification.read);
                         }}>
-                        <FontAwesomeIcon icon={faEllipsis} aria-hidden="true" />
-                    </Button>
-                    {options && (
-                        <Card id={optionsId} className="notification-options" data-placement={options}>
-                            <Button onClick={() => {
-                                closeOptions();
-                                void changeRead(!notification.read);
-                            }}>
-                                {notification.read ? "Mark as unread" : "Mark as read"}
-                            </Button>
-                            <Button onClick={() => {
-                                closeOptions();
-                                onDismiss(notification._id);
-                            }}>Dismiss</Button>
-                        </Card>
-                    )}
-                </div>
+                            {notification.read ? "Mark as unread" : "Mark as read"}
+                        </Button>
+                        <Button onClick={() => {
+                            closeOptions();
+                            onDismiss(notification._id);
+                        }}>Dismiss</Button>
+                    </Card>
+                )}
             </div>
-            {error && <p role="alert" className="mt-2 text-xs text-red-400">Unable to update this notification. Try again.</p>}
+            {error && <p role="alert" className="notification-error">Unable to update this notification. Try again.</p>}
         </li>
     );
 }
