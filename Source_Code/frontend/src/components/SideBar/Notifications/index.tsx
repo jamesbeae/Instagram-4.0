@@ -17,7 +17,7 @@ export default function NotificationsModal({ notifications, onDismiss, onSetRead
     if (!isOpen) return null;
 
     function openNotification(notification: Notification) {
-        if (notification.type === "REPORT_RESOLVED") return;
+        if (notification.type === "REPORT_SUBMITTED" || notification.type === "REPORT_RESOLVED" || notification.type === "CONTENT_MODERATED") return;
         const senderId = notification.sender?._id || notification.senderId;
         const path = notification.postId ? `/post/${notification.postId}` : senderId && `/profile/${senderId}`;
         if (path) {
