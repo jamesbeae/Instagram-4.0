@@ -245,6 +245,28 @@
     text-decoration-thickness: 2px;
 }
 
+.message-bubble .shared-post-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(100%, 340px);
+    margin-top: 6px;
+    overflow: hidden;
+    border: 1px solid var(--message-border);
+    border-radius: 12px;
+    background: var(--card-background);
+    color: inherit;
+    text-decoration: none;
+}
+
+.shared-post-preview:hover { border-color: var(--theme-focus, #91c4ff); }
+.shared-post-preview-media { width: 76px; height: 76px; flex: none; object-fit: cover; background: var(--message-field); }
+.shared-post-preview-copy { display: grid; min-width: 0; gap: 4px; padding: 8px 10px 8px 0; }
+.shared-post-preview-copy strong,
+.shared-post-preview-caption { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.shared-post-preview-copy strong { font-size: .8125rem; }
+.shared-post-preview-caption { color: var(--message-muted); font-size: .75rem; line-height: 1.35; }
+
 .message-bubble-row time {
     position: absolute;
     z-index: 1;

@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import {
     faArrowRightFromBracket,
-    faChartLine,
     faGear,
     faShieldHalved,
 } from "@fortawesome/free-solid-svg-icons";
@@ -43,7 +42,6 @@ export default function MoreModal({ id, onClose }: { id: string; onClose: () => 
 
     return (
         <Card id={id} role="group" aria-label="More options" className="sidebar-more-popup">
-            <MoreItem title="Creator analytics" icon={faChartLine} onClick={() => goTo("/creator")} />
             <MoreItem title="Account settings" icon={faGear} onClick={() => goTo("/settings")} />
             {role === "admin" && <MoreItem title="Moderation" icon={faShieldHalved} onClick={() => goTo("/admin")} />}
             <div className="sidebar-more-divider">
