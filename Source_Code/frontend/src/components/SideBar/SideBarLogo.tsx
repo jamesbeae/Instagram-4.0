@@ -9,7 +9,7 @@ const SideBarLogo = () => {
     const dispatch = useAppDispatch();
     return (
         <div
-            className="sidebar-brand relative mb-5 cursor-pointer"
+            className="sidebar-brand relative cursor-pointer"
             onClick={() => { dispatch(sideBarActions.selectCurrentPage("home")); gotoHomePage(); }}
         >
             <div className="sidebar-brand-icon">

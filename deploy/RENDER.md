@@ -16,7 +16,9 @@ Mở **Settings** của Web Service hiện có trên Render và kiểm tra các 
 
 Giữ `DATABASE_URL`, `ACCESS_TOKEN_CODE` và `REFRESH_TOKEN_CODE` hiện có. Web Service tự chạy migration PostgreSQL và chỉ chạy Node.js. Web vẫn phục vụ bảng tin công khai theo thời gian khi chưa cấu hình model, model đang khởi động hoặc suy luận thất bại.
 
-Đưa thay đổi lên `main` theo quy trình release và đồng bộ Blueprint từ `render.yaml`. Giữ nguyên tên web service và PostgreSQL hiện tại. Blueprint tạo nhóm biến môi trường `instagram-recommendation-auth` có `RECOMMENDATION_SERVICE_TOKEN` chung. Tạo model riêng theo bảng dưới đây sau khi đã có mức RAM phù hợp.
+Đưa thay đổi lên `main` theo quy trình release và đồng bộ Blueprint từ `render.yaml`. Giữ nguyên tên web service và PostgreSQL hiện tại. Blueprint tạo nhóm biến môi trường `instagram-recommendation-auth` có `RECOMMENDATION_SERVICE_TOKEN` chung.
+
+Để chạy mô hình trên máy của thành viên và dùng bảng tin dự phòng khi máy tắt, xem [Chạy mô hình bằng Docker và ngrok](RECOMMENDATION-LOCAL.md). Nếu nhóm cấp tài nguyên Render riêng cho mô hình, dùng cấu hình bên dưới.
 
 ## Kết nối Recommendation Service
 

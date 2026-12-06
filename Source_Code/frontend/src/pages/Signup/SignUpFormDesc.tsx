@@ -2,7 +2,7 @@ const SignUpFormDesc = () => {
     return (<p className="my-3 mx-12 flex flex-col items-center gap-4 text-textGray text-xs text-center">
             <span>
                 People who use our service may have uploaded your contact
-                information to Instagram.
+                information to Zocial.
                 <a className="text-blue" href="#">
                     {" "}
                     Learn More

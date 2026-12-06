@@ -1,0 +1,44 @@
+name: instagram-recommendation
+
+services:
+  ranker:
+    build:
+      context: ..
+      dockerfile: deploy/Recommendation.Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      RECOMMENDATION_SERVICE_TOKEN: ${RECOMMENDATION_SERVICE_TOKEN:?Set RECOMMENDATION_SERVICE_TOKEN in .env.recommendation-live}
+      RECOMMENDATION_ALS_DIR: /var/lib/recommendation/checkpoint
+    volumes:
+      - type: bind
+        source: ${RECOMMENDATION_DATA_DIR:-../.recommendation-live/als}
+        target: /var/lib/recommendation
+        read_only: true
+    entrypoint: [/opt/recommendation-venv/bin/python, -B, /opt/recommendation/serve_recommendation.py]
+    command: [serve, --bind, 0.0.0.0, --port, '10000', --threads, '1']
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:10000/health', {
+            headers: {Authorization: 'Bearer ' + process.env.RECOMMENDATION_SERVICE_TOKEN},
+            signal: AbortSignal.timeout(2000)
+          }).then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))
+      interval: 5s
+      timeout: 3s
+      start_period: 40s
+      retries: 5
+
+  tunnel:
+    # ngrok agent 3.39.13
+    image: ngrok/ngrok@sha256:ff3b5c3674432d14a786349908b7bdf28ee56c25662637afcbe7180d471993ef
+    restart: unless-stopped
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?Set NGROK_AUTHTOKEN in .env.recommendation-live}
+    command: [http, 'http://ranker:10000', --log=stdout, --inspect=false]
+    depends_on:
+      ranker:
+        condition: service_healthy
