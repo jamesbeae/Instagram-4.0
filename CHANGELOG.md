@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 - 2026-12-06
+
+- Bổ sung thông báo gửi report và kết quả ẩn bài cho tác giả; backfill dữ liệu cũ với tối đa một thông báo cho mỗi bài, chọn report xử lý gần nhất.
+- Giữ nguyên thông báo đã gửi và bảo đảm chạy lại backfill không tạo thêm bản sao.
+- Hiển thị preview bài chia sẻ trong chat, caption mở rộng/thu gọn và nút thống kê tại hồ sơ creator.
+- Thêm kiểm thử nâng cấp database có nhiều report, thông báo tồn tại, loại trừ bài không phù hợp và giữ dữ liệu khi rollback.
+
 ## 0.1.6 - 2026-12-06
 
 - Đổi nhận diện giao diện sang Zocial: logo Syne dạng SVG, favicon, tiêu đề và footer theo theme.
