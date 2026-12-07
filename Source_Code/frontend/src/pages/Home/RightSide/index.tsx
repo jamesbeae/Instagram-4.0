@@ -1,4 +1,3 @@
-import Card from "../../../components/UI/Card";
 import CurrentAccount from "./CurrentAccount";
 import Suggested from "./Suggested";
 import Information from "./Information";
@@ -7,14 +6,14 @@ import { useAppSelector } from "../../../hooks/useStore";
 import { Link } from "react-router-dom";
 const RightSide = () => {
     const user = useAppSelector(state => state.authSlice.userInfo);
-    if (!user) return <Card as="aside" aria-label="Join Nối" className="home-account-panel guest-signup-card text-sm">
-        <div className="px-5"><span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-blue text-white font-bold">N</span><h2 className="text-lg font-semibold">A little more with an account</h2><p className="mt-2 text-textSecondGray">Follow people, join conversations, and keep the posts you love.</p><Link to="/login" className="mt-5 block rounded-lg bg-blue px-4 py-2 text-center font-semibold text-white">Log in</Link><Link to="/sign-up" className="mt-2 block rounded-lg border border-lightDark px-4 py-2 text-center">Create account</Link></div>
-    </Card>;
-    return (<Card as="aside" aria-label="Account and follow suggestions" className="home-account-panel text-sm">
+    if (!user) return <aside aria-label="Join Zocial" className="home-right-rail guest-signup-card text-sm">
+        <div className="guest-signup-content"><span className="guest-signup-mark" aria-hidden="true">Z</span><h2>A little more with an account</h2><p>Follow people, join conversations, and keep the posts you love.</p><Link to="/login" className="guest-signup-primary">Log in</Link><Link to="/sign-up" className="guest-signup-secondary">Create account</Link></div>
+    </aside>;
+    return (<aside aria-label="Your community" className="home-right-rail text-sm">
             <CurrentAccount />
             <Suggested />
             <TopicsCard />
             <Information />
-        </Card>);
+        </aside>);
 };
 export default RightSide;

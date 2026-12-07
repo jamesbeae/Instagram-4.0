@@ -25,6 +25,15 @@ exports.getFeed = async (req, res, next) => {
         next(error);
     }
 };
+exports.getFollowingFeed = async (req, res, next) => {
+    try {
+        const result = await postService.getFollowingFeed({ ...req.validatedQuery, currentUserId: req.currentUser.id });
+        res.status(result.status).json(result);
+    }
+    catch (error) {
+        next(error);
+    }
+};
 exports.getPostDetail = async (req, res, next) => {
     try {
         const result = await postService.getPostDetail(req.params.postId, req.currentUser?.id);

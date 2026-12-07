@@ -1,7 +1,7 @@
+import SystemGlyph from "../components/UI/Icons/SystemGlyph";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { isAxiosError, type AxiosInstance } from "axios";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faArrowRightFromBracket, faChartColumn, faFlag, faImages, faListCheck, faShieldHalved, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { useConfirmDiscard, useUnsavedChanges } from "../components/UnsavedChanges";
 import Avatar from "../components/UI/Avatar/Avatar";
@@ -58,7 +58,7 @@ function OverviewMetrics({ stats, category }: { stats: Stats; category: string }
                 <section className="admin-overview-summary" aria-label="Key metrics">
                     {featuredMetrics.map(({ key, label, icon }) => (
                         <Card key={key} className="admin-panel admin-overview-kpi">
-                            <span className="admin-overview-icon"><FontAwesomeIcon icon={icon} aria-hidden="true" /></span>
+                            <span className="admin-overview-icon"><SystemGlyph icon={icon} aria-hidden="true" /></span>
                             <dl>
                                 <dt>{label}</dt>
                                 <dd>{numberFormat.format(stats[key])}</dd>
@@ -70,7 +70,7 @@ function OverviewMetrics({ stats, category }: { stats: Stats; category: string }
             <div className="admin-overview-grid" data-filtered={category !== "all"}>
                 {groups.map(group => (
                     <Card as="section" key={group.id} className="admin-panel admin-overview-group">
-                        <h2><FontAwesomeIcon icon={group.icon} aria-hidden="true" />{group.title}</h2>
+                        <h2><SystemGlyph icon={group.icon} aria-hidden="true" />{group.title}</h2>
                         <dl className="admin-metrics">
                             {group.items.map(([key, label]) => (
                                 <div key={key}><dt>{label}</dt><dd>{numberFormat.format(stats[key])}</dd></div>
@@ -200,17 +200,17 @@ export default function AdminDashboard() {
     return (
         <div className="admin-dashboard">
             <aside className="admin-sidebar" aria-label="Admin workspace">
-                <div className="admin-brand"><span className="admin-brand-icon"><FontAwesomeIcon icon={faShieldHalved} /></span><strong>Administration</strong></div>
+                <div className="admin-brand"><span className="admin-brand-icon"><SystemGlyph icon={faShieldHalved} /></span><strong>Administration</strong></div>
                 <nav className="admin-nav" aria-label="Admin sections">
                     {sections.map(item => <Button key={item.id} className="admin-nav-item" aria-current={section === item.id ? "page" : undefined}
                         onClick={() => { setSection(item.id); setFeedback(undefined); }}>
-                        <FontAwesomeIcon icon={item.icon} aria-hidden="true" />{item.title}
+                        <SystemGlyph icon={item.icon} aria-hidden="true" />{item.title}
                     </Button>)}
                 </nav>
                 <div className="admin-sidebar-footer">
-                    <Link to="/" className="admin-nav-item"><FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />Back to app</Link>
+                    <Link to="/" className="admin-nav-item"><SystemGlyph icon={faArrowLeft} aria-hidden="true" />Back to app</Link>
                     <Button className="admin-nav-item" onClick={() => confirmDiscard(() => void signOut())}>
-                        <FontAwesomeIcon icon={faArrowRightFromBracket} aria-hidden="true" />Log out
+                        <SystemGlyph icon={faArrowRightFromBracket} aria-hidden="true" />Log out
                     </Button>
                 </div>
             </aside>

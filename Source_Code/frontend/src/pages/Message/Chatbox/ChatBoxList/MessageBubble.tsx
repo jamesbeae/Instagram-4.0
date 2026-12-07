@@ -28,9 +28,10 @@ function trimLinkEnd(value: string) {
     return value.slice(0, end);
 }
 
-function renderMessageText(text: string): ReactNode {
+function renderMessageText(text: string): { content: ReactNode; hasSharedPost: boolean } {
     const parts: ReactNode[] = [];
     let offset = 0;
+    let hasSharedPost = false;
 
     for (const match of text.matchAll(/(^|[\s([{<"'“‘])((?:https?:\/\/|www\.)[^\s<>"'“”‘’]+)/giu)) {
         const label = trimLinkEnd(match[2]);
@@ -47,6 +48,7 @@ function renderMessageText(text: string): ReactNode {
         parts.push(text.slice(offset, start));
         const sharedPost = url.origin === window.location.origin && url.pathname.match(/^\/post\/([\w-]+)\/?$/i);
         if (sharedPost) {
+            hasSharedPost = true;
             parts.push(<SharedPostPreview key={start} postId={decodeURIComponent(sharedPost[1])} />);
         } else {
             parts.push(<a key={start} href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>);
@@ -54,14 +56,15 @@ function renderMessageText(text: string): ReactNode {
         offset = start + label.length;
     }
 
-    return offset ? [...parts, text.slice(offset)] : text;
+    return { content: offset ? [...parts, text.slice(offset)] : text, hasSharedPost };
 }
 
 export default function MessageBubble({ isOwn, message, rowRef }: { isOwn: boolean; message: Message; rowRef?: Ref<HTMLDivElement> }) {
     const sentAt = message.createdAt ? new Date(message.createdAt) : null;
+    const renderedMessage = renderMessageText(message.contents);
     return (
-        <div ref={rowRef} className="message-bubble-row" data-own={isOwn} tabIndex={0}>
-            <p className="message-bubble">{renderMessageText(message.contents)}</p>
+        <div ref={rowRef} className="message-bubble-row" data-own={isOwn} data-shared-post={renderedMessage.hasSharedPost} tabIndex={0}>
+            <p className={`message-bubble${renderedMessage.hasSharedPost ? " message-bubble-shared-post" : ""}`}>{renderedMessage.content}</p>
             {sentAt && Number.isFinite(sentAt.getTime()) && (
                 <time dateTime={sentAt.toISOString()}>{sentAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
             )}

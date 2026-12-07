@@ -212,13 +212,15 @@
     }
 }
 
-:root[data-theme="light"] .sidebar-nav-item:is([aria-current="page"], [aria-expanded="true"]) {
+:root .sidebar-nav-item:is([aria-current="page"], [aria-expanded="true"]) {
     background-color: var(--theme-selected);
     color: var(--theme-selected-ink);
+    border-color: color-mix(in srgb, var(--theme-accent) 25%, transparent);
+    box-shadow: inset 3px 0 0 rgb(var(--theme-accent));
 }
 
-:root[data-theme="light"] .sidebar-nav-item[aria-expanded="true"]:not(.sidebar-more-trigger) {
-    border-color: var(--theme-selected-ink);
+:root .sidebar-nav-item:is([aria-current="page"], [aria-expanded="true"]) .zocial-icon {
+    filter: drop-shadow(0 2px 6px rgb(var(--theme-accent) / 22%));
 }
 
 @media (max-width: 1100px) {

@@ -1,4 +1,5 @@
-const { Post, sequelize } = require('../../database/models');
+const { Op } = require('sequelize');
+const { Post, Follow, sequelize } = require('../../database/models');
 const social = require('./socialService');
 const { prepareMedia, removeMedia } = require('./mediaService');
 exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = "POST", visibility = "public", groupId }) => {
@@ -21,6 +22,26 @@ exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = 
 exports.getFeed = async ({ page, limit, currentUserId }) => {
     const { count, rows } = await Post.findAndCountAll({ where: { ...require("./accessService").visibleWhere(currentUserId), kind: "POST" }, include: social.includes, distinct: true, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset: (page - 1) * limit });
     return { status: 200, postsList: rows.map(p => social.postJSON(p, currentUserId)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } };
+};
+exports.getFollowingFeed = async ({ page, limit, currentUserId }) => {
+    const follows = await Follow.findAll({ where: { followerId: currentUserId }, attributes: ['followingId'] });
+    const followingIds = follows.map(follow => follow.followingId);
+    if (!followingIds.length) {
+        return { status: 200, postsList: [], pagination: { page, limit, total: 0, totalPages: 0 } };
+    }
+    const { count, rows } = await Post.findAndCountAll({
+        where: {
+            ...require('./accessService').visibleWhere(currentUserId),
+            kind: 'POST',
+            userId: { [Op.in]: followingIds },
+        },
+        include: social.includes,
+        distinct: true,
+        order: [['createdAt', 'DESC'], ['id', 'DESC']],
+        limit,
+        offset: (page - 1) * limit,
+    });
+    return { status: 200, postsList: rows.map(post => social.postJSON(post, currentUserId)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } };
 };
 exports.getPostDetail = async (postId, currentUserId) => ({ status: 200, post: social.postJSON(await social.findPost(postId, currentUserId), currentUserId) });
 exports.deletePost = async ({ postId, userId }) => {

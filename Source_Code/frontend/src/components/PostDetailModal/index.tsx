@@ -1,3 +1,4 @@
+import SystemGlyph from "../UI/Icons/SystemGlyph";
 import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { DraftScope, useConfirmDiscard } from "../UnsavedChanges";
 import { Post } from "../../models/Post";
@@ -8,7 +9,6 @@ import { postDetailModalActions } from "../../lib/redux/postDetailModalSlice";
 import PostDescription from "./PostDescription";
 import "./PostDetailModal.css";
 import StoryViewer from "../StoryViewer";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import type { PhotoVideo } from "../../models/PhotoVideo";
 const PostDetailModal: React.FC<{
@@ -86,7 +86,7 @@ export function PhotoZoomOverlay({ photo, onClose }: { photo: PhotoVideo; onClos
         return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true }); };
     }, []);
     return <div className="photo-zoom-overlay" role="dialog" aria-modal="true" aria-label="Photo viewer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-        <button ref={closeRef} type="button" className="photo-zoom-close" aria-label="Close photo viewer" title="Close" onClick={onClose}><FontAwesomeIcon icon={faXmark} /></button>
+        <button ref={closeRef} type="button" className="photo-zoom-close" aria-label="Close photo viewer" title="Close" onClick={onClose}><SystemGlyph icon={faXmark} /></button>
         <ZoomablePhoto src={photo.url} alt="Enlarged post image" className="photo-zoom-stage" />
     </div>;
 }

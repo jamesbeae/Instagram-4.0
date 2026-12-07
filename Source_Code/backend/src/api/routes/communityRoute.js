@@ -75,31 +75,47 @@ else if (data.targetUserId === req.currentUser.id)
     }
 }));
 r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), wrap(async (req) => {
-    const query = parse(Joi.object({ from: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), to: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), postId: Joi.string().uuid() }), req.query);
+    const query = parse(Joi.object({ from: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), to: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), postId: Joi.string().uuid(), kind: Joi.string().valid('POST', 'STORY', 'REEL') }), req.query);
     const validDate = value => !value || (!Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value);
     if (!validDate(query.from) || !validDate(query.to) || (query.from && query.to && query.from > query.to)) throw s.error(400, 'Choose a valid date range');
-    const allPosts = await Post.findAll({ where: { userId: req.currentUser.id, kind: 'POST' }, attributes: ['id', 'content', 'createdAt'], order: [['createdAt', 'DESC']] });
-    const availablePosts = allPosts.map(p => ({ id: p.id, caption: p.content, createdAt: p.createdAt }));
-    const postWhere = { userId: req.currentUser.id, kind: 'POST' };
+    const allPosts = await Post.findAll({ where: { userId: req.currentUser.id, kind: { [Op.in]: ['POST', 'STORY', 'REEL'] } }, attributes: ['id', 'content', 'kind', 'createdAt'], order: [['createdAt', 'DESC']] });
+    const availablePosts = allPosts.map(p => ({ id: p.id, caption: p.content, kind: p.kind, createdAt: p.createdAt }));
+    const postWhere = { userId: req.currentUser.id, kind: { [Op.in]: ['POST', 'STORY', 'REEL'] } };
     if (query.postId) postWhere.id = query.postId;
+    if (query.kind) postWhere.kind = query.kind;
     if (query.from || query.to) postWhere.createdAt = { ...(query.from ? { [Op.gte]: new Date(`${query.from}T00:00:00.000Z`) } : {}), ...(query.to ? { [Op.lt]: new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) };
-    const posts = await Post.findAll({ where: postWhere, attributes: ['id', 'content', 'media', 'mediaUrl'], order: [['createdAt', 'DESC']] });
+    const posts = await Post.findAll({ where: postWhere, attributes: ['id', 'content', 'media', 'mediaUrl', 'kind', 'createdAt'], order: [['createdAt', 'DESC']] });
     const ids = posts.map(p => p.id);
     const eventWhere = { postId: { [Op.in]: ids } };
     if (query.from || query.to) eventWhere.createdAt = { ...(query.from ? { [Op.gte]: new Date(`${query.from}T00:00:00.000Z`) } : {}), ...(query.to ? { [Op.lt]: new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) };
     const [events, likes, comments, saves] = await Promise.all([
-        Interaction.findAll({ where: eventWhere, attributes: ['postId', 'type'] }),
-        Like.findAll({ where: { postId: { [Op.in]: ids }, ...(eventWhere.createdAt ? { createdAt: eventWhere.createdAt } : {}) }, attributes: ['postId'] }),
-        Comment.findAll({ where: { postId: { [Op.in]: ids }, ...(eventWhere.createdAt ? { createdAt: eventWhere.createdAt } : {}) }, attributes: ['postId'] }),
-        Save.findAll({ where: { postId: { [Op.in]: ids }, ...(eventWhere.createdAt ? { createdAt: eventWhere.createdAt } : {}) }, attributes: ['postId'] })
+        Interaction.findAll({ where: eventWhere, attributes: ['postId', 'type', 'createdAt'] }),
+        Like.findAll({ where: { postId: { [Op.in]: ids }, ...(eventWhere.createdAt ? { createdAt: eventWhere.createdAt } : {}) }, attributes: ['postId', 'createdAt'] }),
+        Comment.findAll({ where: { postId: { [Op.in]: ids }, ...(eventWhere.createdAt ? { createdAt: eventWhere.createdAt } : {}) }, attributes: ['postId', 'createdAt'] }),
+        Save.findAll({ where: { postId: { [Op.in]: ids }, ...(eventWhere.createdAt ? { createdAt: eventWhere.createdAt } : {}) }, attributes: ['postId', 'createdAt'] })
     ]);
     const countFor = (items, postId) => items.filter(item => item.postId === postId).length;
+    const daily = new Map();
+    const addDaily = (item, metric) => {
+        if (!item.createdAt) return;
+        const date = new Date(item.createdAt).toISOString().slice(0, 10);
+        const day = daily.get(date) || { date, views: 0, likes: 0, comments: 0, saves: 0, shares: 0 };
+        day[metric] += 1;
+        daily.set(date, day);
+    };
+    for (const event of events) {
+        if (event.type === 'VIEW') addDaily(event, 'views');
+        if (event.type === 'SHARE') addDaily(event, 'shares');
+        if (event.type === 'LIKE' || event.type === 'COMMENT_LIKE') addDaily(event, 'likes');
+        if (event.type === 'COMMENT' || event.type === 'COMMENT_REPLY') addDaily(event, 'comments');
+        if (event.type === 'SAVE') addDaily(event, 'saves');
+    }
     return {
         posts: posts.map(post => {
             const { id, caption, photoVideo } = s.postJSON(post);
             const firstMedia = photoVideo[0];
             return {
-                id, caption,
+                id, caption, kind: post.kind, createdAt: post.createdAt,
                 preview: firstMedia?.url ? { url: firstMedia.url, type: firstMedia.type } : null,
                 likes: countFor(likes, id),
                 comments: countFor(comments, id),
@@ -109,6 +125,7 @@ r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), wrap(asy
             };
         }),
         availablePosts,
+        dailyActivity: [...daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
     };
 }));
 r.post('/user/become-creator', verifyJWT, wrap(async (req) => { if (req.currentUser.role === 'admin')

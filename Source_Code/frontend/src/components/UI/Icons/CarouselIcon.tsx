@@ -1,7 +1,10 @@
-const CarouselIcon = () => {
-    return (<svg aria-label="Carousel" className="x1lliihq x1n2onr6 x9bdzbf" fill="currentColor" height="20" role="img" viewBox="0 0 48 48" width="20">
-            <title>Carousel</title>
-            <path d="M34.8 29.7V11c0-2.9-2.3-5.2-5.2-5.2H11c-2.9 0-5.2 2.3-5.2 5.2v18.7c0 2.9 2.3 5.2 5.2 5.2h18.7c2.8-.1 5.1-2.4 5.1-5.2zM39.2 15v16.1c0 4.5-3.7 8.2-8.2 8.2H14.9c-.6 0-.9.7-.5 1.1 1 1.1 2.4 1.8 4.1 1.8h13.4c5.7 0 10.3-4.6 10.3-10.3V18.5c0-1.6-.7-3.1-1.8-4.1-.5-.4-1.2 0-1.2.6z"></path>
-        </svg>);
-};
-export default CarouselIcon;
+import ZocialIcon from "./ZocialIcon";
+
+export default function CarouselIcon() {
+    return <ZocialIcon label="Multiple images" size={20}>
+        <path d="m5 7 9-3 6 2v12l-9 3-6-2z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.6"/>
+        <path d="m5 7 6 2v12M11 9l9-3" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.4"/>
+        <path d="m7.5 16 2.2-2.5 1.5 1.4 1.4-1.5 2.7 2.6z" fill="rgb(var(--theme-accent))" opacity=".75" stroke="none"/>
+        <circle cx="15.7" cy="10.8" r="1" fill="currentColor"/>
+    </ZocialIcon>;
+}\n

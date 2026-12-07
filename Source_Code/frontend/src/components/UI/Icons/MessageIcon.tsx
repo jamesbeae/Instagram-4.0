@@ -1,28 +1,9 @@
-const MessageIcon = () => {
-    return (
-        <svg
-            aria-label="Messenger"
-            className="_ab6-"
-            color="currentColor"
-            fill="currentColor"
-            height="24"
-            role="img"
-            viewBox="0 0 24 24"
-            width="24"
-        >
-            <path
-                d="M12.003 2.001a9.705 9.705 0 1 1 0 19.4 10.876 10.876 0 0 1-2.895-.384.798.798 0 0 0-.533.04l-1.984.876a.801.801 0 0 1-1.123-.708l-.054-1.78a.806.806 0 0 0-.27-.569 9.49 9.49 0 0 1-3.14-7.175 9.65 9.65 0 0 1 10-9.7Z"
-                fill="none"
-                stroke="currentColor"
-                strokeMiterlimit="10"
-                strokeWidth="1.739"
-            ></path>
-            <path
-                d="M17.79 10.132a.659.659 0 0 0-.962-.873l-2.556 2.05a.63.63 0 0 1-.758.002L11.06 9.47a1.576 1.576 0 0 0-2.277.42l-2.567 3.98a.659.659 0 0 0 .961.875l2.556-2.049a.63.63 0 0 1 .759-.002l2.452 1.84a1.576 1.576 0 0 0 2.278-.42Z"
-                fillRule="evenodd"
-            ></path>
-        </svg>
-    );
-};
+import ZocialIcon from "./ZocialIcon";
 
-export default MessageIcon;
+export default function MessageIcon() {
+    return <ZocialIcon label="Tin nhắn">
+        <path d="M8 3.5h9.2a2.3 2.3 0 0 1 2.3 2.3v6.8a2.3 2.3 0 0 1-2.3 2.3h-1.7l-3.2 2.4v-2.4H8a2.3 2.3 0 0 1-2.3-2.3V5.8A2.3 2.3 0 0 1 8 3.5Z" stroke="rgb(var(--theme-accent))" strokeLinejoin="round" strokeWidth="1.6"/>
+        <path d="M6.5 8.3H5.8a2.3 2.3 0 0 0-2.3 2.3v6.2a2.3 2.3 0 0 0 2.3 2.3h2.1l3 2.2v-2.2h4.4a2.3 2.3 0 0 0 2.2-1.8" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.7"/>
+        <path d="M8.5 8h6.7M8.5 11h4.4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5"/>
+    </ZocialIcon>;
+}\n

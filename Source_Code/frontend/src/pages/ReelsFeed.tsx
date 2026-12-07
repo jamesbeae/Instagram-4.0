@@ -1,6 +1,6 @@
+import SystemGlyph from "../components/UI/Icons/SystemGlyph";
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faVolumeHigh, faVolumeXmark, faPlay } from '@fortawesome/free-solid-svg-icons';
 import type { Post } from '../models/Post';
 import Avatar from '../components/UI/Avatar/Avatar';
@@ -111,9 +111,9 @@ function ReelItem({ post, commentsOpen, onToggleComments, onCloseComments }: { p
             }} onError={() => setVideoError(true)} aria-label={`Video by ${author?.username || 'user'}`} />
                 : <div className="reel-video-fallback">This video can’t be played.</div>}
             <div className="reel-bottom-gradient" />
-            {!playing && !videoError && <button type="button" aria-label="Play video" className="reel-play-button" onClick={togglePlayback}><FontAwesomeIcon icon={faPlay} /></button>}
+            {!playing && !videoError && <button type="button" aria-label="Play video" className="reel-play-button" onClick={togglePlayback}><SystemGlyph icon={faPlay} /></button>}
             <button type="button" aria-label={muted ? 'Unmute video' : 'Mute video'} className="reel-sound-button" onClick={() => setMuted(value => !value)}>
-                <FontAwesomeIcon icon={muted ? faVolumeXmark : faVolumeHigh} />
+                <SystemGlyph icon={muted ? faVolumeXmark : faVolumeHigh} />
             </button>
             <div className="reel-caption">
                 <Link to={`/profile/${author?._id}`} className="reel-author">

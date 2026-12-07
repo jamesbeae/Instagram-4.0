@@ -1,7 +1,11 @@
-const SharePostIcon = () => {
-    return (<svg aria-label="Share Post" className="_ab6-" color="currentColor" fill="currentColor" height="24" role="img" viewBox="0 0 24 24" width="24">
-            <line fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" x1="22" x2="9.218" y1="3" y2="10.083"></line>
-            <polygon fill="none" points="11.698 20.334 22 3.001 2 3.001 9.218 10.084 11.698 20.334" stroke="currentColor" strokeLinejoin="round" strokeWidth="2"></polygon>
-        </svg>);
-};
-export default SharePostIcon;
+import ZocialIcon from "./ZocialIcon";
+
+export default function SharePostIcon() {
+    return <ZocialIcon label="Share post">
+        <circle cx="6" cy="12" r="2.3" stroke="currentColor" strokeWidth="1.7"/>
+        <circle cx="18" cy="5" r="2.3" stroke="currentColor" strokeWidth="1.7"/>
+        <circle cx="18" cy="19" r="2.3" stroke="currentColor" strokeWidth="1.7"/>
+        <path d="m8.1 10.8 7.6-4.4M8.1 13.2l7.6 4.4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7"/>
+        <path d="m11.2 9.1 2 1.2-2 1.2M11.2 12.5l2 1.2-2 1.2" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.4"/>
+    </ZocialIcon>;
+}\n

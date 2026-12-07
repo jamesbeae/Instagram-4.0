@@ -3,7 +3,7 @@ import VideoPhotoSwiper from '../UI/VideoPhotoSwiper';
 import PostActions from '../PostActions';
 import { useAppDispatch, useAppSelector } from '../../hooks/useStore';
 import { postDetailModalActions } from '../../lib/redux/postDetailModalSlice';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import usePrivateHttp from '../../hooks/usePrivateHttp';
 import { useEffect, useRef } from 'react';
 import ExpandableCaption from '../ExpandableCaption';
@@ -17,5 +17,10 @@ export default function PostContent({ postData }: {
     } }, { threshold: 0.5 }); if (ref.current)
         observer.observe(ref.current); return () => observer.disconnect(); }, [postData._id, http, userId]);
     const open = () => dispatch(postDetailModalActions.openPostDetailModal({ post: postData, prePath: location.pathname }));
-    return <div ref={ref} className="w-full"><div className="feed-post-media border border-lightDark rounded-2xl overflow-hidden"><VideoPhotoSwiper videoPhotoList={postData.photoVideo} onPhotoClick={open} adaptiveHeight/></div><PostActions post={postData} onComment={open}/>{postData.caption && <ExpandableCaption className="text-sm"><Link className="font-semibold mr-1" to={'/profile/' + postData.userId._id}>{postData.userId.username}</Link>{postData.caption}</ExpandableCaption>}<button type="button" className="text-sm text-textSecondGray" onClick={open}>View all comments</button></div>;
+    return <div ref={ref} className="w-full">
+        {postData.caption && <ExpandableCaption className="feed-post-caption">{postData.caption}</ExpandableCaption>}
+        <div className="feed-post-media border border-lightDark rounded-2xl overflow-hidden"><VideoPhotoSwiper videoPhotoList={postData.photoVideo} onPhotoClick={open} adaptiveHeight/></div>
+        <PostActions post={postData} onComment={open} inlineCounts />
+        <button type="button" className="text-sm text-textSecondGray" onClick={open}>View all comments</button>
+    </div>;
 }

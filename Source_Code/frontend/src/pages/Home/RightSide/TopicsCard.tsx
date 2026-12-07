@@ -17,10 +17,10 @@ export default function TopicsCard() {
         return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
     }, [posts]);
 
-    return <section className="home-topics-card">
-        <div className="home-panel-heading"><h2>Trending topics</h2><button type="button" onClick={() => navigate("/explore")}>Explore</button></div>
-        {topics.length ? <ul>{topics.map(([topic, count]) => <li key={topic}>
-            <button type="button" onClick={() => navigate(`/explore?topic=${encodeURIComponent(topic.slice(1))}`)}><strong>{topic}</strong><span>{count} posts in your feed</span></button>
-        </li>)}</ul> : <div className="home-topics-empty"><p>No trending topics yet.</p><button type="button" onClick={() => navigate("/explore")}>Explore posts</button></div>}
+    return <section className="home-topics-card" aria-labelledby="home-topics-title">
+        <div className="home-rail-heading"><div><span className="home-rail-kicker">WHAT'S MOVING</span><h2 id="home-topics-title">Topics</h2></div><button type="button" onClick={() => navigate("/explore")}>Explore</button></div>
+        {topics.length ? <div className="home-topic-chips">{topics.map(([topic, count]) =>
+            <button key={topic} type="button" title={`${count} posts in your feed`} onClick={() => navigate(`/explore?topic=${encodeURIComponent(topic.slice(1))}`)}>{topic}</button>
+        )}</div> : <div className="home-topics-empty"><p>No topics in your feed yet.</p><button type="button" onClick={() => navigate("/explore")}>Explore posts</button></div>}
     </section>;
 }

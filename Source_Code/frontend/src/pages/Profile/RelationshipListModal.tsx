@@ -1,6 +1,6 @@
+import SystemGlyph from "../../components/UI/Icons/SystemGlyph";
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMagnifyingGlass, faXmark } from '@fortawesome/free-solid-svg-icons';
 import type { User } from '../../models/User';
 import Avatar from '../../components/UI/Avatar/Avatar';
@@ -14,10 +14,10 @@ export default function RelationshipListModal({ type, users, onClose }: { type: 
         <section role="dialog" aria-modal="true" aria-labelledby="relationship-list-title" className="flex max-h-[min(80vh,640px)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-lightDark bg-dark text-foreground shadow-2xl">
             <header className="flex items-center justify-between border-b border-lightDark px-5 py-4">
                 <div><h2 id="relationship-list-title" className="font-semibold">{title}</h2><p className="text-xs text-textSecondGray">{users.length} accounts</p></div>
-                <Button aria-label="Close list" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-textSecondGray hover:bg-lightDark"><FontAwesomeIcon icon={faXmark} /></Button>
+                <Button aria-label="Close list" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-textSecondGray hover:bg-lightDark"><SystemGlyph icon={faXmark} /></Button>
             </header>
             <label className="mx-4 mt-4 flex items-center gap-2 rounded-xl border border-lightDark bg-lightDark/30 px-3">
-                <FontAwesomeIcon icon={faMagnifyingGlass} className="text-textSecondGray" />
+                <SystemGlyph icon={faMagnifyingGlass} className="text-textSecondGray" />
                 <input value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search ${title.toLowerCase()}`} className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" />
             </label>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">

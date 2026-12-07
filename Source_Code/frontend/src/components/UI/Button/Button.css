@@ -1,11 +1,11 @@
 button.ui-button-primary {
-    --primary-button-bg: #075dbf;
+    --primary-button-bg: rgb(var(--theme-accent-strong));
     background-color: var(--primary-button-bg);
-    color: #fff;
+    color: rgb(var(--theme-button-ink));
 }
 
 :root[data-theme="light"] .ui-button-primary {
-    --primary-button-bg: rgb(var(--theme-accent));
+    --primary-button-bg: rgb(var(--theme-accent-strong));
 }
 
 .ui-button-primary:not(:disabled):hover {

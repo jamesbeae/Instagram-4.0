@@ -1,36 +1,9 @@
-const SearchIcon = () => {
-    return (
-        <svg
-            aria-label="Tìm kiếm"
-            className="_ab6-"
-            color="currentColor"
-            fill="currentColor"
-            height="24"
-            role="img"
-            viewBox="0 0 24 24"
-            width="24"
-        >
-            <path
-                d="M19 10.5A8.5 8.5 0 1 1 10.5 2a8.5 8.5 0 0 1 8.5 8.5Z"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-            ></path>
-            <line
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                x1="16.511"
-                x2="22"
-                y1="16.511"
-                y2="22"
-            ></line>
-        </svg>
-    );
-};
+import ZocialIcon from "./ZocialIcon";
 
-export default SearchIcon;
+export default function SearchIcon() {
+    return <ZocialIcon label="Tìm kiếm">
+        <circle cx="10.1" cy="10.1" r="6.7" stroke="currentColor" strokeWidth="1.7"/>
+        <path d="m15 15 5.4 5.4" stroke="currentColor" strokeLinecap="round" strokeWidth="2"/>
+        <path d="m10.1 6.8.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="rgb(var(--theme-accent))" stroke="none"/>
+    </ZocialIcon>;
+}\n

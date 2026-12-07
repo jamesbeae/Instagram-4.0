@@ -1,3 +1,4 @@
+import SystemGlyph from "../Icons/SystemGlyph";
 import React, { useEffect, useRef, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
@@ -5,7 +6,6 @@ import "swiper/css";
 import "swiper/css/pagination";
 import "swiper/css/navigation";
 import SwiperPaginationNavigation from "../SwiperPaginationNavigation";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleXmark, faPause, faPlay, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import Button from "../Button/Button";
 import PostPhoto from "./PostPhoto";
@@ -98,12 +98,12 @@ function AdaptiveVideo({ src }: { src: string }) {
             <div className="feed-video-controls" aria-label="Video controls">
                 <div className="feed-video-control-row">
                     <button type="button" className="feed-video-control-button" aria-label={playing ? "Pause video" : "Play video"} onClick={togglePlayback}>
-                        <FontAwesomeIcon icon={playing ? faPause : faPlay} aria-hidden="true" />
+                        <SystemGlyph icon={playing ? faPause : faPlay} aria-hidden="true" />
                     </button>
                     <span className="feed-video-time">{formatTime(currentTime)} / {formatTime(duration)}</span>
                     <span className="feed-video-controls-spacer" />
                     <button type="button" className="feed-video-control-button" aria-label={muted ? "Unmute video" : "Mute video"} onClick={toggleMute}>
-                        <FontAwesomeIcon icon={muted ? faVolumeXmark : faVolumeHigh} aria-hidden="true" />
+                        <SystemGlyph icon={muted ? faVolumeXmark : faVolumeHigh} aria-hidden="true" />
                     </button>
                 </div>
                 <input type="range" className="feed-video-progress" aria-label="Video progress" min={0} max={duration || 0}
@@ -143,7 +143,7 @@ const VideoPhotoSwiper: React.FC<{
                     {deleteVideoPhoto && (
                         <Button aria-label="Remove media" onClick={() => deleteVideoPhoto(index)}
                             className="absolute top-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-black text-white">
-                            <FontAwesomeIcon icon={faCircleXmark} />
+                            <SystemGlyph icon={faCircleXmark} />
                         </Button>
                     )}
                 </SwiperSlide>

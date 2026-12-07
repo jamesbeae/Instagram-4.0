@@ -12,7 +12,7 @@ import { useAppDispatch, useAppSelector } from "../../../hooks/useStore";
 import { postsListActions } from "../../../lib/redux/postsListSlice";
 import type { Post } from "../../../models/Post";
 
-const feedOptions = [{ id: "recommended", label: "For you" }, { id: "recent", label: "Latest" }] as const;
+const feedOptions = [{ id: "recommended", label: "For you" }, { id: "recent", label: "Follow" }] as const;
 type FeedMode = typeof feedOptions[number]["id"];
 type FeedPage = { postsList: Post[]; pagination: { totalPages: number; feedId?: string }; fallback?: boolean };
 
@@ -23,13 +23,14 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const dispatch = useAppDispatch();
     const posts = useAppSelector(state => state.postsListSlice);
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
-    const [mode, setMode] = useState<FeedMode>(() => userId ? "recommended" : "recent");
+    const [mode, setMode] = useState<FeedMode>("recommended");
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);
     const [error, setError] = useState("");
     const [fallback, setFallback] = useState(false);
     const [loading, setLoading] = useState(true);
     const [loginPrompt, setLoginPrompt] = useState(false);
+    const [loginPromptForFollow, setLoginPromptForFollow] = useState(false);
     const feedEndpoint = useRef("/post/feed");
     const feedId = useRef<string>();
     const hasMore = request.page < totalPages;
@@ -38,13 +39,21 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
         const controller = new AbortController();
         const { page } = request;
         const useRecommendations = Boolean(userId && mode === "recommended");
+        const useFollowingFeed = Boolean(userId && mode === "recent");
+        if (page === 1) {
+            // Do not leave the previous feed visible while a different feed is loading.
+            dispatch(postsListActions.addPosts([]));
+            setTotalPages(1);
+        }
         const options = {
             params: { page, limit: 10, ...(page > 1 && useRecommendations && feedId.current && { feedId: feedId.current }) },
             signal: controller.signal,
         };
 
         async function loadPage() {
-            let endpoint = page === 1 ? (useRecommendations ? "/post/recommended" : "/post/feed") : feedEndpoint.current;
+            let endpoint = page === 1
+                ? (useRecommendations ? "/post/recommended" : useFollowingFeed ? "/post/following" : "/post/feed")
+                : feedEndpoint.current;
             try {
                 let result;
                 if (page === 1 && useRecommendations) {
@@ -98,7 +107,8 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
 
     function changeMode(value: FeedMode) {
         if (value === mode) return;
-        if (!userId && value === "recommended") {
+        if (!userId) {
+            setLoginPromptForFollow(value === "recent");
             setLoginPrompt(true);
             return;
         }
@@ -112,8 +122,8 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
 
     return (
         <div className="home-feed-list text-foreground flex flex-col items-center w-full min-w-0 mt-4">
-            <div className="mb-4 w-full max-w-[248px]">
-                <OptionGroup label="Feed order" options={feedOptions} value={mode} onChange={changeMode} />
+            <div className="home-feed-tabs">
+                <OptionGroup label="Feed order" options={feedOptions} value={mode} onChange={changeMode} variant="underline" />
             </div>
             {fallback && <p role="status" className="text-sm mb-3">No recommendations are available. Showing the latest posts instead.</p>}
             <DraftScope.Provider value={draftScope}>
@@ -130,7 +140,9 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
             {!loading && !posts.length && !error && <p>No posts yet.</p>}
             {loginPrompt && (
                 <LoginPromptModal
-                    description="Log in to see personalized posts in your For you feed."
+                    description={loginPromptForFollow
+                        ? "Log in to see posts from accounts you follow."
+                        : "Log in to see personalized posts in your For you feed."}
                     onClose={() => setLoginPrompt(false)}
                     onLogin={() => {
                         setRequest({ page: 1 });

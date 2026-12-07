@@ -10,15 +10,16 @@ export default function ChatBoxHeader({ user, online }: { user?: User; online: b
             <Link className="message-back" to="/message" aria-label="Back to messages">
                 <ChevronIcon />
             </Link>
-            {user && (
+            {user ? <Link className="message-profile-link" to={`/profile/${encodeURIComponent(user._id)}`}
+                aria-label={`View ${name || "user"}'s profile`}>
                 <span className="message-avatar" data-online={online} aria-hidden="true">
                     <Avatar avatarUrl={user.avatar} username={name} className="h-10 w-10" />
                 </span>
-            )}
-            <div className="message-header-label">
-                <h2>{name || "Conversation"}</h2>
-                {online && <p className="message-presence">Online</p>}
-            </div>
+                <div className="message-header-label">
+                    <h2>{name}</h2>
+                    {online && <p className="message-presence">Online</p>}
+                </div>
+            </Link> : <div className="message-header-label"><h2>Conversation</h2></div>}
         </header>
     );
 }

@@ -28,7 +28,7 @@ export default function NotificationsModal({ notifications, onDismiss, onSetRead
 
     return (
         <SidebarPanel name="notifications" title="Notifications">
-            {!user && <div className="px-6"><p className="mb-3 text-textSecondGray">Log in to see your notifications.</p><Link className="text-blue" to="/login">Log in</Link></div>}
+            {!user && <div className="px-6"><p className="mb-3 text-textSecondGray">Log in to see your notifications.</p><Link className="text-brand" to="/login">Log in</Link></div>}
             {user && notifications.length === 0 && (
                 <p className="px-6 text-textSecondGray">No notifications yet.</p>
             )}

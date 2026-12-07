@@ -29,10 +29,10 @@ const CurrentAccountAction = () => {
         <div className="flex items-center">
             {
                 authSlice.userInfo ? (
-                    <div className="text-blue text-xs cursor-pointer hover:opacity-50" onClick={() => confirmDiscard(() => void logoutHandler())}>
+                    <div className="text-brand text-xs cursor-pointer hover:opacity-50" onClick={() => confirmDiscard(() => void logoutHandler())}>
                         Logout
                         </div>) : (
-                            <div className="text-blue text-xs cursor-pointer hover:opacity-50" onClick={gotoLoginPage}>
+                            <div className="text-brand text-xs cursor-pointer hover:opacity-50" onClick={gotoLoginPage}>
                                 Login
                             </div>
                         )

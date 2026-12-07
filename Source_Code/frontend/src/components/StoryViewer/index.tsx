@@ -1,5 +1,5 @@
+import SystemGlyph from "../UI/Icons/SystemGlyph";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronLeft, faChevronRight, faPlay, faVolumeHigh, faVolumeXmark, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Post } from "../../models/Post";
 import Avatar from "../UI/Avatar/Avatar";
@@ -95,7 +95,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, onClose }:
             <div className="story-viewer-stage">
                 <Button className="story-viewer-nav story-viewer-nav-previous" aria-label="Previous story"
                     disabled={!hasPreviousMedia} onClick={previousMedia}>
-                    <FontAwesomeIcon icon={faChevronLeft} />
+                    <SystemGlyph icon={faChevronLeft} />
                 </Button>
 
                 <section ref={viewerRef} className="story-viewer" role="dialog" tabIndex={-1} aria-modal="true"
@@ -141,10 +141,10 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, onClose }:
                         </div>
                         <Button className="story-viewer-audio" aria-label={isMuted ? "Unmute story video" : "Mute story video"}
                             onClick={() => setIsMuted(value => !value)}>
-                            <FontAwesomeIcon icon={isMuted ? faVolumeXmark : faVolumeHigh} />
+                            <SystemGlyph icon={isMuted ? faVolumeXmark : faVolumeHigh} />
                         </Button>
                         <Button className="story-viewer-close" aria-label="Close story" onClick={onClose}>
-                            <FontAwesomeIcon icon={faXmark} />
+                            <SystemGlyph icon={faXmark} />
                         </Button>
                     </header>
 
@@ -153,7 +153,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, onClose }:
                             const video = videoRef.current;
                             if (video) void video.play().then(() => setNeedsTapToPlay(false)).catch(() => setNeedsTapToPlay(true));
                         }}>
-                            <FontAwesomeIcon icon={faPlay} /> <span>Tap to play with sound</span>
+                            <SystemGlyph icon={faPlay} /> <span>Tap to play with sound</span>
                         </Button>
                     </div>}
 
@@ -165,7 +165,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, onClose }:
 
                 <Button className="story-viewer-nav story-viewer-nav-next" aria-label="Next story"
                     disabled={!hasNextMedia} onClick={nextMedia}>
-                    <FontAwesomeIcon icon={faChevronRight} />
+                    <SystemGlyph icon={faChevronRight} />
                 </Button>
             </div>
         </div>
