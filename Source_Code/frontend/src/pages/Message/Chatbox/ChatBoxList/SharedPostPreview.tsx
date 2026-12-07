@@ -22,7 +22,7 @@ export default function SharedPostPreview({ postId }: { postId: string }) {
 
     const media = post?.photoVideo?.slice(0, 3) || [];
     return <Link className="shared-post-preview" to={`/post/${encodeURIComponent(postId)}`}
-        aria-label={loading ? "Loading shared post" : unavailable ? "Shared post unavailable" : `Open post by ${post?.userId?.username || "user"}`}>
+        aria-label={loading ? "Loading shared post" : unavailable ? "Shared post unavailable" : `Open shared post by ${post?.userId?.username || "user"}`}>
         <span className="shared-post-preview-author">
             <Avatar avatarUrl={post?.userId?.avatar} username={post?.userId?.username || "User"} className="shared-post-preview-avatar" />
             <strong>{loading ? "Loading post…" : unavailable ? "Post unavailable" : post?.userId?.username || "Shared post"}</strong>

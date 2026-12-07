@@ -35,7 +35,7 @@ it("shows same-site post links as previews that navigate within the app", async 
         _id: "three", contents: `${window.location.origin}/post/post-123`, createdAt: new Date(),
     }} /></MemoryRouter>);
 
-    const preview = await screen.findByRole("link", { name: "Open shared post" });
+    const preview = await screen.findByRole("link", { name: "Open shared post by creator" });
     expect(preview).toHaveAttribute("href", "/post/post-123");
     expect(preview).not.toHaveAttribute("target");
     expect(await screen.findByText("A shared caption")).toBeInTheDocument();

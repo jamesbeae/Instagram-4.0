@@ -106,12 +106,12 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     });
 
     function changeMode(value: FeedMode) {
-        if (value === mode) return;
         if (!userId) {
             setLoginPromptForFollow(value === "recent");
             setLoginPrompt(true);
             return;
         }
+        if (value === mode) return;
         confirmDiscard(() => {
             setMode(value);
             setRequest({ page: 1 });

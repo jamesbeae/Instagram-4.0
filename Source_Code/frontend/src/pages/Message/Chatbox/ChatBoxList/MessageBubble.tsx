@@ -62,9 +62,10 @@ function renderMessageText(text: string): { content: ReactNode; hasSharedPost: b
 export default function MessageBubble({ isOwn, message, rowRef }: { isOwn: boolean; message: Message; rowRef?: Ref<HTMLDivElement> }) {
     const sentAt = message.createdAt ? new Date(message.createdAt) : null;
     const renderedMessage = renderMessageText(message.contents);
+    const BubbleTag = renderedMessage.hasSharedPost ? "div" : "p";
     return (
         <div ref={rowRef} className="message-bubble-row" data-own={isOwn} data-shared-post={renderedMessage.hasSharedPost} tabIndex={0}>
-            <p className={`message-bubble${renderedMessage.hasSharedPost ? " message-bubble-shared-post" : ""}`}>{renderedMessage.content}</p>
+            <BubbleTag className={`message-bubble${renderedMessage.hasSharedPost ? " message-bubble-shared-post" : ""}`}>{renderedMessage.content}</BubbleTag>
             {sentAt && Number.isFinite(sentAt.getTime()) && (
                 <time dateTime={sentAt.toISOString()}>{sentAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
             )}

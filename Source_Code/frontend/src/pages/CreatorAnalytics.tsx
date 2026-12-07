@@ -194,14 +194,14 @@ export default function CreatorAnalytics() {
                             options={[{ value: "all", label: "All types" }, ...(["POST", "STORY", "REEL"] as const).map(value => ({ value, label: value[0] + value.slice(1).toLowerCase() }))]} />
                         <SelectField label="Content" value={postId} onChange={setPostId} disabled={loading}
                             options={[{ value: "", label: "All content" }, ...data.availablePosts.filter(post => kind === "all" || post.kind === kind).map(post => ({ value: post.id, label: filterTitle(post) }))]} />
-                        <Button className="creator-analytics-button" type="submit" variant="primary" disabled={loading}>Apply</Button>
+                        <Button className="creator-analytics-button" type="submit" variant="primary" aria-label="Apply filters" disabled={loading}>Apply</Button>
                         <Button className="creator-analytics-button creator-analytics-clear" type="button" disabled={loading} onClick={() => setRefreshKey(value => value + 1)}>Refresh</Button>
                         <Button className="creator-analytics-button creator-analytics-clear" type="button" disabled={loading} onClick={() => {
                             setDateReset(current => current + 1);
                             setPostId("");
                             setKind("all");
                             setFilters({});
-                        }}>Clear</Button>
+                        }} aria-label="Clear filters">Clear</Button>
                     </form>}
                 </header>
 
