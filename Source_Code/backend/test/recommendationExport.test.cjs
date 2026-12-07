@@ -1,10 +1,11 @@
+require('dotenv').config();
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Client}=require('pg');
 const {randomUUID}=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 test('ALS export is clean JSON and excludes hidden and non-public likes', {timeout:45000}, async()=>{
-    const url=new URL(process.env.TEST_DATABASE_URL);
+    const url=new URL(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
     const admin=new Client({connectionString:url.href});await admin.connect();
     const database='export_qa_'+randomUUID().replaceAll('-','');
     let client,created=false;

@@ -48,7 +48,24 @@ else if (data.targetUserId === req.currentUser.id)
     const subject = data.postId ? { postId: data.postId } : { targetUserId: data.targetUserId };
     const existing = await Report.findOne({ where: { reporterId: req.currentUser.id, status: 'open', ...subject } });
     if (existing) return { status: 200, duplicate: true, report: existing };
-    try { return { status: 201, report: await Report.create({ ...data, reporterId: req.currentUser.id }) }; }
+    try {
+        const result = await sequelize.transaction(async transaction => {
+            const report = await Report.create({ ...data, reporterId: req.currentUser.id }, { transaction });
+            const savedNotification = await Notification.create({
+                senderId: req.currentUser.id,
+                receiverId: req.currentUser.id,
+                type: 'REPORT_SUBMITTED',
+                postId: data.postId || null,
+                content: 'Your report was submitted and is awaiting review.',
+            }, { transaction });
+            return {
+                report,
+                notification: { ...savedNotification.get({ plain: true }), _id: savedNotification.id, sender: null },
+            };
+        });
+        s.emitNotification(req.currentUser.id, result.notification);
+        return { status: 201, report: result.report };
+    }
     catch (error) {
         if (error.name === 'SequelizeUniqueConstraintError') {
             const duplicate = await Report.findOne({ where: { reporterId: req.currentUser.id, status: 'open', ...subject } });
@@ -160,15 +177,21 @@ r.patch('/admin/users/:id', verifyJWT, requireRole('admin'), wrap(async (req) =>
 r.patch('/admin/reports/:id', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const { action, resolution } = parse(Joi.object({ action: Joi.string().valid('dismiss', 'hide-post', 'disable-user').required(), resolution: Joi.string().trim().min(5).max(1000).required() }), req.body);
     let disconnectTargetUserId;
-    let notification;
+    const notifications = [];
     await sequelize.transaction(async (transaction) => {
         const report = await Report.findByPk(s.id(req.params.id), { transaction, lock: transaction.LOCK.UPDATE });
         if (!report) throw s.error(404, 'Report not found');
         if (report.status !== 'open') throw s.error(409, 'This report has already been resolved');
+        let affectedPostAuthorId;
+        let affectedPostCaption = '';
         if (action === 'hide-post') {
             if (!report.postId)
                 throw s.error(400, 'Report has no post');
-            await Post.update({ hidden: true }, { where: { id: report.postId }, transaction });
+            const post = await Post.findByPk(report.postId, { transaction, lock: transaction.LOCK.UPDATE });
+            if (!post) throw s.error(404, 'Reported post not found');
+            affectedPostAuthorId = post.userId;
+            affectedPostCaption = post.content || '';
+            await post.update({ hidden: true }, { transaction });
         }
         if (action === 'disable-user') {
             if (!report.targetUserId || report.targetUserId === req.currentUser.id)
@@ -180,11 +203,22 @@ r.patch('/admin/reports/:id', verifyJWT, requireRole('admin'), wrap(async (req) 
         await report.update({ status: action }, { transaction });
         await AdminAction.create({ adminId: req.currentUser.id, reportId: report.id, targetUserId: report.targetUserId, action: 'RESOLVE_REPORT', details: { decision: action, resolution, postId: report.postId } }, { transaction });
         const savedNotification = await Notification.create({ senderId: req.currentUser.id, receiverId: report.reporterId, type: 'REPORT_RESOLVED', postId: report.postId, content: `Your report was reviewed: ${resolution}` }, { transaction });
-        notification = { ...savedNotification.get({ plain: true }), _id: savedNotification.id, sender: s.safeUser(req.currentUser) };
+        notifications.push({ ...savedNotification.get({ plain: true }), _id: savedNotification.id, sender: s.safeUser(req.currentUser) });
+        if (action === 'hide-post' && affectedPostAuthorId) {
+            const contentExcerpt = affectedPostCaption.trim().slice(0, 120);
+            const authorNotification = await Notification.create({
+                senderId: req.currentUser.id,
+                receiverId: affectedPostAuthorId,
+                type: 'CONTENT_MODERATED',
+                postId: report.postId,
+                content: `Your post${contentExcerpt ? ` “${contentExcerpt}”` : ''} was hidden after review: ${resolution}`,
+            }, { transaction });
+            notifications.push({ ...authorNotification.get({ plain: true }), _id: authorNotification.id, sender: null });
+        }
     });
     if (disconnectTargetUserId)
         s.disconnectUser(disconnectTargetUserId);
-    s.emitNotification(notification.receiverId, notification);
+    notifications.forEach(notification => s.emitNotification(notification.receiverId, notification));
     return { status: 200 };
 }));
 module.exports = r;

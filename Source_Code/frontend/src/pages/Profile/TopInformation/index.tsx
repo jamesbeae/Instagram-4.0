@@ -21,6 +21,7 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
     const navigate = useNavigate();
     const http = usePrivateHttp();
     const currentUserId = useAppSelector(state => state.authSlice.userInfo?._id);
+    const currentRole = useAppSelector(state => state.authSlice.userInfo?.role?.name);
     const isOwnProfile = profile._id === currentUserId;
     const name = profile.fullName || profile.username || 'Profile';
     const [editing, setEditing] = useState(false);
@@ -74,6 +75,7 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
                                 <>
                                     <Button className="profile-action" onClick={() => setEditing(true)}>Edit profile</Button>
                                     <Button className="profile-action" onClick={onManageRelationships}>Manage Groups</Button>
+                                    {currentRole === 'creator' && <Button className="profile-action" onClick={() => navigate('/creator')}>Creator analytics</Button>}
                                 </>
                             ) : (
                                 <>

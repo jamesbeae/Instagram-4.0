@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import type { Message } from "../../../../models/Message";
+import SharedPostPreview from "./SharedPostPreview";
 
 function trimLinkEnd(value: string) {
     const bracketBalance = { ")": 0, "]": 0, "}": 0 };
@@ -44,7 +45,12 @@ function renderMessageText(text: string): ReactNode {
         }
         const start = match.index! + match[1].length;
         parts.push(text.slice(offset, start));
-        parts.push(<a key={start} href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>);
+        const sharedPost = url.origin === window.location.origin && url.pathname.match(/^\/post\/([\w-]+)\/?$/i);
+        if (sharedPost) {
+            parts.push(<SharedPostPreview key={start} postId={decodeURIComponent(sharedPost[1])} />);
+        } else {
+            parts.push(<a key={start} href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>);
+        }
         offset = start + label.length;
     }
 
