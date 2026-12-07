@@ -141,7 +141,7 @@ export default function CommentsList({ postData }: { postData: Post }) {
             onUpdate={updated => commentListDispatch({ type: 'UPDATE_COMMENT', payload: updated })}
             onCreated={(parentId, reply) => {
                 commentListDispatch({ type: 'ADD_COMMENT', payload: reply });
-                setVisibleReplyCounts(current => ({ ...current, [parentId]: Math.max(current[parentId] || 0, repliesPerClick) }));
+                setVisibleReplyCounts(current => ({ ...current, [parentId]: Math.max(current[parentId] || 0, commentListState.commentsList.filter(comment => comment.parentCommentId === parentId).length + 1) }));
                 setReplyTo(null);
             }} />)}
         {loading && <Loading message="Loading comments…" align="start" className="text-textSecondGray" />}

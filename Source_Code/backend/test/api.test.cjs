@@ -59,6 +59,42 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         const post = create.data.post;
         assert.equal(post.photoVideo.length, 2);
         assert.equal(post.userId._id, ownerId);
+
+        await t.test('Following feed requires auth and preserves ACL and pagination', async () => {
+            assert.equal((await request('GET', '/post/following')).status, 401);
+            assert.equal((await request('GET', '/post/following?page=0', null, v)).status, 400);
+            const register = await request('POST', '/auth/register', { email: 'following_author@example.com', fullName: 'Following Author', username: 'following_author', password: 'Following123', confirmPassword: 'Following123' });
+            assert.equal(register.status, 201);
+            const authorSession = (await request('POST', '/auth/login', { email: 'following_author@example.com', password: 'Following123' })).data;
+            const readerSession = (await request('POST', '/auth/login', { email: 'newuser@example.com', password: 'NewUser123' })).data;
+            const reader = readerSession.accessToken, authorToken = authorSession.accessToken;
+            assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
+            const published = [];
+            for (const visibility of ['public', 'followers']) {
+                const created = await request('POST', '/post/create-post', { content: 'Following ' + visibility, mediaUrl: 'https://example.test/photo.png', visibility }, authorToken);
+                assert.equal(created.status, 201); published.push(created.data.post._id);
+            }
+            const group = (await request('POST', '/groups', { name: 'Private following test' }, authorToken)).data.group;
+            const privatePost = await request('POST', '/post/create-post', { content: 'Must stay private', mediaUrl: 'https://example.test/photo.png', visibility: 'group', groupId: group.id }, authorToken);
+            assert.equal(privatePost.status, 201);
+            assert.equal((await request('POST', '/user/create-follow', { userId: authorSession.userInfo._id }, reader)).status, 200);
+            const seen = [];
+            for (const page of [1, 2]) {
+                const feed = await request('GET', '/post/following?limit=1&page=' + page, null, reader);
+                assert.equal(feed.status, 200); assert.equal(feed.data.pagination.total, 2);
+                assert.equal(feed.data.postsList.length, 1);
+                assert.equal(feed.data.postsList[0].userId._id, authorSession.userInfo._id);
+                seen.push(feed.data.postsList[0]._id);
+            }
+            assert.deepEqual([...new Set(seen)].sort(), [...published].sort());
+            const dbClient = new Client({ connectionString: source.href }); await dbClient.connect();
+            try {
+                await dbClient.query('UPDATE users SET disabled=true WHERE id=$1', [authorSession.userInfo._id]);
+                assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
+            } finally { await dbClient.query('UPDATE users SET disabled=false WHERE id=$1', [authorSession.userInfo._id]); await dbClient.end(); }
+            assert.equal((await request('POST', '/user/delete-follow', { userId: authorSession.userInfo._id }, reader)).status, 200);
+            assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
+        });
         assert.equal((await request('DELETE', '/post/' + post._id, null, v)).status, 403);
         assert.equal((await request('PATCH', '/post/' + post._id, { content: 'Forbidden edit' }, v)).status, 403);
         assert.equal((await request('PATCH', '/post/' + post._id, { content: 'Updated caption' }, o)).status, 200);
@@ -422,6 +458,18 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 403);
             assert.equal((await request('POST', '/user/become-creator', {}, v)).status, 200);
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 200);
+
+            const reel = await request('POST', '/post/create-post', { kind: 'REEL', content: 'Analytics reel', photoVideoList: [{ type: 'VIDEO', url: 'https://example.test/reel.webm' }] }, v);
+            const story = await request('POST', '/post/create-post', { kind: 'STORY', content: 'Analytics story', mediaUrl: 'https://example.test/story.png' }, v);
+            assert.equal(reel.status, 201); assert.equal(story.status, 201);
+            assert.equal((await request('POST', '/post/' + reel.data.post._id + '/interaction', { type: 'VIEW' }, o)).status, 201);
+            const reelAnalytics = await request('GET', '/creator/analytics?kind=REEL', null, v);
+            assert.equal(reelAnalytics.status, 200);
+            assert.deepEqual(reelAnalytics.data.posts.map(item => item.id), [reel.data.post._id]);
+            assert(reelAnalytics.data.dailyActivity.some(day => day.views >= 1));
+            assert((await request('GET', '/creator/analytics?kind=STORY', null, v)).data.posts.some(item => item.id === story.data.post._id));
+            assert.deepEqual((await request('GET', '/creator/analytics?postId=' + post._id, null, v)).data.posts, []);
+            assert.equal((await request('GET', '/creator/analytics?kind=INVALID', null, v)).status, 400);
             const report = await request('POST', '/reports', { postId: post._id, reason: 'Integration moderation report' }, v);
             assert.equal(report.status, 201);
             const reporterNotifications = await request('GET', '/notification/get-all', null, v);

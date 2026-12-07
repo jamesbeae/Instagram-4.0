@@ -146,7 +146,7 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
                     onClose={() => setLoginPrompt(false)}
                     onLogin={() => {
                         setRequest({ page: 1 });
-                        setMode("recommended");
+                        setMode(loginPromptForFollow ? "recent" : "recommended");
                         setLoginPrompt(false);
                     }}
                 />

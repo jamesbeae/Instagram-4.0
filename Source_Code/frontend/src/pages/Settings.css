@@ -225,6 +225,7 @@
 }
 
 @container settings (max-width: 300px) {
+    .settings-section-menu nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .settings-section-link { font-size: .8125rem; }
     .settings-section-link svg { display: none; }
     .settings-form-actions .settings-submit { width: 100%; }
