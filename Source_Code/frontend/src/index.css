@@ -1,23 +1,23 @@
-@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@200;300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 
 :root {
     color-scheme: light;
-    --app-bg: #f4f6f8;
+    --app-bg: #f7f7f4;
     --surface: #ffffff;
-    --surface-raised: #f0f3f7;
-    --surface-strong: #e7ecf2;
-    --ink: #283548;
-    --muted: #66758a;
-    --line: #e1e7ef;
-    --brand: #4f6f9f;
-    --brand-hover: #405f8b;
-    --brand-soft: #edf2f9;
+    --surface-raised: #f0f0ed;
+    --surface-strong: #e6e6e1;
+    --ink: #181818;
+    --muted: #777772;
+    --line: #deded8;
+    --brand: #485d1c;
+    --brand-hover: #354714;
+    --brand-soft: #eaf0d9;
     --danger: #b85860;
     --danger-hover: #9e4850;
     --danger-soft: #faeeee;
-    --success: #437561;
-    --warning: #92703c;
-    --like: #c76b75;
+    --success: #596f27;
+    --warning: #98742c;
+    --like: #d26c7c;
     --cover-sky: #dce6eb;
     --cover-hill: #829a98;
     --cover-hill-dark: #5f7878;
@@ -38,34 +38,52 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 :root {
     color-scheme: dark;
-    --theme-text: 255 255 255;
-    --theme-muted: 115 115 115;
-    --theme-secondary: 168 168 168;
-    --theme-accent: 0 149 246;
+    --theme-text: 244 244 240;
+    --theme-muted: 135 135 130;
+    --theme-secondary: 183 183 176;
+    --theme-accent: 205 238 103;
+    --theme-accent-strong: 205 238 103;
+    --theme-button-ink: 20 20 18;
     --theme-error: 237 73 86;
-    --theme-canvas: 0 0 0;
-    --theme-surface: 38 38 38;
-    --theme-raised: 51 51 51;
+    --theme-canvas: 10 10 10;
+    --theme-surface: 24 24 23;
+    --theme-raised: 34 34 32;
+    --theme-card: #151514;
+    --theme-border: #2d2d2a;
+    --theme-field: #1d1d1b;
+    --theme-hover: #252522;
+    --theme-selected: #333a20;
+    --theme-selected-ink: rgb(var(--theme-accent));
+    --theme-focus: #d2f16d;
+    --theme-danger: #ed777f;
+    --theme-like: #e57c91;
+    --theme-ink: rgb(var(--theme-text));
+    --theme-dim: rgb(var(--theme-muted));
+    --theme-copy: rgb(var(--theme-secondary));
+    --theme-elevated: rgb(var(--theme-raised));
 }
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --theme-text: 28 33 45;
-    --theme-muted: 89 99 116;
-    --theme-secondary: 70 80 98;
-    --theme-accent: 0 91 179;
+    --theme-text: 25 25 23;
+    --theme-muted: 112 112 105;
+    --theme-secondary: 82 82 76;
+    --theme-accent: 72 93 28;
+    --theme-accent-strong: 31 31 29;
+    --theme-button-ink: 250 250 248;
     --theme-error: 172 34 55;
-    --theme-canvas: 245 247 251;
-    --theme-surface: 220 226 235;
-    --theme-raised: 232 237 245;
+    --theme-canvas: 247 247 244;
+    --theme-surface: 255 255 255;
+    --theme-raised: 239 239 235;
     --theme-card: #fff;
-    --theme-border: #d1d9e5;
-    --theme-field: #f0f3f8;
-    --theme-hover: #e7edf6;
-    --theme-selected: #dcebff;
+    --theme-border: #deded8;
+    --theme-field: #f1f1ed;
+    --theme-hover: #e9e9e4;
+    --theme-selected: #eaf0d9;
     --theme-selected-ink: rgb(var(--theme-accent));
-    --theme-focus: #075cae;
+    --theme-focus: #485d1c;
     --theme-danger: #a72b41;
+    --theme-like: #cf536f;
     --theme-ink: rgb(var(--theme-text));
     --theme-dim: rgb(var(--theme-muted));
     --theme-copy: rgb(var(--theme-secondary));
@@ -75,7 +93,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 body {
     background: rgb(var(--theme-canvas));
     color: rgb(var(--theme-text));
+    font-family: "DM Sans", system-ui, sans-serif;
 }
+
+.zocial-icon { display: block; flex: none; overflow: visible; }
+h1, h2, h3, .sidebar-brand-wordmark, .admin-brand, .settings-section-link { font-family: "Space Grotesk", "DM Sans", sans-serif; }
+.bg-blue.text-white, button.bg-blue.text-white { color: rgb(var(--theme-button-ink)) !important; }
 
 :root[data-theme="light"] .text-red-400 {
     color: rgb(var(--theme-error));

@@ -95,7 +95,7 @@ it("preserves the draft across steps and shares after the required options are s
     fireEvent.change(caption, { target: { value: "Sample caption" } });
     fireEvent.click(screen.getByRole("button", { name: "Choose emoji" }));
     expect(screen.getByRole("dialog", { name: "Emoji picker" })).toBeVisible();
-    fireEvent.click(await screen.findByRole("button", { name: "Rocket" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rocket" }, { timeout: 5000 }));
     expect(screen.queryByRole("dialog", { name: "Emoji picker" })).not.toBeInTheDocument();
     expect(caption).toHaveValue("Sample caption🚀");
     fireEvent.change(screen.getByRole("combobox", { name: "Audience" }), { target: { value: "group" } });

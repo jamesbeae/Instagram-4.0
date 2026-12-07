@@ -8,6 +8,7 @@ export default function ChevronIcon({
             aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m6 9 6 6 6-6" />
+            <path d="m9 12 3 3 3-3" stroke="rgb(var(--theme-accent))" strokeWidth="1.5" />
         </svg>
     );
 }

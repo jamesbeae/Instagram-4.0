@@ -1,5 +1,5 @@
+import SystemGlyph from "./UI/Icons/SystemGlyph";
 import { useState } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faCompass, faHouse, faMagnifyingGlass, faMessage, faPlus, faClapperboard, faUser, faChevronDown, faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../hooks/useStore";
@@ -44,31 +44,31 @@ const AppChrome = () => {
                 <span className="orbit-brand-mark">n</span><span>Nối</span>
             </button>
             <button type="button" className="orbit-search" onClick={() => openModal("search")}>
-                <FontAwesomeIcon icon={faMagnifyingGlass} /><span>Search people, topics, or posts...</span>
+                <SystemGlyph icon={faMagnifyingGlass} /><span>Search people, topics, or posts...</span>
             </button>
             <div className="orbit-account-wrap">
                 <button type="button" className="orbit-account" onClick={() => setAccountMenuOpen((open) => !open)} aria-expanded={accountMenuOpen}>
                     <Avatar avatarUrl={user?.avatar} username={user?.username} className="h-9 w-9 rounded-full" />
                     <span>{user?.username || user?.fullName || "Account"}</span>
-                    <FontAwesomeIcon icon={faChevronDown} className="text-xs" />
+                    <SystemGlyph icon={faChevronDown} size={12} />
                 </button>
                 {accountMenuOpen && <div className="orbit-account-menu">
                     <button type="button" onClick={() => go(user?._id ? `/profile/${user._id}` : "/login")}>View profile</button>
-                    <button type="button" onClick={() => void logoutUser()}><FontAwesomeIcon icon={faRightFromBracket} /> Log out</button>
+                    <button type="button" onClick={() => void logoutUser()}><SystemGlyph icon={faRightFromBracket} /> Log out</button>
                 </div>}
             </div>
         </header>
         <nav className={`orbit-bottom-nav ${location.pathname.startsWith("/message") ? "orbit-bottom-nav-messages" : ""}`} aria-label="Main navigation">
             {destinations.slice(0, 3).map(item => <button key={item.route} type="button" className={isCurrent(item.route) ? "is-active" : ""} onClick={() => go(item.route)}>
-                <FontAwesomeIcon icon={item.icon} /><span>{item.label}</span>
+                <SystemGlyph icon={item.icon} /><span>{item.label}</span>
             </button>)}
-            <button type="button" className="orbit-create-nav" aria-label="Create post" onClick={() => dispatch(sideBarActions.openCreatePost(true))}><FontAwesomeIcon icon={faPlus} /></button>
+            <button type="button" className="orbit-create-nav" aria-label="Create post" onClick={() => dispatch(sideBarActions.openCreatePost(true))}><SystemGlyph icon={faPlus} /></button>
             {destinations.slice(3, 4).map(item => <button key={item.route} type="button" className={isCurrent(item.route) ? "is-active" : ""} onClick={() => go(item.route)}>
-                <FontAwesomeIcon icon={item.icon} /><span>{item.label}</span>
+                <SystemGlyph icon={item.icon} /><span>{item.label}</span>
             </button>)}
-            <button type="button" className="orbit-nav-utility" onClick={() => openModal("notifications")}><FontAwesomeIcon icon={faBell} /><span>Notifications</span></button>
+            <button type="button" className="orbit-nav-utility" onClick={() => openModal("notifications")}><SystemGlyph icon={faBell} /><span>Notifications</span></button>
             {destinations.slice(4).map(item => <button key={item.route} type="button" className={isCurrent("/profile") ? "is-active" : ""} onClick={() => go(item.route)}>
-                <FontAwesomeIcon icon={item.icon} /><span>{item.label}</span>
+                <SystemGlyph icon={item.icon} /><span>{item.label}</span>
             </button>)}
         </nav>
     </>;

@@ -1,3 +1,4 @@
+import SystemGlyph from "../../UI/Icons/SystemGlyph";
 import React, { useReducer, createContext } from "react";
 import { Post } from "../../../models/Post";
 import { Comment } from "../../../models/Comment";
@@ -6,7 +7,6 @@ import CommentsList from "./CommentsList";
 import PostActions from "./PostActions";
 import PostManagement from "../../PostManagement";
 import Button from "../../UI/Button/Button";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 const ADD_COMMENT = "ADD_COMMENT";
 const SET_COMMENTS = "SET_COMMENTS";
@@ -57,7 +57,7 @@ const PostDescription: React.FC<{
                         className="post-detail-author min-w-0 flex-1" avatarClassName="w-9 h-9 shrink-0" />
                     <PostManagement post={postData} />
                     {onClose && <Button className="post-detail-icon-button" aria-label="Close post" onClick={onClose}>
-                        <FontAwesomeIcon icon={faXmark} />
+                        <SystemGlyph icon={faXmark} />
                     </Button>}
                 </header>
                 <div className="relative flex-1 min-h-0">

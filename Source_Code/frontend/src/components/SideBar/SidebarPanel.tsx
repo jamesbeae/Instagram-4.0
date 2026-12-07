@@ -1,6 +1,6 @@
+import SystemGlyph from "../UI/Icons/SystemGlyph";
 import { useEffect, useRef, type ReactNode } from "react";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useAppDispatch } from "../../hooks/useStore";
 import { sideBarActions, type SidebarPanelName } from "../../lib/redux/sideBarSlice";
 import Button from "../UI/Button/Button";
@@ -40,7 +40,7 @@ export default function SidebarPanel({ name, title, controls, children }: {
                 <header className="sidebar-panel-header">
                     <h2 id={`${id}-title`}>{title}</h2>
                     <Button className="sidebar-panel-close" aria-label={`Close ${title.toLowerCase()}`} onClick={dismiss}>
-                        <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+                        <SystemGlyph icon={faXmark} aria-hidden="true" />
                     </Button>
                 </header>
                 {controls}

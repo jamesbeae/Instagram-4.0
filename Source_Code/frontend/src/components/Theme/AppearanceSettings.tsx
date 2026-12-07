@@ -1,5 +1,5 @@
+import SystemGlyph from "../UI/Icons/SystemGlyph";
 import { faCircleHalfStroke } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Card from "../UI/Card";
 import OptionGroup from "../UI/OptionGroup";
 import { useTheme } from "./ThemeProvider";
@@ -15,7 +15,7 @@ export default function AppearanceSettings() {
     return (
         <Card as="section" aria-labelledby="appearance-heading" className="settings-card settings-appearance">
             <header className="settings-section-header">
-                <span className="settings-icon" aria-hidden="true"><FontAwesomeIcon icon={faCircleHalfStroke} /></span>
+                <span className="settings-icon" aria-hidden="true"><SystemGlyph icon={faCircleHalfStroke} /></span>
                 <h2 id="appearance-heading">Appearance</h2>
             </header>
             <div className="settings-theme-options">

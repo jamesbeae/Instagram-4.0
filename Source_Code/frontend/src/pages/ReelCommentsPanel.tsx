@@ -1,5 +1,5 @@
+import SystemGlyph from "../components/UI/Icons/SystemGlyph";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import type { Post } from '../models/Post';
 import type { Comment as CommentModel } from '../models/Comment';
@@ -116,7 +116,7 @@ export default function ReelCommentsPanel({ post, onClose, compact }: { post: Po
         <header className="reel-comments-header">
             <h2>Comments <span>{comments.length}</span></h2>
             <Button type="button" className="reel-comments-close" aria-label="Close comments" onClick={onClose}>
-                <FontAwesomeIcon icon={faXmark} />
+                <SystemGlyph icon={faXmark} />
             </Button>
         </header>
         <div className="reel-comments-list">

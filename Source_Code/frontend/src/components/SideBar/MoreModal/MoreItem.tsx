@@ -1,5 +1,5 @@
+import SystemGlyph from "../../UI/Icons/SystemGlyph";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Button from "../../UI/Button/Button";
 
 type MoreItemProps = {
@@ -12,7 +12,7 @@ type MoreItemProps = {
 export default function MoreItem({ icon, title, onClick, danger = false }: MoreItemProps) {
     return (
         <Button className={`sidebar-more-item${danger ? " sidebar-more-item-danger" : ""}`} onClick={onClick}>
-            <FontAwesomeIcon icon={icon} aria-hidden="true" />
+            <SystemGlyph icon={icon} aria-hidden="true" />
             {title}
         </Button>
     );

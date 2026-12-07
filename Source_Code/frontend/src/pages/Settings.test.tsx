@@ -34,6 +34,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     http.post.mockReset();
     localStorage.removeItem('instagram-theme');
+    localStorage.removeItem('zocial-theme');
     delete document.documentElement.dataset.theme;
 });
 

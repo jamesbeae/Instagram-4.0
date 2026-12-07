@@ -32,7 +32,13 @@
 .sidebar-panel-header h2 {
     font-size: 24px;
     font-weight: 650;
+    font-family: "Space Grotesk", "DM Sans", sans-serif;
+    letter-spacing: -.035em;
 }
+
+.sidebar-panel-controls { border-bottom: 1px solid var(--theme-border, #303032); }
+.sidebar-panel-header h2 { position: relative; }
+.sidebar-panel-header h2::after { display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 8px; border-radius: 50%; background: rgb(var(--theme-accent)); content: ""; }
 
 .sidebar-panel-close {
     display: grid;

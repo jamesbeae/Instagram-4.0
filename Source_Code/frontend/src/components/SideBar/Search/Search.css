@@ -39,6 +39,7 @@
     background: var(--theme-selected, #37373b);
     color: var(--theme-selected-ink, var(--theme-ink, #fff));
     font-weight: 600;
+    box-shadow: inset 0 -2px rgb(var(--theme-accent));
 }
 
 .sidebar-post-results {

@@ -1,3 +1,4 @@
+import SystemGlyph from "../../../UI/Icons/SystemGlyph";
 import React, { useEffect, useState } from 'react';
 import Avatar from '../../../UI/Avatar/Avatar';
 import { Comment as CommentModel } from '../../../../models/Comment';
@@ -8,7 +9,6 @@ import LikedIcon from '../../../UI/Icons/LikedIcon';
 import usePrivateHttp from '../../../../hooks/usePrivateHttp';
 import { useAppSelector } from '../../../../hooks/useStore';
 import LoginPromptModal from '../../../LoginPromptModal';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEllipsis, faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
 import './Comment.css';
 
@@ -99,11 +99,11 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
                 </button>
                 {(mayEdit || mayDelete) && <div className="comment-menu-wrap">
                 <button type="button" aria-label="Comment options" aria-expanded={menuOpen} title="Comment options" onClick={() => setMenuOpen(open => !open)} className="comment-menu-trigger">
-                    <FontAwesomeIcon icon={faEllipsis} />
+                    <SystemGlyph icon={faEllipsis} />
                 </button>
                 {menuOpen && <div role="menu" className="comment-menu">
-                    {mayEdit && <button type="button" role="menuitem" onClick={() => { setEditContent(commentData.content); setEditing(true); setMenuOpen(false); }}><FontAwesomeIcon icon={faPen} /> Edit comment</button>}
-                    {mayDelete && <button type="button" role="menuitem" disabled={deleting} onClick={() => { setMenuOpen(false); void deleteComment(); }}><FontAwesomeIcon icon={faTrash} /> Delete comment</button>}
+                    {mayEdit && <button type="button" role="menuitem" onClick={() => { setEditContent(commentData.content); setEditing(true); setMenuOpen(false); }}><SystemGlyph icon={faPen} /> Edit comment</button>}
+                    {mayDelete && <button type="button" role="menuitem" disabled={deleting} onClick={() => { setMenuOpen(false); void deleteComment(); }}><SystemGlyph icon={faTrash} /> Delete comment</button>}
                 </div>}
                 </div>}
             </div>

@@ -14,6 +14,9 @@
     margin-inline: auto;
 }
 
+.profile-page-heading { display: flex; align-items: center; gap: 10px; min-height: 16px; color: rgb(var(--theme-accent)); font-size: .64rem; font-weight: 750; letter-spacing: .15em; }
+.profile-page-heading i { width: 34px; height: 1px; background: var(--theme-border); }
+
 .profile-identity.ui-card {
     --card-radius: 22px;
     display: grid;
@@ -79,9 +82,12 @@
 .profile-error { margin-top: 6px; color: rgb(var(--theme-error, 237 73 86)); }
 
 .profile-collection { min-width: 0; }
-.profile-tabs { margin-bottom: 10px; }
+.profile-tabs { display: flex; justify-content: center; margin-bottom: 12px; border-bottom: 1px solid var(--theme-border); }
 .profile-tabs h2 { font-weight: 650; }
-.profile-tabs .option-group { width: min(100%, 200px); }
+.profile-tabs .option-group { width: min(100%, 360px); justify-content: center; gap: clamp(12px, 5vw, 48px); }
+.profile-tabs .option-group button { position: relative; min-width: 76px; min-height: 44px; padding-inline: 8px; color: var(--theme-dim); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.profile-tabs .option-group button[aria-pressed="true"] { color: rgb(var(--theme-text)); }
+.profile-tabs .option-group button[aria-pressed="true"]::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: rgb(var(--theme-accent)); content: ""; }
 
 .profile-post-grid {
     display: grid;

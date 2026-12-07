@@ -1,7 +1,8 @@
-const LikedIcon = ({ height = 24, width = 24 }: { height?: number; width?: number }) => {
-    return (<svg aria-label="Unlike" className="x1lliihq x1n2onr6 xxk16z8" fill="rgb(255, 48, 64)" height={height} role="img" viewBox="0 0 48 48" width={width}>
-            <title>Unlike</title>
-            <path d="M34.6 3.1c-4.5 0-7.9 1.8-10.6 5.6-2.7-3.7-6.1-5.5-10.6-5.5C6 3.1 0 9.6 0 17.6c0 7.3 5.4 12 10.6 16.5.6.5 1.3 1.1 1.9 1.7l2.3 2c4.4 3.9 6.6 5.9 7.6 6.5.5.3 1.1.5 1.6.5s1.1-.2 1.6-.5c1-.6 2.8-2.2 7.8-6.8l2-1.8c.7-.6 1.3-1.2 2-1.7C42.7 29.6 48 25 48 17.6c0-8-6-14.5-13.4-14.5z"></path>
-        </svg>);
-};
+import ZocialIcon from "./ZocialIcon";
+
+const LikedIcon = ({ height = 24, width = 24 }: { height?: number; width?: number }) => (
+    <ZocialIcon label="Unlike" size={Math.max(height, width)}>
+        <path d="M12 20.1 10.8 19C5.2 13.9 2.4 11.2 2.4 7.9c0-2.7 2.1-4.8 4.8-4.8 1.9 0 3.7 1 4.8 2.5 1.1-1.5 2.9-2.5 4.8-2.5 2.7 0 4.8 2.1 4.8 4.8 0 3.3-2.8 6-8.4 11.1z" fill="var(--theme-like)" stroke="var(--theme-like)" strokeLinejoin="round" strokeWidth="1.5"/>
+    </ZocialIcon>
+);
 export default LikedIcon;

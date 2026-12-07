@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8 - 2026-12-07
+
+- Đồng bộ Story/Reel qua Redux khi đăng, phân trang và đổi tài khoản.
+- Cập nhật giao diện Zocial, icon, theme, hồ sơ, chat và bình luận trả lời lồng nhau.
+- Thêm bảng tin Follow với kiểm tra quyền xem; giữ đúng tab khi đăng nhập từ Follow.
+- Bổ sung thống kê Post/Story/Reel và hoạt động theo ngày; hiển thị trả lời mới khi danh sách đã thu gọn.
+- Sửa menu cài đặt màn hình nhỏ; thêm kiểm thử hồi quy cho quyền riêng tư, phân trang, thống kê và đổi tài khoản.
+
 ## 0.1.7 - 2026-12-06
 
 - Bổ sung thông báo gửi report và kết quả ẩn bài cho tác giả; backfill dữ liệu cũ với tối đa một thông báo cho mỗi bài, chọn report xử lý gần nhất.

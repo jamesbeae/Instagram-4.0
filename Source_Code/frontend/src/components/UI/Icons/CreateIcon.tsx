@@ -1,47 +1,9 @@
-const CreateIcon = () => {
-    return (
-        <svg
-            aria-label="Bài viết mới"
-            className="_ab6-"
-            color="currentColor"
-            fill="currentColor"
-            height="24"
-            role="img"
-            viewBox="0 0 24 24"
-            width="24"
-        >
-            <path
-                d="M2 12v3.45c0 2.849.698 4.005 1.606 4.944.94.909 2.098 1.608 4.946 1.608h6.896c2.848 0 4.006-.7 4.946-1.608C21.302 19.455 22 18.3 22 15.45V8.552c0-2.849-.698-4.006-1.606-4.945C19.454 2.7 18.296 2 15.448 2H8.552c-2.848 0-4.006.699-4.946 1.607C2.698 4.547 2 5.703 2 8.552Z"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-            ></path>
-            <line
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                x1="6.545"
-                x2="17.455"
-                y1="12.001"
-                y2="12.001"
-            ></line>
-            <line
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                x1="12.003"
-                x2="12.003"
-                y1="6.545"
-                y2="17.455"
-            ></line>
-        </svg>
-    );
-};
+import ZocialIcon from "./ZocialIcon";
 
-export default CreateIcon;
+export default function CreateIcon() {
+    return <ZocialIcon label="Bài viết mới">
+        <path d="M12 3.4v17.2M3.4 12h17.2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8"/>
+        <path d="M12 7.5v9M7.5 12h9" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeWidth="2.4"/>
+        <path d="m18.4 4.2.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="rgb(var(--theme-accent))" stroke="none"/>
+    </ZocialIcon>;
+}

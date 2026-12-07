@@ -17,19 +17,26 @@ it('shows metric totals and individual post cards, with filters that can be clea
     const second = { ...first, id: '2', caption: 'Second post', views: 12, preview: null };
     const availablePosts = [first, second];
     http.get.mockImplementation(async (_path, { params }) => ({
-        data: { availablePosts, posts: params.postId ? [first] : availablePosts },
+        data: {
+            availablePosts,
+            posts: params.postId ? [first] : availablePosts,
+            dailyActivity: [
+                { date: '2026-11-25', views: 4, likes: 2, comments: 1, saves: 1, shares: 0 },
+                { date: '2026-11-26', views: 8, likes: 3, comments: 1, saves: 0, shares: 1 },
+            ],
+        },
     }));
     render(<CreatorAnalytics />);
 
     const performance = within(await screen.findByRole('region', { name: 'Content performance' }));
-    expect(performance.getAllByRole('listitem')).toHaveLength(2);
-    const firstCard = performance.getByRole('heading', { name: 'First post' }).closest('li');
-    expect(firstCard?.querySelector('img')).toHaveAttribute('src', '/photo.png');
-    expect(within(firstCard!).getByText('Shares').nextElementSibling).toHaveTextContent('1');
+    expect(performance.getAllByRole('row')).toHaveLength(3);
+    const firstRow = performance.getByRole('row', { name: /First post/ });
+    expect(firstRow.querySelector('img')).toHaveAttribute('src', '/photo.png');
+    expect(firstRow.lastElementChild).toHaveTextContent('1');
     const overview = within(screen.getByLabelText('Analytics overview'));
     expect(overview.getByText('Views').nextElementSibling).toHaveTextContent('42');
-    expect(screen.getByRole('img', { name: /Interaction totals: Views 42, Likes 12, Comments 6, Saves 4, Shares 2/ })).toBeInTheDocument();
-    expect(screen.getByText('Bars use the same count scale. These totals are activity counts, not engagement rates.')).toBeVisible();
+    expect(screen.getByRole('img', { name: /Daily views and interactions for 2 days/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Top content' })).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-20' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-19' } });
@@ -40,14 +47,14 @@ it('shows metric totals and individual post cards, with filters that can be clea
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-26' } });
     fireEvent.change(screen.getByLabelText('Content'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-    await waitFor(() => expect(performance.getAllByRole('listitem')).toHaveLength(1));
+    await waitFor(() => expect(performance.getAllByRole('row')).toHaveLength(2));
     expect(http.get).toHaveBeenLastCalledWith('/creator/analytics', expect.objectContaining({
         params: { from: '2026-11-20', to: '2026-11-26', postId: '1' },
     }));
     expect(overview.getByText('Views').nextElementSibling).toHaveTextContent('30');
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await waitFor(() => expect(performance.getAllByRole('listitem')).toHaveLength(2));
+    await waitFor(() => expect(performance.getAllByRole('row')).toHaveLength(3));
     expect(screen.getByLabelText('From')).toHaveValue('');
     expect(screen.getByLabelText('To')).toHaveValue('');
     expect(screen.getByLabelText('Content')).toHaveValue('');

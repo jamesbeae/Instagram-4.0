@@ -90,7 +90,7 @@ export default function ChatUserList({ users, online, unread, currentUserId, loa
 
     return (
         <aside className="message-inbox" aria-labelledby="message-inbox-title">
-            <h1 id="message-inbox-title">Messages</h1>
+            <h1 id="message-inbox-title">Your conversations</h1>
             <Input key={inputKey} type="search" className="message-recipient-search" placeholder="Find someone to message"
                 aria-label="Find someone to message" getInputValueHandler={changeQuery} />
             <div className="message-contacts">

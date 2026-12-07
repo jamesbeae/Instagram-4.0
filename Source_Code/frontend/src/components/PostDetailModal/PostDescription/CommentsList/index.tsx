@@ -12,31 +12,90 @@ import { useAppDispatch } from '../../../../hooks/useStore';
 import { postsListActions } from '../../../../lib/redux/postsListSlice';
 import ExpandableCaption from '../../../../components/ExpandableCaption';
 
+type CommentThreadNode = { comment: CommentModel; replies: CommentThreadNode[] };
+const repliesPerClick = 5;
+
+function CommentThread({ node, postData, replyTo, setReplyTo, visibleReplyCounts, showMoreReplies, hideReplies, onDelete, onUpdate, onCreated }: {
+    node: CommentThreadNode;
+    postData: Post;
+    replyTo: string | null;
+    setReplyTo: (commentId: string | null) => void;
+    visibleReplyCounts: Record<string, number>;
+    showMoreReplies: (commentId: string) => void;
+    hideReplies: (commentId: string) => void;
+    onDelete: (commentId: string) => void;
+    onUpdate: (comment: CommentModel) => void;
+    onCreated: (parentId: string, comment: CommentModel) => void;
+}) {
+    const { comment, replies } = node;
+    const visibleCount = visibleReplyCounts[comment._id] || 0;
+    const visibleReplies = replies.slice(0, visibleCount);
+    const remaining = replies.length - visibleCount;
+    return <div className="post-detail-thread-node">
+        <Comment commentData={comment} postAuthorId={postData.userId._id}
+            onDelete={() => onDelete(comment._id)} onUpdate={onUpdate}
+            onReply={() => setReplyTo(replyTo === comment._id ? null : comment._id)} />
+        {replyTo === comment._id && <div className="post-detail-thread-composer">
+            <CommentComposer postId={postData._id} postData={postData} parentCommentId={comment._id}
+                onCreated={reply => onCreated(comment._id, reply)} />
+            <Button type="button" onClick={() => setReplyTo(null)} className="text-xs text-textSecondGray">Cancel reply</Button>
+        </div>}
+        {replies.length > 0 && <>
+            <div className="post-detail-thread-controls">
+                {visibleCount === 0 ? <button type="button" className="post-detail-thread-toggle"
+                    aria-expanded="false" aria-controls={`comment-replies-${comment._id}`}
+                    onClick={() => showMoreReplies(comment._id)}>
+                    <span aria-hidden="true" />View replies ({replies.length})
+                </button> : <>
+                    {remaining > 0 && <button type="button" className="post-detail-thread-toggle"
+                        aria-expanded="true" aria-controls={`comment-replies-${comment._id}`}
+                        onClick={() => showMoreReplies(comment._id)}>
+                        <span aria-hidden="true" />View {Math.min(repliesPerClick, remaining)} more {remaining === 1 ? 'reply' : 'replies'}
+                    </button>}
+                    <button type="button" className="post-detail-thread-hide" onClick={() => hideReplies(comment._id)}>Hide replies</button>
+                </>}
+            </div>
+            <div id={`comment-replies-${comment._id}`} className="post-detail-thread-replies" hidden={visibleCount === 0}>
+                {visibleReplies.map(reply => <CommentThread key={reply.comment._id} node={reply}
+                    postData={postData} replyTo={replyTo} setReplyTo={setReplyTo} visibleReplyCounts={visibleReplyCounts}
+                    showMoreReplies={showMoreReplies} hideReplies={hideReplies} onDelete={onDelete}
+                    onUpdate={onUpdate} onCreated={onCreated} />)}
+            </div>
+        </>}
+    </div>;
+}
+
 export default function CommentsList({ postData }: { postData: Post }) {
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
     const { commentListState, commentListDispatch } = useContext(CommentListContext);
     const [loading, setLoading] = useState(true), [error, setError] = useState('');
     const [replyTo, setReplyTo] = useState<string | null>(null);
+    const [visibleReplyCounts, setVisibleReplyCounts] = useState<Record<string, number>>({});
     const threadComments = useMemo(() => {
-        const children = new Map<string, CommentModel[]>();
-        const roots: CommentModel[] = [];
+        const nodes = new Map<string, CommentThreadNode>();
         for (const comment of commentListState.commentsList) {
-            if (comment.parentCommentId) children.set(comment.parentCommentId, [...(children.get(comment.parentCommentId) || []), comment]);
-            else roots.push(comment);
+            nodes.set(comment._id, { comment, replies: [] });
         }
-        const ordered: { comment: CommentModel; depth: number }[] = [];
-        const visited = new Set<string>();
-        const append = (comment: CommentModel, depth: number) => {
-            if (visited.has(comment._id)) return;
-            visited.add(comment._id);
-            ordered.push({ comment, depth });
-            (children.get(comment._id) || []).forEach(child => append(child, depth + 1));
+        const roots: CommentThreadNode[] = [];
+        for (const node of nodes.values()) {
+            const parent = node.comment.parentCommentId ? nodes.get(node.comment.parentCommentId) : undefined;
+            if (parent && parent.comment._id !== node.comment._id) parent.replies.push(node);
+            else roots.push(node);
+        }
+        const sortReplies = (node: CommentThreadNode) => {
+            node.replies.sort((a, b) => new Date(a.comment.createdAt).getTime() - new Date(b.comment.createdAt).getTime());
+            node.replies.forEach(sortReplies);
         };
-        roots.forEach(comment => append(comment, 0));
-        commentListState.commentsList.forEach(comment => append(comment, 0));
-        return ordered;
+        roots.forEach(sortReplies);
+        return roots;
     }, [commentListState.commentsList]);
+    function showMoreReplies(commentId: string) {
+        setVisibleReplyCounts(current => ({ ...current, [commentId]: (current[commentId] || 0) + repliesPerClick }));
+    }
+    function hideReplies(commentId: string) {
+        setVisibleReplyCounts(current => ({ ...current, [commentId]: 0 }));
+    }
     function removeCommentTree(commentId: string) {
         const removed = new Set([commentId]);
         let changed = true;
@@ -64,20 +123,27 @@ export default function CommentsList({ postData }: { postData: Post }) {
         return () => { active = false; };
     }, [postData._id, http, commentListDispatch]);
     return <section aria-label="Comments" className="post-detail-comments absolute inset-0 p-4 overflow-y-auto">
-        <div className="flex items-start pb-4">
-            <Avatar avatarUrl={postData.userId.avatar} username={postData.userId.username} className="w-8 h-8 mr-4 shrink-0" />
-            <ExpandableCaption className="text-foreground text-sm break-words min-w-0"><span className="font-semibold mr-1">{postData.userId.username}</span>{postData.caption}</ExpandableCaption>
+        {postData.caption?.trim() && <div className="post-detail-caption-block">
+            <Avatar avatarUrl={postData.userId.avatar} username={postData.userId.username} className="w-9 h-9 shrink-0" />
+            <div className="post-detail-caption-copy">
+                <span className="post-detail-caption-author">{postData.userId.username}</span>
+                <ExpandableCaption className="post-detail-caption-text">{postData.caption}</ExpandableCaption>
+            </div>
+        </div>}
+        <div className="post-detail-comments-heading">
+            <h2>Comments</h2>
+            <span>{commentListState.commentsList.length}</span>
         </div>
-        {threadComments.map(({ comment, depth }) => <div key={comment._id} className={depth ? 'border-l border-lightDark pl-3' : ''} style={depth ? { marginLeft: `${Math.min(depth, 3) * 24}px` } : undefined}>
-            <Comment commentData={comment} postAuthorId={postData.userId._id}
-                onDelete={() => removeCommentTree(comment._id)}
-                onUpdate={updated => commentListDispatch({ type: 'UPDATE_COMMENT', payload: updated })}
-                onReply={() => setReplyTo(current => current === comment._id ? null : comment._id)} />
-            {replyTo === comment._id && <div className="ml-10">
-                <CommentComposer postId={postData._id} postData={postData} parentCommentId={comment._id} onCreated={reply => { commentListDispatch({ type: 'ADD_COMMENT', payload: reply }); setReplyTo(null); }} />
-                <Button type="button" onClick={() => setReplyTo(null)} className="text-xs text-textSecondGray">Cancel reply</Button>
-            </div>}
-        </div>)}
+        {threadComments.map(node => <CommentThread key={node.comment._id} node={node} postData={postData}
+            replyTo={replyTo} setReplyTo={setReplyTo} visibleReplyCounts={visibleReplyCounts}
+            showMoreReplies={showMoreReplies} hideReplies={hideReplies}
+            onDelete={removeCommentTree}
+            onUpdate={updated => commentListDispatch({ type: 'UPDATE_COMMENT', payload: updated })}
+            onCreated={(parentId, reply) => {
+                commentListDispatch({ type: 'ADD_COMMENT', payload: reply });
+                setVisibleReplyCounts(current => ({ ...current, [parentId]: Math.max(current[parentId] || 0, commentListState.commentsList.filter(comment => comment.parentCommentId === parentId).length + 1) }));
+                setReplyTo(null);
+            }} />)}
         {loading && <Loading message="Loading comments…" align="start" className="text-textSecondGray" />}
         {error && <p role="alert" className="text-errorText text-sm">{error}</p>}
         {!loading && !error && !commentListState.commentsList.length && <p className="text-textGray text-sm">No comments yet.</p>}

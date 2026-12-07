@@ -1,6 +1,8 @@
-const CommentIcon = () => {
-    return (<svg aria-label="Comment" className="_ab6-" color="currentColor" fill="currentColor" height="24" role="img" viewBox="0 0 24 24" width="24">
-            <path d="M20.656 17.008a9.993 9.993 0 1 0-3.59 3.615L22 22Z" fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="2"></path>
-        </svg>);
-};
-export default CommentIcon;
+import ZocialIcon from "./ZocialIcon";
+
+export default function CommentIcon() {
+    return <ZocialIcon label="Comment">
+        <path d="M5 4.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.3L6 20v-3.5H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.7"/>
+        <path d="m8 9 1.2 1.2L8 11.4M10.3 11.4l1.2-1.2-1.2-1.2M13.7 9.3h2.7" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6"/>
+    </ZocialIcon>;
+}

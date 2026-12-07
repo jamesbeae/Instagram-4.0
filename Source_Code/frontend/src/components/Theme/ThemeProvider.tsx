@@ -1,7 +1,8 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 
 type Theme = "dark" | "light";
-const storageKey = "instagram-theme";
+const storageKey = "zocial-theme";
+const legacyStorageKey = "instagram-theme";
 const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void }>({
     theme: "dark",
     setTheme: () => {},
@@ -9,7 +10,8 @@ const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => v
 
 function readTheme(): Theme {
     try {
-        return window.localStorage.getItem(storageKey) === "light" ? "light" : "dark";
+        const savedTheme = window.localStorage.getItem(storageKey) ?? window.localStorage.getItem(legacyStorageKey);
+        return savedTheme === "light" ? "light" : "dark";
     } catch {
         return "dark";
     }

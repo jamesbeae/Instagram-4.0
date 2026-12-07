@@ -142,8 +142,18 @@
 }
 
 .create-post-add-media {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 36px;
     color: var(--theme-focus, #77b7ff);
+    line-height: 1;
+    white-space: nowrap;
 }
+
+.create-post-add-media svg { flex: none; }
 
 .create-post-add-media:not(:disabled):hover {
     background: var(--theme-hover, #252528);

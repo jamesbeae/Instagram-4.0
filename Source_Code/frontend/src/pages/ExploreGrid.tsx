@@ -97,8 +97,8 @@ function ExploreTile({ post, featured, measureCover, openPost }: {
                     onError={() => measureCover(cover)} />
             ) : <span className="explore-text-cover" aria-hidden="true">{title}</span>}
             {isVideo && <span className="explore-video-icon" aria-hidden="true"><ReelsIcon /></span>}
-            {featured && (post.caption || author) && (
-                <span className="explore-feature-caption" aria-hidden="true">
+            {(post.caption || author) && (
+                <span className="explore-tile-caption" aria-hidden="true">
                     {post.caption && <strong>{post.caption}</strong>}
                     {author && <small>@{author}</small>}
                 </span>

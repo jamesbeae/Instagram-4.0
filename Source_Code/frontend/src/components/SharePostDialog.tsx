@@ -1,7 +1,7 @@
+import SystemGlyph from "./UI/Icons/SystemGlyph";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { faLink, faMagnifyingGlass, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import usePrivateHttp from "../hooks/usePrivateHttp";
 import type { Post } from "../models/Post";
 import { socket } from "../socket/socket";
@@ -110,11 +110,11 @@ export default function SharePostDialog({ post, onClose, onSent }: {
                 <header className="share-post-heading">
                     <h2 id={titleId}>Share post</h2>
                     <Button autoFocus className="share-post-close" aria-label="Close share dialog" disabled={sending} onClick={close}>
-                        <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+                        <SystemGlyph icon={faXmark} aria-hidden="true" />
                     </Button>
                 </header>
                 <label className="share-post-search">
-                    <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                    <SystemGlyph icon={faMagnifyingGlass} aria-hidden="true" />
                     <Input type="search" aria-label="Search conversations" placeholder="Search conversations" disabled={sending} getInputValueHandler={setQuery} />
                 </label>
                 <fieldset className="share-post-contacts" disabled={sending}>
@@ -142,7 +142,7 @@ export default function SharePostDialog({ post, onClose, onSent }: {
                     {error && <p role="alert" className="share-post-feedback text-errorText">{error}</p>}
                     {notice && <p role="status" className="share-post-feedback">{notice}</p>}
                     <Button className="share-post-copy" disabled={sending} onClick={() => void copyLink()}>
-                        <FontAwesomeIcon icon={faLink} aria-hidden="true" /> Copy link
+                        <SystemGlyph icon={faLink} aria-hidden="true" /> Copy link
                     </Button>
                     <Button variant="primary" className="share-post-send" disabled={!recipient || sending} onClick={send}>
                         {sending ? "Sending…" : "Send"}

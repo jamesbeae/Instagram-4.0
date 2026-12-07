@@ -75,6 +75,7 @@ const Profile = () => {
     return (
         <main className="profile-page" aria-labelledby="profile-name">
             <div className="profile-content" key={profile._id}>
+                <div className="profile-page-heading"><span>ZOCIAL / PROFILE</span><i aria-hidden="true" /></div>
                 <TopInformation profile={profile} onManageRelationships={() => setRelationshipsOpen(true)}
                     onProfileUpdated={user => setProfile(current => current?._id === profile._id ? { ...current, ...user } : current)} />
                 {canViewSaved && relationshipsOpen && <RelationshipManager profile={profile} onClose={() => setRelationshipsOpen(false)}

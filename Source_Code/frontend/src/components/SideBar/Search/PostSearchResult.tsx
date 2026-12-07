@@ -1,6 +1,6 @@
+import SystemGlyph from "../../UI/Icons/SystemGlyph";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faImage } from "@fortawesome/free-regular-svg-icons";
 import type { Post } from "../../../models/Post";
 import calculateTimeAgo from "../../../utils/calculateTimeAgo";
@@ -45,7 +45,7 @@ export default function PostSearchResult({ post, onOpen }: { post: Post; onOpen:
                 </div>
             </div>
             <div className="sidebar-post-result-cover" aria-hidden="true">
-                {!showCover ? <FontAwesomeIcon icon={faImage} /> : isVideo ? (
+                {!showCover ? <SystemGlyph icon={faImage} /> : isVideo ? (
                     <video src={cover.url} muted playsInline preload="metadata" onError={() => setFailedCover(cover.url)} />
                 ) : (
                     <img src={cover.url} alt="" loading="lazy" decoding="async" onError={() => setFailedCover(cover.url)} />

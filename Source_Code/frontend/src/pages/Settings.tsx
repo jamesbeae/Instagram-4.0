@@ -1,6 +1,6 @@
+import SystemGlyph from "../components/UI/Icons/SystemGlyph";
 import { useState, type FormEvent } from 'react';
 import { faCircleHalfStroke, faIdCard, faLock, faLaptop } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import AppearanceSettings from '../components/Theme/AppearanceSettings';
@@ -29,7 +29,11 @@ export default function Settings() {
     return (
         <main className="settings-page" aria-labelledby="settings-title">
             <div className="settings-content">
-                <h1 id="settings-title">Account settings</h1>
+                <header className="settings-page-heading">
+                    <span className="settings-page-kicker">ZOCIAL / CONTROL ROOM</span>
+                    <h1 id="settings-title">Account settings</h1>
+                    <p>Manage your profile, appearance, password, and signed-in devices.</p>
+                </header>
                 <div className="settings-grid">
                     <Card className="settings-section-menu">
                         <nav aria-label="Settings sections">
@@ -38,7 +42,7 @@ export default function Settings() {
                                     aria-current={activeSection === section.id ? 'true' : undefined}
                                     aria-controls={`settings-${section.id}-panel`}
                                     onClick={() => setActiveSection(section.id)}>
-                                    <FontAwesomeIcon icon={section.icon} aria-hidden="true" />
+                                    <SystemGlyph icon={section.icon} aria-hidden="true" />
                                     {section.label}
                                 </Button>
                             ))}
@@ -48,7 +52,7 @@ export default function Settings() {
                         {user && (
                             <Card as="section" className="settings-card" aria-labelledby="settings-profile-title">
                                 <header className="settings-section-header">
-                                    <span className="settings-icon" aria-hidden="true"><FontAwesomeIcon icon={faIdCard} /></span>
+                                    <span className="settings-icon" aria-hidden="true"><SystemGlyph icon={faIdCard} /></span>
                                     <h2 id="settings-profile-title">Profile</h2>
                                 </header>
                                 <div className="settings-profile">
@@ -99,11 +103,11 @@ function SessionSettings() {
 
     return <Card as="section" className="settings-card settings-sessions" aria-labelledby="settings-sessions-title">
         <header className="settings-section-header">
-            <span className="settings-icon" aria-hidden="true"><FontAwesomeIcon icon={faLaptop} /></span>
+            <span className="settings-icon" aria-hidden="true"><SystemGlyph icon={faLaptop} /></span>
             <h2 id="settings-sessions-title">Sign-in sessions</h2>
         </header>
         <div className="settings-session-current">
-            <span className="settings-session-device" aria-hidden="true"><FontAwesomeIcon icon={faLaptop} /></span>
+            <span className="settings-session-device" aria-hidden="true"><SystemGlyph icon={faLaptop} /></span>
             <div><strong>This browser</strong><p className="settings-muted">Current session · You are using this device now</p></div>
             <span className="settings-session-badge">Active</span>
         </div>
@@ -149,7 +153,7 @@ function PasswordSettings() {
     return (
         <Card as="section" className="settings-card settings-password" aria-labelledby="settings-password-title">
             <header className="settings-section-header">
-                <span className="settings-icon" aria-hidden="true"><FontAwesomeIcon icon={faLock} /></span>
+                <span className="settings-icon" aria-hidden="true"><SystemGlyph icon={faLock} /></span>
                 <h2 id="settings-password-title">Change password</h2>
             </header>
             <form onSubmit={changePassword} aria-busy={saving} className="settings-password-form">

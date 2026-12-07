@@ -6,6 +6,7 @@ import ThemeProvider from "./ThemeProvider";
 
 afterEach(() => {
     localStorage.removeItem("instagram-theme");
+    localStorage.removeItem("zocial-theme");
     delete document.documentElement.dataset.theme;
 });
 
@@ -21,5 +22,5 @@ it("applies the chosen appearance and restores it when the app mounts again", ()
     expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Dark" }));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
-    expect(localStorage.getItem("instagram-theme")).toBe("dark");
+    expect(localStorage.getItem("zocial-theme")).toBe("dark");
 });
