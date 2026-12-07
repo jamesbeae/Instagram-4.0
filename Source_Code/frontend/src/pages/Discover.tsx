@@ -6,7 +6,8 @@ import Loading from '../components/UI/Loading';
 import usePrivateHttp from '../hooks/usePrivateHttp';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import publicHttp from '../lib/axios/http';
-import { useAppSelector } from '../hooks/useStore';
+import { useAppDispatch, useAppSelector } from '../hooks/useStore';
+import { shortContentActions } from '../lib/redux/shortContentSlice';
 import type { Post } from '../models/Post';
 import ExploreGrid from './ExploreGrid';
 import ReelsFeed from './ReelsFeed';
@@ -17,15 +18,17 @@ type PageRequest = { page: number };
 
 export default function Discover() {
     const mode: Mode = useLocation().pathname.endsWith('/reels') ? 'reels' : 'explore';
+    const viewerId = useAppSelector(state => state.authSlice.userInfo?._id ?? null);
     const [params] = useSearchParams();
     const searchKey = mode === 'explore' ? (params.get('q') || '') + ':' + (params.get('scope') || 'users') : '';
-    return <DiscoverFeed key={mode + ':' + searchKey} mode={mode} />;
+    return <DiscoverFeed key={mode + ':' + searchKey + ':' + viewerId} mode={mode} viewerId={viewerId} />;
 }
 
-function DiscoverFeed({ mode }: { mode: Mode }) {
+function DiscoverFeed({ mode, viewerId }: { mode: Mode; viewerId: string | null }) {
     const privateHttp = usePrivateHttp();
-    const userInfo = useAppSelector(state => state.authSlice.userInfo);
-    const http = userInfo ? privateHttp : publicHttp;
+    const http = viewerId ? privateHttp : publicHttp;
+    const dispatch = useAppDispatch();
+    const reels = useAppSelector(state => state.shortContentSlice.reels.items);
     const [searchParams, setSearchParams] = useSearchParams();
     const query = mode === 'explore' ? (searchParams.get('q') || '').trim() : '';
     const scope = searchParams.get('scope') === 'posts' ? 'posts' : 'users';
@@ -38,16 +41,10 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
     const [pages, setPages] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [refreshVersion, setRefreshVersion] = useState(0);
-
-    useEffect(() => {
-        const refresh = () => { setRequest({ page: 1 }); setRefreshVersion(value => value + 1); };
-        window.addEventListener('reels-updated', refresh);
-        return () => window.removeEventListener('reels-updated', refresh);
-    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
+        const startedAt = Date.now();
         setLoading(true);
         setError('');
         const endpoint = query ? '/search' : `/post/${mode}`;
@@ -56,12 +53,18 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
             signal: controller.signal,
         }).then(({ data }) => {
             if (controller.signal.aborted) return;
-            setUsers(data.users || []);
-            setPosts(previous => {
-                if (request.page === 1) return data.postsList;
-                const seen = new Set(previous.map(post => post._id));
-                return [...previous, ...data.postsList.filter(post => !seen.has(post._id))];
-            });
+            if (isExplore) {
+                setUsers(data.users || []);
+                setPosts(previous => {
+                    if (request.page === 1) return data.postsList;
+                    const seen = new Set(previous.map(post => post._id));
+                    return [...previous, ...data.postsList.filter(post => !seen.has(post._id))];
+                });
+            } else {
+                dispatch(shortContentActions.received({
+                    feed: 'reels', viewerId, posts: data.postsList, page: request.page, startedAt,
+                }));
+            }
             setPages(data.pagination.totalPages);
         }).catch((reason: any) => {
             if (!controller.signal.aborted) setError(reason?.response?.data?.message || 'Unable to load content. Please try again.');
@@ -69,7 +72,7 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
             if (!controller.signal.aborted) setLoading(false);
         });
         return () => controller.abort();
-    }, [http, isExplore, mode, request, query, scope, refreshVersion]);
+    }, [dispatch, http, isExplore, mode, request, query, scope, viewerId]);
 
     const loadPage = useCallback((page: number) => {
         setLoading(true);
@@ -88,7 +91,7 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
         onReach: loadNextPage, rootRef: exploreRoot, rootMargin: '0px 0px 240px',
     });
 
-    if (mode === 'reels') return <ReelsFeed posts={posts} loading={loading} error={error} hasMore={hasMore} onLoadMore={loadNextPage} />;
+    if (mode === 'reels') return <ReelsFeed posts={reels} loading={loading} error={error} hasMore={hasMore} onLoadMore={loadNextPage} />;
 
     return (
         <main ref={exploreRoot} className="discover-page explore-page min-w-0 flex-1 overflow-auto">
