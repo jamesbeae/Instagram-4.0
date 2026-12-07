@@ -25,17 +25,17 @@
     flex-shrink: 0;
     padding: 3px;
     border-radius: 50%;
-    background: linear-gradient(35deg, var(--brand-soft), var(--brand) 68%, #8ea2c0);
+    background: linear-gradient(135deg, rgb(var(--theme-text)), rgb(var(--theme-accent)) 52%, rgb(var(--theme-text)));
 }
 .story-avatar { width: 64px; height: 64px; box-sizing: content-box; border: 3px solid var(--theme-card, #000); }
 .story-username { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 .story-item:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 8px; }
 .story-create:not(.has-story) .story-ring { background: var(--brand-soft); }
-.story-create.has-story .story-ring { background: linear-gradient(35deg, var(--brand-soft), var(--brand) 68%, #8ea2c0); }
+.story-create.has-story .story-ring { background: linear-gradient(135deg, rgb(var(--theme-text)), rgb(var(--theme-accent)) 52%, rgb(var(--theme-text))); }
 .story-create { position: relative; }
 .story-create-avatar { position: relative; display: block; }
 .story-item-button { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
-.story-add-button { position: absolute; bottom: 24px; left: calc(50% + 14px); display: grid; width: 24px; height: 24px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: var(--brand); color: #fff; font-size: 19px; line-height: 1; }
+.story-add-button { position: absolute; bottom: 24px; left: calc(50% + 14px); display: grid; width: 24px; height: 24px; place-items: center; border: 2px solid var(--theme-card, #fff); border-radius: 50%; background: rgb(var(--theme-accent)); color: rgb(var(--theme-button-ink)); font-size: 19px; line-height: 1; }
 @media (min-width: 640px) {
     .story-strip { gap: 16px; }
     .story-item { flex-basis: 96px; }

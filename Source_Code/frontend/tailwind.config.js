@@ -36,7 +36,8 @@ export default {
         colors: {
             textGray: "rgb(var(--theme-muted) / <alpha-value>)",
             textSecondGray: "rgb(var(--theme-secondary) / <alpha-value>)",
-            blue: "rgb(var(--theme-accent) / <alpha-value>)",
+            brand: "rgb(var(--theme-accent) / <alpha-value>)",
+            blue: "rgb(var(--theme-accent-strong) / <alpha-value>)",
             white: "#fff",
             foreground: "rgb(var(--theme-text) / <alpha-value>)",
             errorText: "rgb(var(--theme-error) / <alpha-value>)",

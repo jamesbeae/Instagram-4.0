@@ -11,10 +11,13 @@ import ReportPostDialog from './ReportPostDialog';
 import SharePostDialog from './SharePostDialog';
 import { postsListActions } from '../lib/redux/postsListSlice';
 import LoginPromptModal from './LoginPromptModal';
-export default function PostActions({ post, onComment, vertical = false }: {
+import SystemGlyph from './UI/Icons/SystemGlyph';
+import { faFlag } from '@fortawesome/free-solid-svg-icons';
+export default function PostActions({ post, onComment, vertical = false, inlineCounts = false }: {
     post: Post;
     onComment?: () => void;
     vertical?: boolean;
+    inlineCounts?: boolean;
 }) {
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
@@ -24,14 +27,15 @@ export default function PostActions({ post, onComment, vertical = false }: {
     const [reportNotice, setReportNotice] = useState('');
     const [shareOpen, setShareOpen] = useState(false);
     const [shareNotice, setShareNotice] = useState('');
+    const formatCount = (value: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
     useEffect(() => { setLiked(post.likes.some(l => l.userId === userId)); setCount(post.likes.length); setSaved(!!post.isSaved); }, [post, userId]);
     if (!userId) return <><div className={`post-actions ${vertical ? 'post-actions-vertical' : ''} flex items-center gap-3 py-2 text-sm`}>
-        <button type="button" aria-label="Like post" onClick={() => setLoginPrompt(true)}><LikeIcon />{vertical && <span>{count}</span>}</button>
-        <button type="button" aria-label="View comments" onClick={onComment}><CommentIcon />{vertical && <span>{post.comments.length}</span>}</button>
+        <button type="button" aria-label="Like post" onClick={() => setLoginPrompt(true)}><LikeIcon />{inlineCounts && <span className="post-action-count">{formatCount(count)}</span>}{vertical && <span>{count}</span>}</button>
+        <button type="button" aria-label="View comments" onClick={onComment}><CommentIcon />{inlineCounts && <span className="post-action-count">{formatCount(post.comments.length)}</span>}{vertical && <span>{post.comments.length}</span>}</button>
         <button type="button" aria-label="Share post" onClick={() => setLoginPrompt(true)}><SharePostIcon />{vertical && <span>Share</span>}</button>
-        <button type="button" aria-label="Save post" className="ml-auto" onClick={() => setLoginPrompt(true)}><SaveIcon />{vertical && <span>Save</span>}</button>
-        <button type="button" onClick={() => setLoginPrompt(true)} className="text-xs">Report</button>
-        {!vertical && <span>{count} {count === 1 ? 'like' : 'likes'}</span>}
+        <button type="button" aria-label="Save post" className="ml-auto post-action-save" onClick={() => setLoginPrompt(true)}><SaveIcon /></button>
+        <button type="button" aria-label="Report post" title="Report" onClick={() => setLoginPrompt(true)} className="post-action-report"><SystemGlyph icon={faFlag} /></button>
+        {!vertical && !inlineCounts && <span>{count} {count === 1 ? 'like' : 'likes'}</span>}
     </div>{loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}</>;
     async function like() {
         if (busy)
@@ -90,12 +94,12 @@ export default function PostActions({ post, onComment, vertical = false }: {
         }
     }
     return <div><div className={`post-actions flex items-center gap-3 py-2 ${vertical ? 'post-actions-vertical' : ''}`}>
-  <button type="button" aria-label={liked ? 'Unlike post' : 'Like post'} aria-pressed={liked} disabled={busy} onClick={like}>{liked ? <LikedIcon /> : <LikeIcon />}{vertical && <span>{count}</span>}</button>
-  <button type="button" aria-label="View comments" onClick={onComment}><CommentIcon />{vertical && <span>{post.comments.length}</span>}</button>
+  <button type="button" aria-label={liked ? 'Unlike post' : 'Like post'} aria-pressed={liked} disabled={busy} onClick={like}>{liked ? <LikedIcon /> : <LikeIcon />}{inlineCounts && <span className="post-action-count">{formatCount(count)}</span>}{vertical && <span>{count}</span>}</button>
+  <button type="button" aria-label="View comments" onClick={onComment}><CommentIcon />{inlineCounts && <span className="post-action-count">{formatCount(post.comments.length)}</span>}{vertical && <span>{post.comments.length}</span>}</button>
   <button type="button" aria-label="Share post" aria-haspopup="dialog" onClick={() => { setShareNotice(''); setShareOpen(true); }}><SharePostIcon />{vertical && <span>Share</span>}</button>
-  <button type="button" aria-label={saved ? 'Unsave post' : 'Save post'} aria-pressed={saved} disabled={busy} onClick={save} className={`ml-auto ${saved ? 'text-blue' : 'text-foreground'}`}><SaveIcon saved={saved} />{vertical && <span>Save</span>}</button>
-  <button type="button" aria-label="Report post" onClick={() => { setReportNotice(''); setReportOpen(true); }} className="text-xs">Report</button>
- </div><p className="text-sm font-semibold">{count} {count === 1 ? 'like' : 'likes'}</p>{error && <p role="alert" className="text-xs text-red-400">{error}</p>}{reportNotice && <p role="status" className="text-xs text-textSecondGray">{reportNotice}</p>}{reportOpen && <ReportPostDialog postId={post._id} onClose={() => setReportOpen(false)}
+  <button type="button" aria-label={saved ? 'Unsave post' : 'Save post'} aria-pressed={saved} disabled={busy} onClick={save} className={`ml-auto post-action-save ${saved ? 'text-brand' : 'text-foreground'}`}><SaveIcon saved={saved} /></button>
+  <button type="button" aria-label="Report post" title="Report" onClick={() => { setReportNotice(''); setReportOpen(true); }} className="post-action-report"><SystemGlyph icon={faFlag} /></button>
+ </div>{!inlineCounts && <p className="text-sm font-semibold">{count} {count === 1 ? 'like' : 'likes'}</p>}{error && <p role="alert" className="text-xs text-red-400">{error}</p>}{reportNotice && <p role="status" className="text-xs text-textSecondGray">{reportNotice}</p>}{reportOpen && <ReportPostDialog postId={post._id} onClose={() => setReportOpen(false)}
      onSubmitted={duplicate => setReportNotice(duplicate ? 'A report for this item is already awaiting review.' : 'Report submitted and awaiting review.')} />}
      {shareNotice && <p role="status" className="text-sm">{shareNotice}</p>}
      {shareOpen && <SharePostDialog key={post._id} post={post} onClose={() => setShareOpen(false)} onSent={name => {

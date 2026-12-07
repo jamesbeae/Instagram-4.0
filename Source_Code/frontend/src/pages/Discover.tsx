@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import Button from '../components/UI/Button/Button';
+import Avatar from '../components/UI/Avatar/Avatar';
 import Loading from '../components/UI/Loading';
 import usePrivateHttp from '../hooks/usePrivateHttp';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import publicHttp from '../lib/axios/http';
-import { useAppSelector } from '../hooks/useStore';
+import { useAppDispatch, useAppSelector } from '../hooks/useStore';
+import { shortContentActions } from '../lib/redux/shortContentSlice';
 import type { Post } from '../models/Post';
 import ExploreGrid from './ExploreGrid';
 import ReelsFeed from './ReelsFeed';
@@ -16,16 +18,18 @@ type PageRequest = { page: number };
 
 export default function Discover() {
     const mode: Mode = useLocation().pathname.endsWith('/reels') ? 'reels' : 'explore';
+    const viewerId = useAppSelector(state => state.authSlice.userInfo?._id ?? null);
     const [params] = useSearchParams();
     const searchKey = mode === 'explore' ? (params.get('q') || '') + ':' + (params.get('scope') || 'users') : '';
-    return <DiscoverFeed key={mode + ':' + searchKey} mode={mode} />;
+    return <DiscoverFeed key={mode + ':' + searchKey + ':' + viewerId} mode={mode} viewerId={viewerId} />;
 }
 
-function DiscoverFeed({ mode }: { mode: Mode }) {
+function DiscoverFeed({ mode, viewerId }: { mode: Mode; viewerId: string | null }) {
     const privateHttp = usePrivateHttp();
-    const userInfo = useAppSelector(state => state.authSlice.userInfo);
-    const http = userInfo ? privateHttp : publicHttp;
-    const [searchParams] = useSearchParams();
+    const http = viewerId ? privateHttp : publicHttp;
+    const dispatch = useAppDispatch();
+    const reels = useAppSelector(state => state.shortContentSlice.reels.items);
+    const [searchParams, setSearchParams] = useSearchParams();
     const query = mode === 'explore' ? (searchParams.get('q') || '').trim() : '';
     const scope = searchParams.get('scope') === 'posts' ? 'posts' : 'users';
     const isExplore = mode === 'explore';
@@ -37,16 +41,10 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
     const [pages, setPages] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [refreshVersion, setRefreshVersion] = useState(0);
-
-    useEffect(() => {
-        const refresh = () => { setRequest({ page: 1 }); setRefreshVersion(value => value + 1); };
-        window.addEventListener('reels-updated', refresh);
-        return () => window.removeEventListener('reels-updated', refresh);
-    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
+        const startedAt = Date.now();
         setLoading(true);
         setError('');
         const endpoint = query ? '/search' : `/post/${mode}`;
@@ -55,12 +53,18 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
             signal: controller.signal,
         }).then(({ data }) => {
             if (controller.signal.aborted) return;
-            setUsers(data.users || []);
-            setPosts(previous => {
-                if (request.page === 1) return data.postsList;
-                const seen = new Set(previous.map(post => post._id));
-                return [...previous, ...data.postsList.filter(post => !seen.has(post._id))];
-            });
+            if (isExplore) {
+                setUsers(data.users || []);
+                setPosts(previous => {
+                    if (request.page === 1) return data.postsList;
+                    const seen = new Set(previous.map(post => post._id));
+                    return [...previous, ...data.postsList.filter(post => !seen.has(post._id))];
+                });
+            } else {
+                dispatch(shortContentActions.received({
+                    feed: 'reels', viewerId, posts: data.postsList, page: request.page, startedAt,
+                }));
+            }
             setPages(data.pagination.totalPages);
         }).catch((reason: any) => {
             if (!controller.signal.aborted) setError(reason?.response?.data?.message || 'Unable to load content. Please try again.');
@@ -68,7 +72,7 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
             if (!controller.signal.aborted) setLoading(false);
         });
         return () => controller.abort();
-    }, [http, isExplore, mode, request, query, scope, refreshVersion]);
+    }, [dispatch, http, isExplore, mode, request, query, scope, viewerId]);
 
     const loadPage = useCallback((page: number) => {
         setLoading(true);
@@ -87,13 +91,27 @@ function DiscoverFeed({ mode }: { mode: Mode }) {
         onReach: loadNextPage, rootRef: exploreRoot, rootMargin: '0px 0px 240px',
     });
 
-    if (mode === 'reels') return <ReelsFeed posts={posts} loading={loading} error={error} hasMore={hasMore} onLoadMore={loadNextPage} />;
+    if (mode === 'reels') return <ReelsFeed posts={reels} loading={loading} error={error} hasMore={hasMore} onLoadMore={loadNextPage} />;
 
     return (
         <main ref={exploreRoot} className="discover-page explore-page min-w-0 flex-1 overflow-auto">
             <div className="explore-content">
-                <h1 className="mb-4 text-xl">{query ? `Search ${scope}: ${query}` : 'Explore'}</h1>
-                {query && scope === 'users' ? <div className="flex flex-col gap-3">{users.map(user => <Link key={user._id} to={`/profile/${user._id}`} className="border border-lightDark rounded p-3">{user.fullName || user.username} <span className="text-textGray">@{user.username}</span></Link>)}</div> : <ExploreGrid posts={posts} />}
+                <header className="explore-page-heading">
+                    <span className="explore-page-kicker">ZOCIAL / EXPLORE</span>
+                    <div className="explore-page-title-row">
+                        <div>
+                            <h1>{query ? `Results for “${query}”` : 'What’s new?'}</h1>
+                            <p>{query ? 'Find people and posts across your community.' : 'Ideas, people, and moments worth finding.'}</p>
+                        </div>
+                    </div>
+                    {query && <div className="explore-search-scopes" role="group" aria-label="Search result type">
+                        {(['users', 'posts'] as const).map(value => <button key={value} type="button" aria-pressed={scope === value}
+                            onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('scope', value); return next; })}>
+                            {value === 'users' ? 'People' : 'Posts'}
+                        </button>)}
+                    </div>}
+                </header>
+                {query && scope === 'users' ? <div className="explore-user-list">{users.map(user => <Link key={user._id} to={`/profile/${user._id}`} className="explore-user-result"><Avatar avatarUrl={user.avatar} username={user.username} className="explore-user-avatar" /><span><strong>{user.fullName || user.username}</strong><small>@{user.username}</small></span><span className="explore-user-arrow" aria-hidden="true">↗</span></Link>)}</div> : <ExploreGrid posts={posts} />}
                 {!loading && !error && !(query && scope === 'users' ? users.length : posts.length) && <p>{query ? `No ${scope} found.` : 'No posts yet.'}</p>}
                 <div className="explore-pagination">
                     {loading && <Loading message="Loading posts…" className="py-4" />}

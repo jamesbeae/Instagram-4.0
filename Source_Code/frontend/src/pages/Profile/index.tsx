@@ -15,6 +15,7 @@ const Profile = () => {
     }>();
     const privateHttp = usePrivateHttp();
     const currentUserId = useAppSelector(state => state.authSlice.userInfo?._id);
+    const publishedReels = useAppSelector(state => state.shortContentSlice.reels.published);
     const [profile, setProfile] = useState<ProfileType | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
@@ -50,15 +51,9 @@ const Profile = () => {
     useEffect(() => {
         const remove = (e: Event) => setProfile(p => p ? { ...p, posts: p.posts.filter(post => post._id !== (e as CustomEvent<string>).detail), reels: (p.reels || []).filter(post => post._id !== (e as CustomEvent<string>).detail), saved: (p.saved || []).filter(post => post._id !== (e as CustomEvent<string>).detail) } : p);
         const update = (e: Event) => setProfile(p => p ? { ...p, posts: p.posts.map(post => post._id === (e as CustomEvent).detail._id ? (e as CustomEvent).detail : post), reels: (p.reels || []).map(post => post._id === (e as CustomEvent).detail._id ? (e as CustomEvent).detail : post), saved: (p.saved || []).map(post => post._id === (e as CustomEvent).detail._id ? (e as CustomEvent).detail : post) } : p);
-        const createReel = (e: Event) => setProfile(p => {
-            const reel = (e as CustomEvent).detail;
-            if (!p || p._id !== reel.userId?._id) return p;
-            return { ...p, reels: [reel, ...(p.reels || []).filter(post => post._id !== reel._id)] };
-        });
         window.addEventListener('post-deleted', remove);
         window.addEventListener('post-updated', update);
-        window.addEventListener('reels-updated', createReel);
-        return () => { window.removeEventListener('post-deleted', remove); window.removeEventListener('post-updated', update); window.removeEventListener('reels-updated', createReel); };
+        return () => { window.removeEventListener('post-deleted', remove); window.removeEventListener('post-updated', update); };
     }, []);
     if (isLoading || (profile && profile._id !== _id && !errorMessage)) {
         return <Loading message="Đang tải hồ sơ..." className="self-start flex-1 mt-10 text-foreground" />;
@@ -74,14 +69,18 @@ const Profile = () => {
             </div>);
     }
     const canViewSaved = profile._id === currentUserId;
+    const profileReels = profile.reels || [];
+    const recordedReelIds = new Set(profileReels.map(reel => reel._id));
+    const newReels = canViewSaved ? publishedReels.filter(({ post }) => !recordedReelIds.has(post._id)).map(({ post }) => post) : [];
     return (
         <main className="profile-page" aria-labelledby="profile-name">
             <div className="profile-content" key={profile._id}>
+                <div className="profile-page-heading"><span>ZOCIAL / PROFILE</span><i aria-hidden="true" /></div>
                 <TopInformation profile={profile} onManageRelationships={() => setRelationshipsOpen(true)}
                     onProfileUpdated={user => setProfile(current => current?._id === profile._id ? { ...current, ...user } : current)} />
                 {canViewSaved && relationshipsOpen && <RelationshipManager profile={profile} onClose={() => setRelationshipsOpen(false)}
                     onUnfollow={userId => setProfile(current => current ? { ...current, followings: current.followings?.filter(user => user._id !== userId) } : current)} />}
-            <PostList posts={profile.posts || []} reels={profile.reels || []} saved={profile.saved || []} canViewSaved={canViewSaved} />
+            <PostList posts={profile.posts || []} reels={[...newReels, ...profileReels]} saved={profile.saved || []} canViewSaved={canViewSaved} />
             </div>
         </main>
     );

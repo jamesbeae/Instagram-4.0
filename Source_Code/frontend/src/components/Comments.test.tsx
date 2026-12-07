@@ -121,3 +121,22 @@ it('does not let a delayed initial comment list erase a newly saved comment', as
     await waitFor(() => expect(screen.queryByText('Loading comments…')).not.toBeInTheDocument());
     expect(screen.getByText('New comment')).toBeInTheDocument();
 });
+
+it('reveals the newly created reply even when a thread already has more than five replies', async () => {
+    const root = { ...comment, _id: 'root', content: 'Root comment', createdAt: new Date('2026-12-01T00:00:00Z') };
+    const replies = Array.from({ length: 7 }, (_, index) => ({ ...comment, _id: 'reply-' + index,
+        parentCommentId: 'root', content: 'Old reply ' + index, createdAt: new Date('2026-12-02T00:00:00Z') }));
+    const added = { ...comment, _id: 'reply-new', parentCommentId: 'root', content: 'My latest reply', createdAt: new Date('2026-12-03T00:00:00Z') };
+    const comments = [root, ...replies];
+    http.get.mockImplementation(url => Promise.resolve({ data: url.startsWith('/comment/') ? { comments } : { post: { ...post, comments: [...comments, added] } } }));
+    http.post.mockResolvedValue({ data: { comment: added } });
+    mount(false, author, { ...post, comments });
+    await screen.findByRole('button', { name: 'View replies (7)' });
+    fireEvent.click(screen.getByRole('button', { name: 'View replies (7)' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
+    const input = screen.getAllByPlaceholderText('Add a comment')[0];
+    fireEvent.change(input, { target: { value: 'My latest reply' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByText('My latest reply', { selector: 'span' })).toBeVisible();
+    expect(http.post).toHaveBeenCalledWith('/comment/create-comment', { postId: 'post', content: 'My latest reply', parentCommentId: 'root' });
+});

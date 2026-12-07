@@ -53,7 +53,7 @@ export default function CommentComposer({ postId, postData, onCreated, emoji = f
                 : 'Unable to post comment. Your draft is kept; please try again.');
         } finally { sending.current = false; setBusy(false); }
     }
-    if (!userId) return <div className="my-2"> <Button type="button" className="text-blue text-sm" onClick={() => setLoginPrompt(true)}>Log in to comment</Button>{loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}</div>;
+    if (!userId) return <div className="my-2"> <Button type="button" className="text-brand text-sm" onClick={() => setLoginPrompt(true)}>Log in to comment</Button>{loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}</div>;
     return <div className="comment-composer relative my-2 rounded-xl border border-lightSecondDark px-3 py-2 focus-within:border-textGray">
         <form className="flex items-center gap-2" onSubmit={event => { event.preventDefault(); void send(); }}>
             {emoji && <EmojiPicker disabled={busy} onSelect={icon => {

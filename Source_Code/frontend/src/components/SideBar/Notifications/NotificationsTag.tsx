@@ -1,6 +1,6 @@
+import SystemGlyph from "../../UI/Icons/SystemGlyph";
 import { useEffect, useId, useRef, useState } from "react";
 import { faEllipsis } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Notification } from "../../../models/Notification";
 import calculateTimeAgo from "../../../utils/calculateTimeAgo";
 import Avatar from "../../UI/Avatar/Avatar";
@@ -98,7 +98,7 @@ export default function NotificationsTag({ notification, onDismiss, onOpen, onSe
                         const fitsBelow = !panel || panel.bottom - button.bottom >= 100;
                         setOptions(current => current ? null : fitsAbove && !fitsBelow ? "above" : "below");
                     }}>
-                    <FontAwesomeIcon icon={faEllipsis} aria-hidden="true" />
+                    <SystemGlyph icon={faEllipsis} aria-hidden="true" />
                 </Button>
                 {options && (
                     <Card id={optionsId} className="notification-options" data-placement={options}>

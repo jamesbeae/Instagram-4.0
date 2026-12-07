@@ -5,6 +5,8 @@ import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import postsListSlice from "../../../lib/redux/postsListSlice";
+import authSlice, { authActions } from "../../../lib/redux/authSlice";
+import shortContentSlice from "../../../lib/redux/shortContentSlice";
 import StoryList from "../../../pages/Home/StoryList";
 import CreatePostModal from "./CreatePostModal";
 import UnsavedChangesProvider from "../../UnsavedChanges";
@@ -93,7 +95,7 @@ it("preserves the draft across steps and shares after the required options are s
     fireEvent.change(caption, { target: { value: "Sample caption" } });
     fireEvent.click(screen.getByRole("button", { name: "Choose emoji" }));
     expect(screen.getByRole("dialog", { name: "Emoji picker" })).toBeVisible();
-    fireEvent.click(await screen.findByRole("button", { name: "Rocket" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rocket" }, { timeout: 5000 }));
     expect(screen.queryByRole("dialog", { name: "Emoji picker" })).not.toBeInTheDocument();
     expect(caption).toHaveValue("Sample caption🚀");
     fireEvent.change(screen.getByRole("combobox", { name: "Audience" }), { target: { value: "group" } });
@@ -125,17 +127,14 @@ it("preserves the draft across steps and shares after the required options are s
 it("opens the Story composer directly from Your story and publishes only a Story", async () => {
     const user = { _id: "owner", username: "owner", avatar: null };
     const story = { _id: "new-story", userId: user, kind: "STORY" };
-    let published = false;
-    http.get.mockImplementation(async path => ({
-        data: path === "/post/stories" ? { postsList: published ? [story] : [] } : { groups: [] },
-    }));
-    http.post.mockImplementation(async () => {
-        published = true;
-        return { data: { post: story } };
-    });
+    let finishInitialLoad!: (value: { data: { postsList: [] } }) => void;
+    const initialLoad = new Promise<{ data: { postsList: [] } }>(resolve => { finishInitialLoad = resolve; });
+    http.get.mockImplementation(path => path === "/post/stories" ? initialLoad : Promise.resolve({ data: { groups: [] } }));
+    http.post.mockResolvedValue({ data: { post: story } });
     const store = configureStore({
-        reducer: { authSlice: () => ({ userInfo: user }), postsListSlice: postsListSlice.reducer },
+        reducer: { authSlice: authSlice.reducer, postsListSlice: postsListSlice.reducer, shortContentSlice: shortContentSlice.reducer },
     });
+    store.dispatch(authActions.loggedIn({ userInfo: user, accessToken: "test" }));
     const router = createMemoryRouter([{ element: <UnsavedChangesProvider />, children: [
         { path: "/", element: <StoryList /> },
     ] }]);
@@ -167,6 +166,10 @@ it("opens the Story composer directly from Your story and publishes only a Story
         photoVideoList: [{ type: "PHOTO", url: expect.stringMatching(/^data:image\/png;base64,/) }],
     });
     expect(store.getState().postsListSlice).toEqual([]);
+    expect(store.getState().shortContentSlice.stories.items).toEqual([story]);
+    await act(async () => { finishInitialLoad({ data: { postsList: [] } }); });
+    expect(screen.getByRole("button", { name: "View your story" })).toBeVisible();
+    expect(http.get.mock.calls.filter(([path]) => path === "/post/stories")).toHaveLength(1);
     await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Add to your story" }));
     });

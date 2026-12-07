@@ -1,5 +1,5 @@
+import SystemGlyph from "../../UI/Icons/SystemGlyph";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useRef } from "react";
 import Button from "../../UI/Button/Button";
 import { acceptedMediaTypes } from "./PhotoVideoInput";
@@ -16,7 +16,7 @@ export default function AddMoreVideoPhotoInput({ onFiles, busy, accept = accepte
     return (
         <div className="flex justify-end">
             <Button className="create-post-add-media" disabled={busy} onClick={() => inputRef.current?.click()}>
-                <FontAwesomeIcon icon={faPlus} aria-hidden="true" /> {label}
+                <SystemGlyph icon={faPlus} aria-hidden="true" /> {label}
             </Button>
             <input ref={inputRef} type="file" accept={accept} multiple={multiple} hidden
                 onChange={event => {

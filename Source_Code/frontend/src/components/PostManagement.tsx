@@ -1,6 +1,6 @@
+import SystemGlyph from "./UI/Icons/SystemGlyph";
 import { useEffect, useId, useRef, useState } from 'react';
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Post } from '../models/Post';
 import { useAppDispatch, useAppSelector } from '../hooks/useStore';
 import usePrivateHttp from '../hooks/usePrivateHttp';
@@ -114,7 +114,7 @@ export default function PostManagement({ post }: { post: Post }) {
                     setError('');
                     setOpen(value => !value);
                 }}>
-                <FontAwesomeIcon icon={faEllipsis} />
+                <SystemGlyph icon={faEllipsis} />
             </Button>
             {open && <Card id={optionsId} className="absolute right-0 top-full z-30 mt-2 flex w-40 flex-col gap-1 p-1.5 shadow-lg">
                 <Button className="rounded-xl px-3 py-2 text-left hover:bg-lightDark"

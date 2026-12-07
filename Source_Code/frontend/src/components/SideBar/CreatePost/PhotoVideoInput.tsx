@@ -1,6 +1,6 @@
+import SystemGlyph from "../../UI/Icons/SystemGlyph";
 import { useRef, useState } from "react";
 import { faImage } from "@fortawesome/free-regular-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Button from "../../UI/Button/Button";
 
 export const acceptedMediaTypes = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
@@ -34,7 +34,7 @@ export default function PhotoVideoInput({ onFiles, busy, accept = acceptedMediaT
                 setDragging(false);
                 if (!busy) onFiles(event.dataTransfer.files);
             }}>
-            <FontAwesomeIcon icon={faImage} className="text-3xl text-textGray" aria-hidden="true" />
+            <SystemGlyph icon={faImage} size={48} className="text-textGray" aria-hidden="true" />
             <p>{title}</p>
             {hint && <p className="text-sm text-textGray">{hint}</p>}
             <Button variant="primary" className="create-post-select-files" disabled={busy} onClick={() => inputRef.current?.click()}>
