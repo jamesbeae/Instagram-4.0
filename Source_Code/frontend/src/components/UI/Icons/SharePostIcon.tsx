@@ -8,4 +8,4 @@ export default function SharePostIcon() {
         <path d="m8.1 10.8 7.6-4.4M8.1 13.2l7.6 4.4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7"/>
         <path d="m11.2 9.1 2 1.2-2 1.2M11.2 12.5l2 1.2-2 1.2" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.4"/>
     </ZocialIcon>;
-}\n
+}

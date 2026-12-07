@@ -7,4 +7,4 @@ export default function ReelsIcon() {
         <path d="m7.5 3.8 2.2 4M14.6 3.8l2.1 4" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeWidth="1.8"/>
         <path d="m10 11.1 5.3 3.1-5.3 3.1z" fill="rgb(var(--theme-accent))" stroke="rgb(var(--theme-accent))" strokeLinejoin="round" strokeWidth="1.2"/>
     </ZocialIcon>;
-}\n
+}

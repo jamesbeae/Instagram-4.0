@@ -6,4 +6,4 @@ export default function CreateIcon() {
         <path d="M12 7.5v9M7.5 12h9" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeWidth="2.4"/>
         <path d="m18.4 4.2.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="rgb(var(--theme-accent))" stroke="none"/>
     </ZocialIcon>;
-}\n
+}

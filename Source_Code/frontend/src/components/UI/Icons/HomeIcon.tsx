@@ -6,4 +6,4 @@ export default function HomeIcon() {
         <path d="m7.3 7.4 4.7-3.7 3.2 2.5" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeWidth="2.1"/>
         <path d="M10.4 20v-3.2h3.2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.4"/>
     </ZocialIcon>;
-}\n
+}

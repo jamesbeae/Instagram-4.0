@@ -7,4 +7,4 @@ export default function NotificationIcon() {
         <path d="m18.6 3.3.6 1.6 1.6.6-1.6.6-.6 1.6L18 6.1l-1.6-.6 1.6-.6z" fill="rgb(var(--theme-accent))" stroke="none"/>
         <path d="M4 5 5 6" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5"/>
     </ZocialIcon>;
-}\n
+}

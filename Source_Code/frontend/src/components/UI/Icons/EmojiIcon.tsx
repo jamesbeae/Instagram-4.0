@@ -8,4 +8,4 @@ const EmojiIcon = ({ height = 13, width = 13 }: { height?: number; width?: numbe
         <path d="M8.5 13.5c.8 1.5 2 2.2 3.5 2.2s2.7-.7 3.5-2.2" stroke="rgb(var(--theme-accent))" strokeLinecap="round" strokeWidth="1.4"/>
     </ZocialIcon>
 );
-export default EmojiIcon;\n
+export default EmojiIcon;

@@ -7,4 +7,4 @@ export default function ExploreIcon() {
         <circle cx="19.5" cy="4.5" r="1.3" fill="rgb(var(--theme-accent))"/>
         <circle cx="4.5" cy="19.5" r="1" fill="currentColor"/>
     </ZocialIcon>;
-}\n
+}
