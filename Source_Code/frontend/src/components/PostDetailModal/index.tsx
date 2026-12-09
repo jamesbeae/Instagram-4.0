@@ -69,8 +69,10 @@ const PostDetailModal: React.FC<{
             <Card className="post-detail-dialog relative z-20"
                 role="dialog" tabIndex={-1} aria-label="Post details" aria-modal="true">
                 <div className="post-detail-media">
-                    {postDataState && <VideoPhotoSwiper videoPhotoList={postDataState.photoVideo}
-                        onPhotoClick={index => setZoomPhoto(postDataState.photoVideo[index] || null)} enablePhotoZoom />}
+                    {postDataState && (postDataState.photoVideo.length
+                        ? <VideoPhotoSwiper videoPhotoList={postDataState.photoVideo}
+                            onPhotoClick={index => setZoomPhoto(postDataState.photoVideo[index] || null)} enablePhotoZoom />
+                        : <p className="post-detail-text">{postDataState.caption}</p>)}
                 </div>
                 {postDataState && <PostDescription key={postDataState._id} postData={postDataState} onClose={closePostDetailModal} />}
             </Card>

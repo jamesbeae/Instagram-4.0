@@ -23,6 +23,18 @@
     background: var(--theme-card, #131314);
 }
 
+/* Text-only post (report UC-08): the caption takes the place of the media. */
+.post-detail-text {
+    margin: auto;
+    max-width: 36ch;
+    overflow-y: auto;
+    font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--theme-foreground, inherit);
+}
+
 .post-detail-media .swiper {
     width: 100%;
     height: 100%;
