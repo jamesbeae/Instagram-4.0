@@ -1,9 +1,11 @@
 const { Router } = require('express'), Joi = require('joi'), { Op } = require('sequelize');
 const { ROLES, ROLE_NAMES, roleName, roleFromName } = require('../helpers/roleHelper');
 const { USER_STATUS, CONTENT_STATUS, REPORT_STATUS, REPORT_DECISIONS } = require('../helpers/statusHelper');
-const { sequelize, Group, GroupMember, User, Post, Report, ReportResolution, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
+const { sequelize, MediaAttachment, Group, GroupMember, User, Post, Report, ReportResolution, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
 const { verifyJWT, optionalJWT, requireRole } = require('../middlewares/verifyJWT');
 const s = require('../services/socialService'), access = require('../services/accessService');
+// Posts shown under Reels: Reels plus regular posts that contain a video attachment.
+const hasVideo = require('sequelize').literal(`EXISTS (SELECT 1 FROM media_attachments va WHERE va.post_id = "Post"."id" AND va.media_type = 'VIDEO')`);
 const r = Router(), wrap = fn => async (req, res, next) => { try {
     const result = await fn(req);
     res.status(result.status || 200).json(result);
@@ -41,7 +43,7 @@ r.delete('/groups/:id', verifyJWT, wrap(async (req) => { const group = await own
     throw s.error(409, 'This list has shared posts. Delete or change those posts before removing the list.'); await group.destroy(); return { status: 200 }; }));
 r.get('/post/stories', optionalJWT, wrap(async (req) => ({ postsList: (await Post.findAll({ where: { kind: 'STORY', ...access.visibleWhere(req.currentUser?.id) }, include: s.includes, order: [['createdAt', 'DESC']], limit: 100 })).map(p => s.postJSON(p, req.currentUser?.id)) })));
 r.get('/post/explore', optionalJWT, wrap(async (req) => { const { page, limit } = parse(require('../validations/postValidation').feedQuerySchema, req.query); const { count, rows } = await Post.findAndCountAll({ where: { kind: 'POST', ...access.visibleWhere(req.currentUser?.id) }, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit, offset: (page - 1) * limit }); return { postsList: rows.map(p => s.postJSON(p, req.currentUser?.id)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } }; }));
-r.get('/post/reels', optionalJWT, wrap(async (req) => { const { page, limit } = parse(require('../validations/postValidation').feedQuerySchema, req.query); const { count, rows } = await Post.findAndCountAll({ where: { [Op.and]: [{ [Op.or]: [{ kind: 'REEL' }, { kind: 'POST', media: { [Op.contains]: [{ type: 'VIDEO' }] } }] }, access.visibleWhere(req.currentUser?.id)] }, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit, offset: (page - 1) * limit }); return { postsList: rows.map(p => s.postJSON(p, req.currentUser?.id)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } }; }));
+r.get('/post/reels', optionalJWT, wrap(async (req) => { const { page, limit } = parse(require('../validations/postValidation').feedQuerySchema, req.query); const { count, rows } = await Post.findAndCountAll({ where: { [Op.and]: [{ [Op.or]: [{ kind: 'REEL' }, { [Op.and]: [{ kind: 'POST' }, hasVideo] }] }, access.visibleWhere(req.currentUser?.id)] }, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit, offset: (page - 1) * limit }); return { postsList: rows.map(p => s.postJSON(p, req.currentUser?.id)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } }; }));
 r.post('/reports', verifyJWT, wrap(async (req) => { const data = parse(Joi.object({ postId: Joi.string().uuid(), targetUserId: Joi.string().uuid(), reason: Joi.string().trim().min(5).max(2000).required(), requestId: Joi.string().uuid() }).xor('postId', 'targetUserId'), req.body);
     if (data.requestId) {
         const retried = await Report.findOne({ where: { reporterId: req.currentUser.id, requestId: data.requestId } });
@@ -92,7 +94,7 @@ r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), wrap(asy
     if (query.postId) postWhere.id = query.postId;
     if (query.kind) postWhere.kind = query.kind;
     if (query.from || query.to) postWhere.createdAt = { ...(query.from ? { [Op.gte]: new Date(`${query.from}T00:00:00.000Z`) } : {}), ...(query.to ? { [Op.lt]: new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) };
-    const posts = await Post.findAll({ where: postWhere, attributes: ['id', 'content', 'media', 'mediaUrl', 'kind', 'createdAt'], order: [['createdAt', 'DESC']] });
+    const posts = await Post.findAll({ where: postWhere, attributes: ['id', 'content', 'kind', 'createdAt'], include: [{ model: MediaAttachment, as: 'attachments', attributes: ['id', 'url', 'mediaType', 'sortOrder'] }], order: [['createdAt', 'DESC']] });
     const ids = posts.map(p => p.id);
     const eventWhere = { postId: { [Op.in]: ids } };
     if (query.from || query.to) eventWhere.createdAt = { ...(query.from ? { [Op.gte]: new Date(`${query.from}T00:00:00.000Z`) } : {}), ...(query.to ? { [Op.lt]: new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) };
@@ -180,7 +182,7 @@ r.get('/admin/stats', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const range = query.from || query.to ? { createdAt } : {};
     const [users, activeUsers, disabledUsers, posts, stories, reels, openReports, resolvedReports, follows, likes, comments, saves, behaviorEvents] = await Promise.all([
         User.count({ where: range }), User.count({ where: { ...range, status: 'HOAT_DONG' } }), User.count({ where: { ...range, status: 'BI_KHOA' } }),
-        Post.count({ where: { ...range, kind: 'POST', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, kind: 'STORY', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, status: 'HOAT_DONG', [Op.or]: [{ kind: 'REEL' }, { kind: 'POST', media: { [Op.contains]: [{ type: 'VIDEO' }] } }] } }),
+        Post.count({ where: { ...range, kind: 'POST', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, kind: 'STORY', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, status: 'HOAT_DONG', [Op.or]: [{ kind: 'REEL' }, { [Op.and]: [{ kind: 'POST' }, hasVideo] }] } }),
         Report.count({ where: { ...range, status: REPORT_STATUS.PENDING } }), Report.count({ where: { ...range, status: REPORT_STATUS.RESOLVED } }),
         Follow.count({ where: range }), Like.count({ where: range }), Comment.count({ where: range }), Save.count({ where: range }), Interaction.count({ where: range })
     ]);

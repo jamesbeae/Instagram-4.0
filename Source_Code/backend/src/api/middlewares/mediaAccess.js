@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken'), { Op } = require('sequelize');
-const { Post, User } = require('../../database/models');
+const { Post, User, MediaAttachment } = require('../../database/models');
+const { storedMedia } = require('../services/mediaService');
 const { ROLES } = require('../helpers/roleHelper');
 const access = require('../services/accessService');
 // Local media follows post visibility. Public uploads remain readable without a login.
@@ -8,8 +9,11 @@ module.exports = async (req, res, next) => {
         const filename = req.path.slice(1);
         if (!/^[0-9a-f-]+\.(jpg|png|webp|gif|mp4|webm)$/.test(filename))
             return res.sendStatus(404);
-        const posts = await Post.findAll({ where: { [Op.or]: [{ media: { [Op.contains]: [{ localFile: filename }] } }, { media: { [Op.contains]: [{ assetId: filename }] } }] } });
-        if (!posts.length)
+        const attachments = await MediaAttachment.findAll({
+            where: { [Op.or]: [{ localFile: filename }, { assetId: filename }] },
+            include: [{ model: Post, as: 'post', required: true }],
+        });
+        if (!attachments.length)
             return res.sendStatus(404);
         let userId, isAdmin = false;
         const token = req.headers.authorization?.split(' ')[1];
@@ -32,9 +36,9 @@ module.exports = async (req, res, next) => {
             }
         }
         catch { }
-        for (const post of posts)
-            if (isAdmin || await access.canView(post, userId)) {
-                req.mediaAsset = post.media.find(m => m.localFile === filename || m.assetId === filename);
+        for (const attachment of attachments)
+            if (isAdmin || await access.canView(attachment.post, userId)) {
+                [req.mediaAsset] = storedMedia([attachment]);
                 return next();
             }
         return res.sendStatus(404);
