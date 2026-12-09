@@ -663,8 +663,16 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action, resolution: 'QA audited content decision.' }, o)).status, 200);
                 assert.equal((await request('GET', '/post/' + item._id)).status, action === 'hide' ? 404 : 200);
             }
+            // UC-28 3.1: "keep" on visible content records the conclusion and leaves the content visible.
+            const kept = await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'keep', resolution: 'Reviewed: no violation found.' }, o);
+            assert.deepEqual([kept.status, kept.data.changed], [200, false]);
+            assert.equal((await request('GET', '/post/' + item._id)).status, 200);
             const actions = (await request('GET', '/admin/actions', null, o)).data.actions;
             assert(actions.some(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id));
+            const keepRecord = actions.find(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id && a.details.resolution === 'Reviewed: no violation found.');
+            assert.deepEqual([keepRecord.details.decision, keepRecord.details.changed, keepRecord.details.status], ['keep', false, 'HOAT_DONG']);
+            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide for the duplicate check.' }, o)).status, 200);
+            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide again is rejected.' }, o)).status, 409);
             await request('DELETE', '/post/' + item._id, null, o);
         });
 

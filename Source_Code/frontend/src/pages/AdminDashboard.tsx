@@ -289,6 +289,10 @@ export default function AdminDashboard() {
                                 onClick={() => decision(post._id, post.hidden ? "keep" : "hide", `/admin/content/${post._id}/moderate`, post.hidden ? "Content restored." : "Content hidden.")}>
                                 {post.hidden ? "Restore visibility" : "Hide content"}
                             </Button>
+                            {!post.hidden && <Button className="admin-button" disabled={!canDecide(post._id)}
+                                onClick={() => decision(post._id, "keep", `/admin/content/${post._id}/moderate`, "Decision recorded. Content stays visible.")}>
+                                Keep visible
+                            </Button>}
                         </div>
                     </article>)}
                     {!current.pending && !current.error && !content.data?.postsList.length && <p className="admin-empty">No content matches these filters.</p>}

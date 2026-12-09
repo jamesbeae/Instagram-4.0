@@ -152,15 +152,21 @@ r.get('/admin/content', verifyJWT, requireRole('admin'), wrap(async (req) => {
 }));
 r.patch('/admin/content/:id/moderate', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const { action, resolution } = parse(Joi.object({ action: Joi.string().valid('keep', 'hide').required(), resolution: Joi.string().trim().min(5).max(1000).required() }), req.body);
-    await sequelize.transaction(async transaction => {
+    const changed = await sequelize.transaction(async transaction => {
         const post = await Post.findByPk(s.id(req.params.id), { transaction, lock: transaction.LOCK.UPDATE });
         if (!post || post.status === CONTENT_STATUS.DELETED) throw s.error(404, 'Content not found');
-        const hidden = action === 'hide';
-        if (post.hidden === hidden) throw s.error(409, `Content is already ${hidden ? 'hidden' : 'visible'}`);
-        await post.update({ status: hidden ? CONTENT_STATUS.RESTRICTED : CONTENT_STATUS.ACTIVE }, { transaction });
-        await AdminAction.create({ adminId: req.currentUser.id, targetUserId: post.userId, action: 'MODERATE_CONTENT', details: { decision: action, resolution, postId: post.id, kind: post.kind } }, { transaction });
+        const hide = action === 'hide';
+        if (hide && post.hidden) throw s.error(409, 'Content is already hidden');
+        // UC-28 (3.1): "keep" on visible content records the conclusion and reason without changing
+        // the display state. "keep" on restricted content concludes it is not a violation and shows it again.
+        const previousStatus = post.status;
+        const nextStatus = hide ? CONTENT_STATUS.RESTRICTED : CONTENT_STATUS.ACTIVE;
+        const changed = previousStatus !== nextStatus;
+        if (changed) await post.update({ status: nextStatus }, { transaction });
+        await AdminAction.create({ adminId: req.currentUser.id, targetUserId: post.userId, action: 'MODERATE_CONTENT', details: { decision: action, resolution, postId: post.id, kind: post.kind, previousStatus, status: nextStatus, changed } }, { transaction });
+        return changed;
     });
-    return { status: 200 };
+    return { status: 200, changed };
 }));
 r.get('/admin/users', verifyJWT, requireRole('admin'), wrap(async () => ({ users: (await User.findAll({ limit: 200 })).map(u => ({ ...s.safeUser(u), disabled: u.disabled, role: roleName(u.role) })) })));
 r.get('/admin/stats', verifyJWT, requireRole('admin'), wrap(async (req) => {
