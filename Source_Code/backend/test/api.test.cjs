@@ -133,6 +133,20 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(secondReport.data.report.id, firstReport.data.report.id);
             assert.equal((await request('POST', '/post/create-post', { ...retryPost, requestId: 'not-a-uuid' }, o)).status, 400);
             assert.equal((await request('DELETE', '/post/' + firstPost.data.post._id, null, o)).status, 200);
+            // 3.5.2.8: deletion is soft. The post disappears for everyone but its row and history stay.
+            const deletedId = firstPost.data.post._id;
+            assert.equal((await request('GET', '/post/' + deletedId, null, o)).status, 404);
+            assert.equal((await request('DELETE', '/post/' + deletedId, null, o)).status, 404);
+            assert.equal((await request('GET', '/comment/get-comments?postId=' + deletedId, null, v)).status, 404);
+            const historyClient = new Client({ connectionString: source.href });
+            await historyClient.connect();
+            try {
+                const row = async sql => (await historyClient.query(sql, [deletedId])).rows[0];
+                assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'DA_XOA');
+                assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 1);
+                assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
+                assert((await row('SELECT count(*)::int AS n FROM interactions WHERE post_id=$1')).n >= 2);
+            } finally { await historyClient.end(); }
         }
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
@@ -142,7 +156,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(u => u._id === ownerId), false);
-        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 3);
+        // Like, comment and follow on `post`, plus the comment on the soft-deleted retry post (notifications are kept).
+        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 4);
         assert.equal((await request('GET', '/message?sender_id=' + viewerId + '&receiver_id=' + ownerId, null, o)).status, 403);
         assert.equal((await request('GET', '/user/get-profile?_id=invalid', null, o)).status, 400);
         assert.equal((await request('POST', '/post/' + post._id + '/interaction', { type: 'VIEW' }, v)).status, 201);

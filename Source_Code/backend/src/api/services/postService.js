@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const { Post, Follow, sequelize } = require('../../database/models');
 const social = require('./socialService');
 const { prepareMedia, removeMedia } = require('./mediaService');
+const { CONTENT_STATUS } = require('../helpers/statusHelper');
 exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = "POST", visibility = "public", groupId, requestId }) => {
     // A retried submission (same author and request_id) returns the post that was already stored.
     if (requestId) {
@@ -55,13 +56,13 @@ exports.getFollowingFeed = async ({ page, limit, currentUserId }) => {
 exports.getPostDetail = async (postId, currentUserId) => ({ status: 200, post: social.postJSON(await social.findPost(postId, currentUserId), currentUserId) });
 exports.deletePost = async ({ postId, userId }) => {
     const post = await Post.findByPk(social.id(postId));
-    if (!post)
+    if (!post || post.status === CONTENT_STATUS.DELETED)
         throw social.error(404, "Post not found");
     if (post.userId !== userId)
         throw social.error(403, 'You can only delete your own posts');
-    const media = post.media;
-    await sequelize.transaction(transaction => Post.destroy({ where: { id: postId, userId }, transaction }));
-    await removeMedia(media);
+    // 3.5.2.8: deletion is a status change. The row, its media and the likes, comments, reports and
+    // behaviour events that reference it stay for history and moderation, but nobody can view it.
+    await post.update({ status: CONTENT_STATUS.DELETED });
     return { status: 200, message: 'Post deleted' };
 };
 
