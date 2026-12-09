@@ -10,7 +10,7 @@ const {
 router.get("/get-all-users", userController.getAllUsers);
 
 // Get Suggested Users route:
-router.get("/get-suggested-users", verifyJWT, userController.getSuggestedUsers);
+router.get("/get-suggested-users", verifyJWT, require("../controllers/suggestionController").getSuggestedUsers);
 
 // Get User Profile route:
 router.get("/get-profile", optionalJWT, userController.getUserProfile);

@@ -1,47 +1,62 @@
-const { Op } = require('sequelize');
-const { roleView } = require('../helpers/roleHelper');
-const { User, Follow, Post, Save, sequelize } = require('../../database/models');
+// UserService (report 3.2.1.2): profiles, follows and the creator role.
+const userDAO = require('../dao/userDAO');
+const followDAO = require('../dao/followDAO');
+const postDAO = require('../dao/postDAO');
+const saveDAO = require('../dao/saveDAO');
 const s = require('./socialService');
-exports.getAllUsers = async () => ({ status: 200, users: (await User.findAll({ where: { status: 'HOAT_DONG' }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['username', 'ASC']], limit: 500 })).map(s.safeUser) });
-exports.getSuggestedUsers = s.suggestedUsers;
+const access = require('./accessService');
+const behavior = require('./behaviorService');
+const notifications = require('./notificationService');
+const { ROLES, roleView } = require('../helpers/roleHelper');
+
+exports.getAllUsers = async () => ({ status: 200, users: (await userDAO.listActive()).map(s.safeUser) });
+exports.getSuggestedUsers = userId => require('./suggestionService').suggestedUsers(userId);
+
 exports.getUserProfile = async (profileId, currentUserId) => {
-    const user = await User.findByPk(s.id(profileId));
+    const user = await userDAO.findById(s.id(profileId));
     if (!user || user.disabled)
         throw s.error(404, 'User not found');
+    const visible = access.visibleWhere(currentUserId);
     const [followers, following, posts, reels, saved] = await Promise.all([
-        Follow.findAll({ where: { followingId: profileId } }), Follow.findAll({ where: { followerId: profileId } }),
-        Post.findAll({ where: { userId: profileId, kind: 'POST', ...require('./accessService').visibleWhere(currentUserId) }, include: s.includes, order: [['createdAt', 'DESC']] }),
-        Post.findAll({ where: { userId: profileId, kind: 'REEL', ...require('./accessService').visibleWhere(currentUserId) }, include: s.includes, order: [['createdAt', 'DESC']] }),
-        profileId === currentUserId ? Save.findAll({ where: { userId: profileId }, include: [{ model: Post, as: 'post', include: s.includes }], order: [['createdAt', 'DESC']] }) : []
+        followDAO.followersOf(profileId), followDAO.followingOf(profileId),
+        postDAO.findAll({ userId: profileId, kind: 'POST', ...visible }, { order: [['createdAt', 'DESC']] }),
+        postDAO.findAll({ userId: profileId, kind: 'REEL', ...visible }, { order: [['createdAt', 'DESC']] }),
+        profileId === currentUserId ? saveDAO.listForUser(profileId, postDAO.includes) : [],
     ]);
-    const users = async (ids) => ids.length ? (await User.findAll({ where: { id: { [Op.in]: ids }, status: 'HOAT_DONG' } })).map(s.safeUser) : [];
-    return { status: 200, profile: { ...s.safeUser(user), ...(profileId === currentUserId ? { email: user.email } : {}), followers: await users(followers.map(f => f.followerId)), followings: await users(following.map(f => f.followingId)), posts: posts.map(p => s.postJSON(p, currentUserId)), reels: reels.map(p => s.postJSON(p, currentUserId)), saved: (await Promise.all(saved.filter(x => x.post).map(async (x) => (await require('./accessService').canView(x.post, currentUserId)) ? s.postJSON(x.post, currentUserId) : null))).filter(Boolean) } };
+    const users = async ids => (await userDAO.findActiveByIds(ids)).map(s.safeUser);
+    const visibleSaved = await Promise.all(saved.filter(x => x.post).map(async x => (await access.canView(x.post, currentUserId)) ? s.postJSON(x.post, currentUserId) : null));
+    return { status: 200, profile: {
+        ...s.safeUser(user), ...(profileId === currentUserId ? { email: user.email } : {}),
+        followers: await users(followers.map(f => f.followerId)), followings: await users(following.map(f => f.followingId)),
+        posts: posts.map(p => s.postJSON(p, currentUserId)), reels: reels.map(p => s.postJSON(p, currentUserId)),
+        saved: visibleSaved.filter(Boolean),
+    } };
 };
+
 exports.createFollow = async (userId, followingId) => {
     s.id(followingId);
     if (userId === followingId)
         throw s.error(400, 'You cannot follow yourself');
-    if (!await User.findOne({ where: { id: followingId, status: 'HOAT_DONG' } }))
+    if (!await userDAO.findActiveById(followingId))
         throw s.error(404, 'User not found');
-    const { created, notification } = await sequelize.transaction(async (transaction) => {
-        const [, created] = await Follow.findOrCreate({ where: { followerId: userId, followingId }, transaction });
-        if (created)
-            await s.record(userId, 'FOLLOW', null, followingId, transaction);
-        const notification = created ? await s.notify(userId, followingId, 'FOLLOW', null, transaction) : null;
+    const { created, notification } = await postDAO.transaction(async transaction => {
+        const [, created] = await followDAO.create(userId, followingId, transaction);
+        if (created) await behavior.record(userId, 'FOLLOW', null, followingId, transaction);
+        const notification = created ? await notifications.notify(userId, followingId, 'FOLLOW', null, transaction) : null;
         return { created, notification };
     });
-    if (created) s.emitNotification(followingId, notification);
+    if (created) notifications.emit(followingId, notification);
     return { status: 200, following: true };
 };
 exports.deleteFollow = async (userId, followingId) => {
     s.id(followingId);
-    if (!await User.findOne({ where: { id: followingId, status: 'HOAT_DONG' } }))
+    if (!await userDAO.findActiveById(followingId))
         throw s.error(404, 'User not found');
-    await sequelize.transaction(async transaction => {
-        const count = await Follow.destroy({ where: { followerId: userId, followingId }, transaction });
+    await postDAO.transaction(async transaction => {
         // UC-17 / 2.2.2: unfollowing does not change relation lists. The account stays a member
         // until the list owner removes it; only new members must be accounts the owner follows.
-        if (count) await s.record(userId, 'UNFOLLOW', null, followingId, transaction);
+        if (await followDAO.remove(userId, followingId, transaction))
+            await behavior.record(userId, 'UNFOLLOW', null, followingId, transaction);
     });
     return { status: 200, following: false };
 };
@@ -49,12 +64,12 @@ exports.deleteFollow = async (userId, followingId) => {
 exports.updateProfile = async (userId, { avatarData, ...input }) => {
     const allowed = ['username', 'email', 'fullName', 'bio', 'avatar'];
     const update = Object.fromEntries(allowed.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
-    const user = await User.findByPk(userId);
+    const user = await userDAO.findById(userId);
     if (!user) throw s.error(404, 'User not found');
-    if (update.username !== undefined && await User.findOne({ where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col('username')), update.username.toLowerCase()), { id: { [Op.ne]: userId } }] } })) throw s.error(409, 'username');
+    if (update.username !== undefined && await userDAO.findOtherByLower('username', update.username, userId)) throw s.error(409, 'username');
     if (update.email !== undefined) {
         update.email = update.email.trim().toLowerCase();
-        if (await User.findOne({ where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col('email')), update.email), { id: { [Op.ne]: userId } }] } })) throw s.error(409, 'email');
+        if (await userDAO.findOtherByLower('email', update.email, userId)) throw s.error(409, 'email');
     }
     if (avatarData !== undefined) update.avatar = avatarData === null ? null : await require('./mediaService').prepareAvatar(avatarData);
     try { await user.update(update); }
@@ -63,4 +78,10 @@ exports.updateProfile = async (userId, { avatarData, ...input }) => {
         throw error;
     }
     return { status: 200, userInfo: { ...s.safeUser(user), email: user.email, role: roleView(user.role) } };
+};
+
+// Accounts can switch themselves to the creator role; administrators keep theirs.
+exports.becomeCreator = async currentUser => {
+    if (currentUser.role !== 'admin') await userDAO.setRole(currentUser.id, ROLES.CREATOR);
+    return { status: 200 };
 };
