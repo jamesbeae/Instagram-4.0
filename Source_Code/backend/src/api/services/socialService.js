@@ -363,8 +363,27 @@ exports.getMessages = async (userId, peerId, { page = 1, limit = 50, before = nu
     return messages.reverse().map(message => exports.messageJSON(message, message.senderId === userId ? peerId : userId));
 };
 exports.notifications = async (receiverId) => ({ status: 200, notifications: (await Notification.findAll({ where: { receiverId }, include: [{ model: User, as: 'sender', attributes: ['id', 'username', 'fullName', 'avatar'] }], order: [['createdAt', 'DESC']], limit: 100 })).map(n => ({ ...n.get({ plain: true }), _id: n.id, sender: n.sender ? safeUser(n.sender) : null })) });
+// FR-16 / UC-22: suggest active accounts the user does not follow yet, ranked by shared interest:
+// posts both accounts liked, the candidate's posts the user liked, accounts the user follows that
+// follow the candidate, and whether the candidate already follows the user. Without any signal the
+// newest accounts come first.
+const SUGGESTION_LIMIT = 50;
 exports.suggestedUsers = async (userId) => {
-    const following = await Follow.findAll({ where: { followerId: userId }, attributes: ['followingId'] });
-    const excluded = [userId, ...following.map(x => x.followingId)];
-    return { status: 200, users: (await User.findAll({ where: { id: { [Op.notIn]: excluded }, status: 'HOAT_DONG' }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['createdAt', 'DESC']] })).map(safeUser) };
+    const users = await sequelize.query(`
+        SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
+            2 * (SELECT count(*) FROM likes mine JOIN likes theirs ON theirs.post_id = mine.post_id
+                  WHERE mine.user_id = $userId AND theirs.user_id = u.id AND mine.post_id IS NOT NULL)
+          + 3 * (SELECT count(*) FROM likes l JOIN posts p ON p.id = l.post_id
+                  WHERE l.user_id = $userId AND p.user_id = u.id AND p.status = 'HOAT_DONG')
+          +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.following_id
+                  WHERE mine.follower_id = $userId AND theirs.following_id = u.id)
+          + 2 * (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.following_id = $userId))::int
+            AS score
+          FROM users u
+         WHERE u.id <> $userId AND u.status = 'HOAT_DONG'
+           AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.following_id = u.id)
+         ORDER BY score DESC, u.created_at DESC, u.id
+         LIMIT $limit
+    `, { bind: { userId, limit: SUGGESTION_LIMIT }, type: QueryTypes.SELECT });
+    return { status: 200, users: users.map(user => ({ ...safeUser(user), score: Number(user.score) })) };
 };
