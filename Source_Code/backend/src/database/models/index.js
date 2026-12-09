@@ -29,7 +29,18 @@ const define = (name, tableName, fields) => sequelize.define(name, {
 const Like = define('Like', 'likes', { userId: uuid(), postId: { type: D.UUID }, commentId: { type: D.UUID } });
 const Comment = define('Comment', 'comments', { userId: uuid(), postId: uuid(), parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false }, requestId: requestId() });
 const Save = define('Save', 'saves', { userId: uuid(), postId: uuid() });
-const Message = define('Message', 'messages', { senderId: uuid(), receiverId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, requestId: requestId() });
+// 3.5.2.3 / 3.5.2.12: a direct conversation and its two members; the recipient of a message is the other member.
+const Conversation = sequelize.define('Conversation', {
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+}, { tableName: 'conversations', underscored: true, updatedAt: false });
+const ConversationMember = sequelize.define('ConversationMember', {
+    conversationId: { type: D.UUID, allowNull: false, primaryKey: true },
+    userId: { type: D.UUID, allowNull: false, primaryKey: true },
+}, { tableName: 'conversation_members', underscored: true, timestamps: false });
+Conversation.hasMany(ConversationMember, { foreignKey: 'conversationId', as: 'members' });
+ConversationMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'DA_GUI' }, requestId: requestId() });
+Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
 const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false } });
 const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
 Post.hasMany(Like, { foreignKey: 'postId', as: 'likes' });
@@ -64,4 +75,4 @@ AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 Group.hasMany(GroupMember, { foreignKey: 'groupId', as: 'members' });
 GroupMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-module.exports = { Group, GroupMember, Report, ReportResolution, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };
+module.exports = { Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };

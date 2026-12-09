@@ -1,5 +1,5 @@
 const { Op, QueryTypes } = require('sequelize');
-const { sequelize, User, Post, Like, Comment, Save, Message, Notification, Interaction, Follow } = require('../../database/models');
+const { sequelize, User, Post, Like, Comment, Save, Message, Conversation, ConversationMember, Notification, Interaction, Follow } = require('../../database/models');
 const Joi = require('joi');
 let realtime;
 exports.setRealtime = io => { realtime = io; };
@@ -200,33 +200,40 @@ exports.canMessage = async (userId, peerId, transaction) => {
     ]);
     return Boolean(outgoing && incoming);
 };
+// 3.5.2.3 / 3.5.2.12: the direct conversation of two accounts, or null when they never exchanged a message.
+const findConversationId = exports.findConversationId = async (userId, peerId, transaction) => {
+    const [row] = await sequelize.query(`
+        SELECT a.conversation_id AS id
+          FROM conversation_members a
+          JOIN conversation_members b ON b.conversation_id = a.conversation_id AND b.user_id = $peerId
+         WHERE a.user_id = $userId
+         LIMIT 1
+    `, { bind: { userId, peerId }, type: QueryTypes.SELECT, transaction });
+    return row?.id || null;
+};
 exports.messageInbox = async userId => {
     const peers = await sequelize.query(`
-        WITH peers AS (
-            SELECT receiver_id AS peer_id FROM messages WHERE sender_id = $userId
-            UNION SELECT sender_id FROM messages WHERE receiver_id = $userId
-        )
         SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
             (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
                 AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
                 AND u.status='HOAT_DONG') AS "canMessage",
             (SELECT COUNT(*)::int FROM messages m
-                WHERE m.receiver_id = $userId AND m.sender_id = u.id AND m.read_at IS NULL
+                WHERE m.conversation_id = mine.conversation_id AND m.sender_id = u.id AND m.read_at IS NULL
             ) AS "unreadCount",
             last_message.contents AS "lastMessageContents",
             last_message.sender_id AS "lastMessageSenderId",
             last_message.created_at AS "lastMessageCreatedAt"
-        FROM peers
-        JOIN users u ON u.id = peers.peer_id
+        FROM conversation_members mine
+        JOIN conversation_members other ON other.conversation_id = mine.conversation_id AND other.user_id <> mine.user_id
+        JOIN users u ON u.id = other.user_id
         JOIN LATERAL (
             SELECT m.contents, m.sender_id, m.created_at
             FROM messages m
-            WHERE (m.sender_id = $userId AND m.receiver_id = u.id)
-                OR (m.sender_id = u.id AND m.receiver_id = $userId)
+            WHERE m.conversation_id = mine.conversation_id
             ORDER BY m.created_at DESC, m.id DESC
             LIMIT 1
         ) last_message ON true
-        WHERE u.id <> $userId
+        WHERE mine.user_id = $userId
         ORDER BY last_message.created_at DESC, u.username
     `, { bind: { userId }, type: QueryTypes.SELECT });
     const toInboxUser = peer => ({
@@ -244,22 +251,28 @@ exports.messageInbox = async userId => {
         unreadCount: peers.reduce((total, peer) => total + peer.unreadCount, 0),
     };
 };
-exports.markMessagesRead = async (receiverId, messageId) => {
-    const message = await Message.findOne({ where: { id: id(messageId), receiverId } });
-    if (!message) throw error(404, 'Message not found');
-    const [updated] = await Message.update({ readAt: new Date() }, {
-        where: { receiverId, senderId: message.senderId, readAt: null, createdAt: { [Op.lte]: message.createdAt } },
+exports.markMessagesRead = async (readerId, messageId) => {
+    // The reader must be the other member of the message's conversation, not its sender.
+    const message = await Message.findOne({
+        where: { id: id(messageId), senderId: { [Op.ne]: readerId } },
+        include: [{ model: Conversation, as: 'conversation', required: true, attributes: ['id'],
+            include: [{ model: ConversationMember, as: 'members', required: true, where: { userId: readerId }, attributes: [] }] }],
     });
-    if (updated) realtime?.to('user:' + receiverId).emit('messageInboxChanged');
+    if (!message) throw error(404, 'Message not found');
+    const [updated] = await Message.update({ readAt: new Date(), deliveryStatus: 'DA_XEM' }, {
+        where: { conversationId: message.conversationId, senderId: { [Op.ne]: readerId }, readAt: null, createdAt: { [Op.lte]: message.createdAt } },
+    });
+    if (updated) realtime?.to('user:' + readerId).emit('messageInboxChanged');
 };
 exports.createMessage = async (senderId, receiverId, contents, messageId) => {
     id(receiverId);
-    if (senderId === receiverId.toLowerCase()) throw error(400, 'You cannot message yourself');
+    receiverId = receiverId.toLowerCase();
+    if (senderId === receiverId) throw error(400, 'You cannot message yourself');
     if (messageId !== undefined)
         messageId = id(messageId);
     if (typeof contents !== 'string' || !contents.trim() || contents.length > 4000)
         throw error(400, 'Message must contain 1–4000 characters');
-    const values = { senderId, receiverId, contents: contents.trim() };
+    const text = contents.trim();
     const { message, created } = await sequelize.transaction(async transaction => {
         if (!await findMessageRecipient(senderId, receiverId, transaction))
             throw error(404, 'Recipient not found');
@@ -268,6 +281,20 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
             if (existing)
                 return { message: existing, created: false };
         }
+        // Serialise the first message of a pair so two concurrent sends cannot open two conversations.
+        const [low, high] = [senderId, receiverId].sort();
+        await sequelize.query('SELECT pg_advisory_xact_lock(hashtext($1))', { bind: ['conversation:' + low + ':' + high], transaction });
+        let conversationId = await findConversationId(senderId, receiverId, transaction);
+        if (!conversationId) {
+            // UC-18 2.1.2: the conversation, its two members and the first message are saved together.
+            const conversation = await Conversation.create({}, { transaction });
+            await ConversationMember.bulkCreate([
+                { conversationId: conversation.id, userId: senderId },
+                { conversationId: conversation.id, userId: receiverId },
+            ], { transaction });
+            conversationId = conversation.id;
+        }
+        const values = { conversationId, senderId, contents: text };
         if (!messageId)
             return { message: await Message.create(values, { transaction }), created: true };
         const [message, created] = await Message.findOrCreate({
@@ -276,38 +303,42 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
         });
         return { message, created };
     });
-    if (message.senderId !== senderId || message.receiverId !== receiverId.toLowerCase() || message.contents !== values.contents)
+    if (message.senderId !== senderId || message.contents !== text
+        || message.conversationId !== await findConversationId(senderId, receiverId))
         throw error(409, 'Message ID already used');
-    const data = exports.messageJSON(message);
+    const data = exports.messageJSON(message, receiverId);
     if (created) {
-        realtime?.to('user:' + message.receiverId).emit('receiveMessage', data);
-        realtime?.to(['user:' + senderId, 'user:' + message.receiverId]).emit('messageInboxChanged');
+        realtime?.to('user:' + receiverId).emit('receiveMessage', data);
+        realtime?.to(['user:' + senderId, 'user:' + receiverId]).emit('messageInboxChanged');
     }
     return data;
 };
-exports.messageJSON = message => { const m = message.get({ plain: true }); return { ...m, _id: m.id, sender_id: m.senderId, receiver_id: m.receiverId }; };
-exports.getMessages = async (senderId, receiverId, { page = 1, limit = 50, before = null } = {}) => {
-    id(receiverId);
-    if (!await User.findByPk(receiverId))
+// receiverId is the other member of the conversation; the API keeps exposing it as receiver_id.
+exports.messageJSON = (message, receiverId) => {
+    const m = message.get ? message.get({ plain: true }) : message;
+    return { ...m, _id: m.id, sender_id: m.senderId, receiverId, receiver_id: receiverId };
+};
+exports.getMessages = async (userId, peerId, { page = 1, limit = 50, before = null } = {}) => {
+    id(peerId);
+    peerId = peerId.toLowerCase();
+    if (!await User.findByPk(peerId))
         throw error(404, 'Recipient not found');
-    // Participants keep read access to their existing history after an unfollow; sending still requires mutual follows.
+    // Members keep read access to their existing history after an unfollow; sending still requires mutual follows.
+    const conversationId = await findConversationId(userId, peerId);
+    if (!conversationId) return [];
     const messages = await sequelize.query(`
-        WITH conversation AS NOT MATERIALIZED (
-            SELECT * FROM messages
-            WHERE (sender_id = $senderId AND receiver_id = $receiverId)
-                OR (sender_id = $receiverId AND receiver_id = $senderId)
-        )
-        SELECT * FROM conversation
-        WHERE $before::uuid IS NULL OR (created_at, id) < (
-            SELECT created_at, id FROM conversation WHERE id = $before
-        )
+        SELECT * FROM messages
+        WHERE conversation_id = $conversationId
+          AND ($before::uuid IS NULL OR (created_at, id) < (
+              SELECT created_at, id FROM messages WHERE id = $before AND conversation_id = $conversationId
+          ))
         ORDER BY created_at DESC, id DESC
         LIMIT $limit OFFSET $offset
     `, {
-        bind: { senderId, receiverId, before, limit, offset: before ? 0 : (page - 1) * limit },
+        bind: { conversationId, before, limit, offset: before ? 0 : (page - 1) * limit },
         model: Message, mapToModel: true, type: QueryTypes.SELECT,
     });
-    return messages.reverse().map(exports.messageJSON);
+    return messages.reverse().map(message => exports.messageJSON(message, message.senderId === userId ? peerId : userId));
 };
 exports.notifications = async (receiverId) => ({ status: 200, notifications: (await Notification.findAll({ where: { receiverId }, include: [{ model: User, as: 'sender', attributes: ['id', 'username', 'fullName', 'avatar'] }], order: [['createdAt', 'DESC']], limit: 100 })).map(n => ({ ...n.get({ plain: true }), _id: n.id, sender: n.sender ? safeUser(n.sender) : null })) });
 exports.suggestedUsers = async (userId) => {
