@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken'), { Op } = require('sequelize');
-const { Post, User, Role } = require('../../database/models');
+const { Post, User } = require('../../database/models');
+const { ROLES } = require('../helpers/roleHelper');
 const access = require('../services/accessService');
 // Local media follows post visibility. Public uploads remain readable without a login.
 module.exports = async (req, res, next) => {
@@ -15,18 +16,18 @@ module.exports = async (req, res, next) => {
         try {
             if (token) {
                 const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_CODE);
-                const user = await User.findByPk(decoded.userInfo.id, { include: [{ model: Role, as: 'role' }] });
+                const user = await User.findByPk(decoded.userInfo.id);
                 if (user && !user.disabled && user.tokenVersion === (decoded.userInfo.tokenVersion || 0)) {
                     userId = user.id;
-                    isAdmin = user.role?.name === 'admin';
+                    isAdmin = user.role === ROLES.ADMIN;
                 }
             }
             else if (req.cookies.jwt) {
                 const decoded = jwt.verify(req.cookies.jwt, process.env.REFRESH_TOKEN_CODE);
-                const user = await User.findOne({ where: { id: decoded.userInfo.id, refreshToken: req.cookies.jwt, disabled: false }, include: [{ model: Role, as: 'role' }] });
+                const user = await User.findOne({ where: { id: decoded.userInfo.id, refreshToken: req.cookies.jwt, disabled: false } });
                 if (user) {
                     userId = user.id;
-                    isAdmin = user.role?.name === 'admin';
+                    isAdmin = user.role === ROLES.ADMIN;
                 }
             }
         }

@@ -4,7 +4,8 @@ const Joi = require('joi');
 require('dotenv').config();
 const { hashPassword } = require('../src/api/helpers/authHelper');
 const { signUpSchema } = require('../src/api/validations/authValidation');
-const { sequelize, User, Role, AdminAction } = require('../src/database/models');
+const { sequelize, User, AdminAction } = require('../src/database/models');
+const { ROLES } = require('../src/api/helpers/roleHelper');
 
 class BootstrapError extends Error {}
 
@@ -53,14 +54,13 @@ async function main() {
 
     const passwordHash = await hashPassword(value.password);
     await sequelize.transaction(async transaction => {
-        // Lock the role row so concurrent bootstrap attempts cannot both create an admin.
-        const role = await Role.findOne({ where: { name: 'admin' }, transaction, lock: transaction.LOCK.UPDATE });
-        if (!role) throw new BootstrapError('The admin role is missing. Run database migrations first.');
-        if (await User.count({ where: { roleId: role.id, disabled: false }, transaction }))
+        // Serialise concurrent bootstrap attempts so they cannot both create an admin.
+        await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('bootstrap-admin'))", { transaction });
+        if (await User.count({ where: { role: ROLES.ADMIN, disabled: false }, transaction }))
             throw new BootstrapError('An active admin already exists. Use Moderation → Accounts to grant admin access.');
 
         const user = await User.create({
-            username: value.username, email: value.email, fullName: value.fullName, passwordHash, roleId: role.id,
+            username: value.username, email: value.email, fullName: value.fullName, passwordHash, role: ROLES.ADMIN,
         }, { transaction });
         await AdminAction.create({
             adminId: user.id, targetUserId: user.id, action: 'BOOTSTRAP_ADMIN', details: { source: 'operator_cli' },

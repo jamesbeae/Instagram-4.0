@@ -477,7 +477,17 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/reports/' + report.data.report.id, { action: 'hide-post' }, v)).status, 403);
             const testClient = new Client({ connectionString: source.href });
             await testClient.connect();
-            await testClient.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='admin') WHERE id=$1", [ownerId]);
+            await testClient.query("UPDATE users SET role='ADMIN' WHERE id=$1", [ownerId]);
+            // 2.2.2 / 3.5.3: the database refuses to remove the last active administrator.
+            const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND NOT disabled")).rows[0].n;
+            const adminsBefore = await activeAdmins();
+            assert(adminsBefore >= 1);
+            for (const change of ["UPDATE users SET role='USER' WHERE role='ADMIN'", "UPDATE users SET disabled=true WHERE role='ADMIN'"]) {
+                await assert.rejects(testClient.query(change), /At least one active administrator/);
+                assert.equal(await activeAdmins(), adminsBefore);
+            }
+            await assert.rejects(testClient.query("UPDATE users SET role='OWNER' WHERE id=$1", [ownerId]), /users_role_check/);
+            assert.equal((await testClient.query('SELECT role FROM users WHERE id=$1', [ownerId])).rows[0].role, 'ADMIN');
             await testClient.end();
             assert.equal((await request('GET', '/admin/reports', null, o)).status, 200);
             const disabledTarget = (await request('POST', '/auth/register', { email: 'disabled@example.com', fullName: 'Disabled User', username: 'disabled_user', password: 'Disabled123', confirmPassword: 'Disabled123' })).data.data;
