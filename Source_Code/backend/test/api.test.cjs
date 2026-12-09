@@ -631,6 +631,22 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const id = reports[0].data.report.id;
             assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'dismiss', resolution: 'Reviewed; no violation found.' }, o)).status, 200);
             assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'hide-post', resolution: 'Repeated decision must fail.' }, o)).status, 409);
+            // 3.5.2.4: the conclusion is stored in report_resolutions; "no violation" leaves the post visible.
+            const resolved = (await request('GET', '/admin/reports', null, o)).data.reports.find(r => r.id === id);
+            assert.equal(resolved.status, 'DA_XU_LY');
+            assert.deepEqual([resolved.resolution.decision, resolved.resolution.actionTaken, resolved.resolution.resolutionReason, resolved.resolution.reviewer.id],
+                ['KHONG_VI_PHAM', 'KHONG', 'Reviewed; no violation found.', ownerId]);
+            assert.equal((await request('GET', '/post/' + item._id, null, v)).status, 200);
+            const reportClient = new Client({ connectionString: source.href });
+            await reportClient.connect();
+            try {
+                // The deferred trigger keeps reports.status and report_resolutions in step.
+                await assert.rejects(reportClient.query("UPDATE reports SET status='CHO_XU_LY' WHERE id=$1", [id]), /does not match its resolution/);
+                await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
+                const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'Trigger check report' }, v)).data.report;
+                await assert.rejects(reportClient.query("UPDATE reports SET status='DA_XU_LY' WHERE id=$1", [pending.id]), /does not match its resolution/);
+                assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
+            } finally { await reportClient.end(); }
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;
             const notice = notifications.find(n => n.type === 'REPORT_RESOLVED' && n.postId === item._id);
             assert(notice);
