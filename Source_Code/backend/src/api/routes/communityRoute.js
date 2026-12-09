@@ -1,5 +1,6 @@
 const { Router } = require('express'), Joi = require('joi'), { Op } = require('sequelize');
 const { ROLES, ROLE_NAMES, roleName, roleFromName } = require('../helpers/roleHelper');
+const { USER_STATUS, CONTENT_STATUS } = require('../helpers/statusHelper');
 const { sequelize, Group, GroupMember, User, Post, Report, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
 const { verifyJWT, optionalJWT, requireRole } = require('../middlewares/verifyJWT');
 const s = require('../services/socialService'), access = require('../services/accessService');
@@ -18,7 +19,7 @@ r.get('/groups', verifyJWT, wrap(async (req) => ({ groups: await Group.findAll({
 r.get('/groups/eligible-members', verifyJWT, wrap(async (req) => {
     const follows = await Follow.findAll({ where: { followerId: req.currentUser.id }, attributes: ['followingId'] });
     const ids = follows.map(follow => follow.followingId).filter(id => id !== req.currentUser.id);
-    const users = await User.findAll({ where: { id: { [Op.in]: ids }, disabled: false }, attributes: ['id', 'username', 'fullName', 'avatar'], order: [['username', 'ASC']] });
+    const users = await User.findAll({ where: { id: { [Op.in]: ids }, status: 'HOAT_DONG' }, attributes: ['id', 'username', 'fullName', 'avatar'], order: [['username', 'ASC']] });
     return { users: users.map(user => ({ ...user.get({ plain: true }), _id: user.id })) };
 }));
 r.post('/groups', verifyJWT, wrap(async (req) => { const data = parse(Joi.object({ name: Joi.string().trim().min(1).max(100).required() }), req.body); return { status: 201, group: await Group.create({ ...data, ownerId: req.currentUser.id }) }; }));
@@ -26,7 +27,7 @@ r.patch('/groups/:id', verifyJWT, wrap(async (req) => { const group = await owne
 r.post('/groups/:id/members', verifyJWT, wrap(async (req) => {
     const group = await ownedGroup(req);
     const { userId } = parse(Joi.object({ userId: Joi.string().uuid().required() }), req.body);
-    if (!await User.findOne({ where: { id: userId, disabled: false } })) throw s.error(404, 'User not found');
+    if (!await User.findOne({ where: { id: userId, status: 'HOAT_DONG' } })) throw s.error(404, 'User not found');
     if (userId === req.currentUser.id) throw s.error(400, 'You cannot add yourself to a relation list');
     await sequelize.transaction(async transaction => {
         const follow = await Follow.findOne({ where: { followerId: req.currentUser.id, followingId: userId }, transaction, lock: transaction.LOCK.UPDATE });
@@ -41,7 +42,12 @@ r.delete('/groups/:id', verifyJWT, wrap(async (req) => { const group = await own
 r.get('/post/stories', optionalJWT, wrap(async (req) => ({ postsList: (await Post.findAll({ where: { kind: 'STORY', ...access.visibleWhere(req.currentUser?.id) }, include: s.includes, order: [['createdAt', 'DESC']], limit: 100 })).map(p => s.postJSON(p, req.currentUser?.id)) })));
 r.get('/post/explore', optionalJWT, wrap(async (req) => { const { page, limit } = parse(require('../validations/postValidation').feedQuerySchema, req.query); const { count, rows } = await Post.findAndCountAll({ where: { kind: 'POST', ...access.visibleWhere(req.currentUser?.id) }, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit, offset: (page - 1) * limit }); return { postsList: rows.map(p => s.postJSON(p, req.currentUser?.id)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } }; }));
 r.get('/post/reels', optionalJWT, wrap(async (req) => { const { page, limit } = parse(require('../validations/postValidation').feedQuerySchema, req.query); const { count, rows } = await Post.findAndCountAll({ where: { [Op.and]: [{ [Op.or]: [{ kind: 'REEL' }, { kind: 'POST', media: { [Op.contains]: [{ type: 'VIDEO' }] } }] }, access.visibleWhere(req.currentUser?.id)] }, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit, offset: (page - 1) * limit }); return { postsList: rows.map(p => s.postJSON(p, req.currentUser?.id)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } }; }));
-r.post('/reports', verifyJWT, wrap(async (req) => { const data = parse(Joi.object({ postId: Joi.string().uuid(), targetUserId: Joi.string().uuid(), reason: Joi.string().trim().min(5).max(2000).required() }).xor('postId', 'targetUserId'), req.body); if (data.postId)
+r.post('/reports', verifyJWT, wrap(async (req) => { const data = parse(Joi.object({ postId: Joi.string().uuid(), targetUserId: Joi.string().uuid(), reason: Joi.string().trim().min(5).max(2000).required(), requestId: Joi.string().uuid() }).xor('postId', 'targetUserId'), req.body);
+    if (data.requestId) {
+        const retried = await Report.findOne({ where: { reporterId: req.currentUser.id, requestId: data.requestId } });
+        if (retried) return { status: 200, duplicate: true, report: retried };
+    }
+    if (data.postId)
     await s.findPost(data.postId, req.currentUser.id);
 else if (data.targetUserId === req.currentUser.id)
     throw s.error(400, 'You cannot report your own account'); else if (!await User.findByPk(data.targetUserId))
@@ -136,8 +142,8 @@ r.get('/admin/content', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const query = parse(Joi.object({ q: Joi.string().trim().max(120).allow(''), kind: Joi.string().valid('all', 'POST', 'STORY', 'REEL').default('all'), status: Joi.string().valid('all', 'visible', 'hidden').default('all'), page: Joi.number().integer().min(1).max(10000).default(1), limit: Joi.number().integer().min(1).max(100).default(50) }), req.query);
     const where = {};
     if (query.kind !== 'all') where.kind = query.kind;
-    if (query.status === 'visible') where.hidden = false;
-    if (query.status === 'hidden') where.hidden = true;
+    if (query.status === 'visible') where.status = 'HOAT_DONG';
+    if (query.status === 'hidden') where.status = 'HAN_CHE';
     if (query.q) where[Op.or] = [{ content: { [Op.iLike]: `%${query.q.replace(/[\\%_]/g, '\\$&')}%` } }, ...(Joi.string().uuid().validate(query.q).error ? [] : [{ id: query.q }])];
     const { count, rows } = await Post.findAndCountAll({ where, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit: query.limit, offset: (query.page - 1) * query.limit });
     return { postsList: rows.map(post => ({ ...s.postJSON(post), hidden: post.hidden })), pagination: { page: query.page, limit: query.limit, total: count, totalPages: Math.ceil(count / query.limit) } };
@@ -149,7 +155,7 @@ r.patch('/admin/content/:id/moderate', verifyJWT, requireRole('admin'), wrap(asy
         if (!post) throw s.error(404, 'Content not found');
         const hidden = action === 'hide';
         if (post.hidden === hidden) throw s.error(409, `Content is already ${hidden ? 'hidden' : 'visible'}`);
-        await post.update({ hidden }, { transaction });
+        await post.update({ status: hidden ? CONTENT_STATUS.RESTRICTED : CONTENT_STATUS.ACTIVE }, { transaction });
         await AdminAction.create({ adminId: req.currentUser.id, targetUserId: post.userId, action: 'MODERATE_CONTENT', details: { decision: action, resolution, postId: post.id, kind: post.kind } }, { transaction });
     });
     return { status: 200 };
@@ -162,8 +168,8 @@ r.get('/admin/stats', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const createdAt = { ...(query.from ? { [Op.gte]: new Date(`${query.from}T00:00:00.000Z`) } : {}), ...(query.to ? { [Op.lt]: new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) };
     const range = query.from || query.to ? { createdAt } : {};
     const [users, activeUsers, disabledUsers, posts, stories, reels, openReports, resolvedReports, follows, likes, comments, saves, behaviorEvents] = await Promise.all([
-        User.count({ where: range }), User.count({ where: { ...range, disabled: false } }), User.count({ where: { ...range, disabled: true } }),
-        Post.count({ where: { ...range, kind: 'POST', hidden: false } }), Post.count({ where: { ...range, kind: 'STORY', hidden: false } }), Post.count({ where: { ...range, hidden: false, [Op.or]: [{ kind: 'REEL' }, { kind: 'POST', media: { [Op.contains]: [{ type: 'VIDEO' }] } }] } }),
+        User.count({ where: range }), User.count({ where: { ...range, status: 'HOAT_DONG' } }), User.count({ where: { ...range, status: 'BI_KHOA' } }),
+        Post.count({ where: { ...range, kind: 'POST', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, kind: 'STORY', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, status: 'HOAT_DONG', [Op.or]: [{ kind: 'REEL' }, { kind: 'POST', media: { [Op.contains]: [{ type: 'VIDEO' }] } }] } }),
         Report.count({ where: { ...range, status: 'open' } }), Report.count({ where: { ...range, status: { [Op.ne]: 'open' } } }),
         Follow.count({ where: range }), Like.count({ where: range }), Comment.count({ where: range }), Save.count({ where: range }), Interaction.count({ where: range })
     ]);
@@ -179,15 +185,15 @@ r.patch('/admin/users/:id', verifyJWT, requireRole('admin'), wrap(async (req) =>
         throw s.error(400, 'Cannot alter your own administrator access');
     const update = { tokenVersion: user.tokenVersion + 1, refreshToken: null };
     if (data.disabled !== undefined)
-        update.disabled = data.disabled;
+        update.status = data.disabled ? USER_STATUS.LOCKED : USER_STATUS.ACTIVE;
     if (data.role)
         update.role = roleFromName(data.role);
     await sequelize.transaction(async transaction => {
         // 2.2.2: a change may not leave the system without an active administrator.
         const losesAdmin = user.role === ROLES.ADMIN && !user.disabled
-            && ((update.role && update.role !== ROLES.ADMIN) || update.disabled === true);
+            && ((update.role && update.role !== ROLES.ADMIN) || update.status === USER_STATUS.LOCKED);
         if (losesAdmin) {
-            const admins = await User.findAll({ where: { role: ROLES.ADMIN, disabled: false }, attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+            const admins = await User.findAll({ where: { role: ROLES.ADMIN, status: 'HOAT_DONG' }, attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
             if (!admins.some(admin => admin.id !== user.id))
                 throw s.error(409, 'At least one active administrator must remain');
         }
@@ -214,13 +220,13 @@ r.patch('/admin/reports/:id', verifyJWT, requireRole('admin'), wrap(async (req) 
             if (!post) throw s.error(404, 'Reported post not found');
             affectedPostAuthorId = post.userId;
             affectedPostCaption = post.content || '';
-            await post.update({ hidden: true }, { transaction });
+            await post.update({ status: CONTENT_STATUS.RESTRICTED }, { transaction });
         }
         if (action === 'disable-user') {
             if (!report.targetUserId || report.targetUserId === req.currentUser.id)
                 throw s.error(400, 'Invalid target account');
             const user = await User.findByPk(report.targetUserId, { transaction });
-            await user.update({ disabled: true, tokenVersion: user.tokenVersion + 1, refreshToken: null }, { transaction });
+            await user.update({ status: USER_STATUS.LOCKED, tokenVersion: user.tokenVersion + 1, refreshToken: null }, { transaction });
             disconnectTargetUserId = user.id;
         }
         await report.update({ status: action }, { transaction });

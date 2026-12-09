@@ -89,9 +89,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual([...new Set(seen)].sort(), [...published].sort());
             const dbClient = new Client({ connectionString: source.href }); await dbClient.connect();
             try {
-                await dbClient.query('UPDATE users SET disabled=true WHERE id=$1', [authorSession.userInfo._id]);
+                await dbClient.query("UPDATE users SET status='BI_KHOA' WHERE id=$1", [authorSession.userInfo._id]);
                 assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
-            } finally { await dbClient.query('UPDATE users SET disabled=false WHERE id=$1', [authorSession.userInfo._id]); await dbClient.end(); }
+            } finally { await dbClient.query("UPDATE users SET status='HOAT_DONG' WHERE id=$1", [authorSession.userInfo._id]); await dbClient.end(); }
             assert.equal((await request('POST', '/user/delete-follow', { userId: authorSession.userInfo._id }, reader)).status, 200);
             assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
         });
@@ -109,6 +109,31 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: 'Edited by the post author' }, o)).status, 403);
         assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: '   ' }, v)).status, 400);
         assert.equal((await request('GET', '/comment/get-comments?postId=' + post._id)).data.comments.length, 1);
+        {
+            // 3.5.3: a retried create with the same request_id returns the stored row instead of a copy.
+            const requestId = randomUUID();
+            const retryPost = { content: 'Retried submission', mediaUrl: 'https://example.com/retry.jpg', requestId };
+            const firstPost = await request('POST', '/post/create-post', retryPost, o);
+            const secondPost = await request('POST', '/post/create-post', retryPost, o);
+            assert.equal(firstPost.status, 201);
+            assert.equal(secondPost.status, 200);
+            assert.equal(secondPost.data.post._id, firstPost.data.post._id);
+            const retryComment = { postId: firstPost.data.post._id, content: 'Retried comment', requestId: randomUUID() };
+            const firstComment = await request('POST', '/comment/create-comment', retryComment, v);
+            const secondComment = await request('POST', '/comment/create-comment', retryComment, v);
+            assert.deepEqual([firstComment.status, secondComment.status], [201, 200]);
+            assert.equal(secondComment.data.comment._id, firstComment.data.comment._id);
+            const share = { type: 'SHARE', requestId: randomUUID() };
+            assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 201);
+            assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 200);
+            const retryReport = { postId: firstPost.data.post._id, reason: 'Retried report reason', requestId: randomUUID() };
+            const firstReport = await request('POST', '/reports', retryReport, v);
+            const secondReport = await request('POST', '/reports', retryReport, v);
+            assert.deepEqual([firstReport.status, secondReport.status], [201, 200]);
+            assert.equal(secondReport.data.report.id, firstReport.data.report.id);
+            assert.equal((await request('POST', '/post/create-post', { ...retryPost, requestId: 'not-a-uuid' }, o)).status, 400);
+            assert.equal((await request('DELETE', '/post/' + firstPost.data.post._id, null, o)).status, 200);
+        }
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
         assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.isSaved, true);
@@ -199,13 +224,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('typing rejects revoked and disabled socket sessions', async () => {
             const dbClient = new Client({ connectionString: source.href });
             await dbClient.connect();
-            const { rows: [original] } = await dbClient.query('SELECT token_version, disabled FROM users WHERE id=$1', [viewerId]);
+            const { rows: [original] } = await dbClient.query("SELECT token_version, status <> 'HOAT_DONG' AS disabled FROM users WHERE id=$1", [viewerId]);
             try {
                 for (const [version, disabled] of [
                     [original.token_version + 1, false],
                     [original.token_version, true],
                 ]) {
-                    await dbClient.query('UPDATE users SET token_version=$1, disabled=$2 WHERE id=$3', [version, disabled, viewerId]);
+                    await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'BI_KHOA' ELSE 'HOAT_DONG' END WHERE id=$3", [version, disabled, viewerId]);
                     const received = [];
                     const listener = event => received.push(event);
                     socket2.on('messageTyping', listener);
@@ -219,7 +244,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                     }
                 }
             } finally {
-                await dbClient.query('UPDATE users SET token_version=$1, disabled=$2 WHERE id=$3', [original.token_version, original.disabled, viewerId]);
+                await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'BI_KHOA' ELSE 'HOAT_DONG' END WHERE id=$3", [original.token_version, original.disabled, viewerId]);
                 await dbClient.end();
             }
         });
@@ -479,10 +504,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await testClient.connect();
             await testClient.query("UPDATE users SET role='ADMIN' WHERE id=$1", [ownerId]);
             // 2.2.2 / 3.5.3: the database refuses to remove the last active administrator.
-            const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND NOT disabled")).rows[0].n;
+            const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND status='HOAT_DONG'")).rows[0].n;
             const adminsBefore = await activeAdmins();
             assert(adminsBefore >= 1);
-            for (const change of ["UPDATE users SET role='USER' WHERE role='ADMIN'", "UPDATE users SET disabled=true WHERE role='ADMIN'"]) {
+            for (const change of ["UPDATE users SET role='USER' WHERE role='ADMIN'", "UPDATE users SET status='BI_KHOA' WHERE role='ADMIN'"]) {
                 await assert.rejects(testClient.query(change), /At least one active administrator/);
                 assert.equal(await activeAdmins(), adminsBefore);
             }

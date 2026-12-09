@@ -158,7 +158,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(als(await readFeed())?.alsAvailable, false);
 
         const hidden = before.second.postsList[0]._id;
-        await client.query('UPDATE posts SET hidden=true WHERE id=$1', [hidden]);
+        await client.query("UPDATE posts SET status='HAN_CHE' WHERE id=$1", [hidden]);
         const secondAgain = await get(2, before.first.pagination.feedId);
         assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.slice(1).map(post => post._id));
         const foreign = await request('/post/recommended?page=2&feedId=' + before.first.pagination.feedId, liker);

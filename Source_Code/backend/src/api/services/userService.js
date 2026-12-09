@@ -2,7 +2,7 @@ const { Op } = require('sequelize');
 const { roleView } = require('../helpers/roleHelper');
 const { User, Follow, Post, Save, Group, GroupMember, sequelize } = require('../../database/models');
 const s = require('./socialService');
-exports.getAllUsers = async () => ({ status: 200, users: (await User.findAll({ where: { disabled: false }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['username', 'ASC']], limit: 500 })).map(s.safeUser) });
+exports.getAllUsers = async () => ({ status: 200, users: (await User.findAll({ where: { status: 'HOAT_DONG' }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['username', 'ASC']], limit: 500 })).map(s.safeUser) });
 exports.getSuggestedUsers = s.suggestedUsers;
 exports.getUserProfile = async (profileId, currentUserId) => {
     const user = await User.findByPk(s.id(profileId));
@@ -14,14 +14,14 @@ exports.getUserProfile = async (profileId, currentUserId) => {
         Post.findAll({ where: { userId: profileId, kind: 'REEL', ...require('./accessService').visibleWhere(currentUserId) }, include: s.includes, order: [['createdAt', 'DESC']] }),
         profileId === currentUserId ? Save.findAll({ where: { userId: profileId }, include: [{ model: Post, as: 'post', include: s.includes }], order: [['createdAt', 'DESC']] }) : []
     ]);
-    const users = async (ids) => ids.length ? (await User.findAll({ where: { id: { [Op.in]: ids }, disabled: false } })).map(s.safeUser) : [];
+    const users = async (ids) => ids.length ? (await User.findAll({ where: { id: { [Op.in]: ids }, status: 'HOAT_DONG' } })).map(s.safeUser) : [];
     return { status: 200, profile: { ...s.safeUser(user), ...(profileId === currentUserId ? { email: user.email } : {}), followers: await users(followers.map(f => f.followerId)), followings: await users(following.map(f => f.followingId)), posts: posts.map(p => s.postJSON(p, currentUserId)), reels: reels.map(p => s.postJSON(p, currentUserId)), saved: (await Promise.all(saved.filter(x => x.post).map(async (x) => (await require('./accessService').canView(x.post, currentUserId)) ? s.postJSON(x.post, currentUserId) : null))).filter(Boolean) } };
 };
 exports.createFollow = async (userId, followingId) => {
     s.id(followingId);
     if (userId === followingId)
         throw s.error(400, 'You cannot follow yourself');
-    if (!await User.findOne({ where: { id: followingId, disabled: false } }))
+    if (!await User.findOne({ where: { id: followingId, status: 'HOAT_DONG' } }))
         throw s.error(404, 'User not found');
     const { created, notification } = await sequelize.transaction(async (transaction) => {
         const [, created] = await Follow.findOrCreate({ where: { followerId: userId, followingId }, transaction });
@@ -35,7 +35,7 @@ exports.createFollow = async (userId, followingId) => {
 };
 exports.deleteFollow = async (userId, followingId) => {
     s.id(followingId);
-    if (!await User.findOne({ where: { id: followingId, disabled: false } }))
+    if (!await User.findOne({ where: { id: followingId, status: 'HOAT_DONG' } }))
         throw s.error(404, 'User not found');
     await sequelize.transaction(async transaction => {
         const count = await Follow.destroy({ where: { followerId: userId, followingId }, transaction });

@@ -12,6 +12,7 @@ import Card from "./UI/Card";
 import Input from "./UI/Input/Input";
 import Loading from "./UI/Loading";
 import "./SharePostDialog.css";
+import { newRequestId } from "../utils/requestId";
 
 export default function SharePostDialog({ post, onClose, onSent }: {
     post: Post;
@@ -56,7 +57,7 @@ export default function SharePostDialog({ post, onClose, onSent }: {
     }
 
     function recordShare() {
-        void http.post(`/post/${post._id}/interaction`, { type: "SHARE" }).catch(() => {});
+        void http.post(`/post/${post._id}/interaction`, { type: "SHARE", requestId: newRequestId() }).catch(() => {});
     }
 
     async function copyLink() {

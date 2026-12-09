@@ -5,6 +5,6 @@ const createPostSchema = z.object({ kind: z.enum(['POST', 'STORY', 'REEL']).opti
 });
 type CreatePostData = z.infer<typeof createPostSchema>;
 export const validateCreatePostData = (data: CreatePostData) => createPostSchema.safeParse(data);
-export const createPost = (http: AxiosInstance, data: CreatePostData) => http.post('/post/create-post', data);
+export const createPost = (http: AxiosInstance, data: CreatePostData & { requestId?: string }) => http.post('/post/create-post', data);
 export const getAllPosts = (http: AxiosInstance, page = 1) => http.get('/post/get-all-posts', { params: { page, limit: 10 } });
 export const getFollowingPosts = (http: AxiosInstance) => http.get('/post/recommended');

@@ -8,6 +8,7 @@ import { postsListActions } from '../lib/redux/postsListSlice';
 import { Post } from '../models/Post';
 import { Comment } from '../models/Comment';
 import LoginPromptModal from './LoginPromptModal';
+import { retryKey } from '../utils/requestId';
 
 export default function CommentComposer({ postId, postData, onCreated, emoji = false, parentCommentId }: {
     postId: string; postData?: Post; onCreated?: (comment: Comment) => void; emoji?: boolean; parentCommentId?: string;
@@ -17,7 +18,7 @@ export default function CommentComposer({ postId, postData, onCreated, emoji = f
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [text, setText] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
     const [loginPrompt, setLoginPrompt] = useState(false);
-    const sending = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null);
+    const sending = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null), requestKey = useRef(retryKey());
     const { markSaved } = useUnsavedChanges(text !== '', () => setText(''));
     useEffect(() => {
         const input = textareaRef.current;
@@ -35,9 +36,11 @@ export default function CommentComposer({ postId, postData, onCreated, emoji = f
         if (!content || sending.current) return;
         sending.current = true; setBusy(true); setError('');
         try {
-            const response = await http.post('/comment/create-comment', { postId, content, ...(parentCommentId ? { parentCommentId } : {}) });
+            const payload = { postId, content, ...(parentCommentId ? { parentCommentId } : {}) };
+            const response = await http.post('/comment/create-comment', { ...payload, requestId: requestKey.current.for(payload) });
             const comment: Comment = response.data.comment;
             if (!comment?._id) throw new Error('Missing saved comment');
+            requestKey.current.reset();
             markSaved();
             setText('');
             onCreated?.(comment);

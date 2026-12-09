@@ -7,12 +7,13 @@ import { useLocation } from 'react-router-dom';
 import usePrivateHttp from '../../hooks/usePrivateHttp';
 import { useEffect, useRef } from 'react';
 import ExpandableCaption from '../ExpandableCaption';
+import { newRequestId } from '../../utils/requestId';
 export default function PostContent({ postData }: {
     postData: Post;
 }) {
     const dispatch = useAppDispatch(), location = useLocation(), http = usePrivateHttp(), ref = useRef<HTMLDivElement>(null), userId = useAppSelector(state => state.authSlice.userInfo?._id);
     useEffect(() => { if (!userId) return; const observer = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) {
-        http.post('/post/' + postData._id + '/interaction', { type: 'VIEW' }).catch(() => { });
+        http.post('/post/' + postData._id + '/interaction', { type: 'VIEW', requestId: newRequestId() }).catch(() => { });
         observer.disconnect();
     } }, { threshold: 0.5 }); if (ref.current)
         observer.observe(ref.current); return () => observer.disconnect(); }, [postData._id, http, userId]);

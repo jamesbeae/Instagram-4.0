@@ -3,11 +3,11 @@ const postService = require("../services/postService");
 exports.createPost = async (req, res, next) => {
     try {
         const content = req.body.content ?? req.body.caption;
-        const { mediaUrl, photoVideoList, kind, visibility, groupId } = req.body;
+        const { mediaUrl, photoVideoList, kind, visibility, groupId, requestId } = req.body;
         const result = await postService.createPost({
             content,
             mediaUrl,
-            photoVideoList, kind, visibility, groupId,
+            photoVideoList, kind, visibility, groupId, requestId,
             userId: req.currentUser.id,
         });
         res.status(result.status).json(result);

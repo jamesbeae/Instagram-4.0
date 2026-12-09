@@ -36,7 +36,8 @@ const findPost = exports.findPost = async (postId, currentUserId) => {
     await require('./accessService').assertView(post, currentUserId);
     return post;
 };
-exports.record = async (userId, type, postId, targetUserId, transaction) => Interaction.create({ userId, type, postId, targetUserId }, { transaction });
+// requestId is optional: server-generated events get a fresh request_id from the column default.
+exports.record = async (userId, type, postId, targetUserId, transaction, requestId) => Interaction.create({ userId, type, postId, targetUserId, ...(requestId && { requestId }) }, { transaction });
 exports.notify = async (senderId, receiverId, type, postId, transaction, actionText) => {
     if (senderId === receiverId)
         return null;
@@ -94,8 +95,13 @@ exports.unlike = async (userId, postId) => {
     });
     return { status: 200, message: 'Like removed' };
 };
-exports.comment = async (userId, postId, content, parentCommentId) => {
+exports.comment = async (userId, postId, content, parentCommentId, requestId) => {
     const post = await findPost(postId, userId);
+    if (requestId) {
+        // Same author and request_id: the earlier submission was stored, return it instead of a copy.
+        const retried = await Comment.findOne({ where: { userId, requestId: id(requestId) }, include: [{ model: User, as: 'user' }] });
+        if (retried) return { status: 200, duplicate: true, comment: commentJSON(retried) };
+    }
     if (typeof content !== 'string' || !content.trim() || content.length > 2200)
         throw error(400, 'Comment must contain 1–2200 characters');
     let parent = null;
@@ -104,8 +110,8 @@ exports.comment = async (userId, postId, content, parentCommentId) => {
         if (!parent || parent.postId !== post.id) throw error(400, 'Reply target is not part of this post');
     }
     const { comment: c, notification } = await sequelize.transaction(async (transaction) => {
-        const c = await Comment.create({ userId, postId, parentCommentId: parent?.id || null, content: content.trim() }, { transaction });
-        await exports.record(userId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, parent?.userId || null, transaction);
+        const c = await Comment.create({ userId, postId, parentCommentId: parent?.id || null, content: content.trim(), requestId }, { transaction });
+        await exports.record(userId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, parent?.userId || null, transaction, requestId);
         const receiverId = parent ? parent.userId : post.userId;
         const notification = await exports.notify(userId, receiverId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, transaction, parent ? ' replied to your comment' : undefined);
         const comment = await Comment.findByPk(c.id, { include: [{ model: User, as: 'user' }], transaction });
@@ -178,7 +184,7 @@ exports.save = async (userId, postId, saving) => {
 const findMessageRecipient = exports.findMessageRecipient = async (userId, peerId, transaction) => {
     if (Joi.string().uuid().required().validate(peerId).error || userId === peerId.toLowerCase()) return null;
     const peer = await User.findOne({
-        where: { id: peerId, disabled: false },
+        where: { id: peerId, status: 'HOAT_DONG' },
         attributes: ['id', 'username', 'fullName', 'bio', 'avatar'],
         ...(transaction && { transaction, lock: transaction.LOCK.SHARE }),
     });
@@ -203,7 +209,7 @@ exports.messageInbox = async userId => {
         SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
             (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
                 AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
-                AND NOT u.disabled) AS "canMessage",
+                AND u.status='HOAT_DONG') AS "canMessage",
             (SELECT COUNT(*)::int FROM messages m
                 WHERE m.receiver_id = $userId AND m.sender_id = u.id AND m.read_at IS NULL
             ) AS "unreadCount",
@@ -265,7 +271,8 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
         if (!messageId)
             return { message: await Message.create(values, { transaction }), created: true };
         const [message, created] = await Message.findOrCreate({
-            where: { id: messageId }, defaults: values, transaction,
+            // The client message id doubles as the request_id of this send (3.5.2.17).
+            where: { id: messageId }, defaults: { ...values, requestId: messageId }, transaction,
         });
         return { message, created };
     });
@@ -306,5 +313,5 @@ exports.notifications = async (receiverId) => ({ status: 200, notifications: (aw
 exports.suggestedUsers = async (userId) => {
     const following = await Follow.findAll({ where: { followerId: userId }, attributes: ['followingId'] });
     const excluded = [userId, ...following.map(x => x.followingId)];
-    return { status: 200, users: (await User.findAll({ where: { id: { [Op.notIn]: excluded }, disabled: false }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['createdAt', 'DESC']] })).map(safeUser) };
+    return { status: 200, users: (await User.findAll({ where: { id: { [Op.notIn]: excluded }, status: 'HOAT_DONG' }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['createdAt', 'DESC']] })).map(safeUser) };
 };

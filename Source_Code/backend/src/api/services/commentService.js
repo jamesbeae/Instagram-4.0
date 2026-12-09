@@ -1,5 +1,5 @@
 const s = require('./socialService');
-exports.createComment = (postId, userId, content, parentCommentId) => s.comment(userId, postId, content, parentCommentId);
+exports.createComment = (postId, userId, content, parentCommentId, requestId) => s.comment(userId, postId, content, parentCommentId, requestId);
 exports.getComments = s.comments;
 exports.updateComment = s.updateComment;
 exports.deleteComment = s.deleteComment;

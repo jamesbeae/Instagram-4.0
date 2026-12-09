@@ -56,7 +56,7 @@ async function main() {
     await sequelize.transaction(async transaction => {
         // Serialise concurrent bootstrap attempts so they cannot both create an admin.
         await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('bootstrap-admin'))", { transaction });
-        if (await User.count({ where: { role: ROLES.ADMIN, disabled: false }, transaction }))
+        if (await User.count({ where: { role: ROLES.ADMIN, status: 'HOAT_DONG' }, transaction }))
             throw new BootstrapError('An active admin already exists. Use Moderation → Accounts to grant admin access.');
 
         const user = await User.create({

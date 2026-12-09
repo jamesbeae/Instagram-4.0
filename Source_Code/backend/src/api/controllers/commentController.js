@@ -3,8 +3,8 @@ const commentService = require("../services/commentService");
 exports.createComment = async (req, res, next) => {
     try {
         const currentUserId = req.currentUser.id;
-        const { postId, parentCommentId, content } = req.body;
-        const result = await commentService.createComment(postId, currentUserId, content, parentCommentId);
+        const { postId, parentCommentId, content, requestId } = req.body;
+        const result = await commentService.createComment(postId, currentUserId, content, parentCommentId, requestId);
         return res.status(result.status).json(result);
     }
     catch (error) {

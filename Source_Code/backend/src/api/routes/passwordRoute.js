@@ -25,7 +25,7 @@ r.post('/auth/forgot-password', limited, wrap(async (req) => {
     const { email } = parse(Joi.object({ email: Joi.string().email().required() }), req.body);
     if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM)
         throw s.error(503, 'Password recovery email is not configured. Contact the administrator.');
-    const user = await User.findOne({ where: { email, disabled: false } });
+    const user = await User.findOne({ where: { email, status: 'HOAT_DONG' } });
     if (user) {
         const token = randomBytes(32).toString('hex'), tokenHash = createHash('sha256').update(token).digest('hex');
         const reset = await PasswordReset.create({ userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 3600000) });

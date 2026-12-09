@@ -3,6 +3,7 @@ import usePrivateHttp from "../hooks/usePrivateHttp";
 import { useUnsavedChanges } from "./UnsavedChanges";
 import Button from "./UI/Button/Button";
 import Card from "./UI/Card";
+import { retryKey } from "../utils/requestId";
 
 type ReportPostDialogProps = {
     postId?: string;
@@ -18,6 +19,7 @@ export default function ReportPostDialog({ postId, targetUserId, onClose, onSubm
     const [reason, setReason] = useState("");
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
+    const requestKey = useRef(retryKey());
     const { requestExit, markSaved } = useUnsavedChanges(reason !== "", onClose);
 
     useEffect(() => {
@@ -35,7 +37,8 @@ export default function ReportPostDialog({ postId, targetUserId, onClose, onSubm
         setSending(true);
         setError("");
         try {
-            const response = await http.post("/reports", { ...(postId ? { postId } : { targetUserId }), reason: reason.trim() });
+            const payload = { ...(postId ? { postId } : { targetUserId }), reason: reason.trim() };
+            const response = await http.post("/reports", { ...payload, requestId: requestKey.current.for(payload) });
             markSaved();
             onSubmitted(Boolean(response.data.duplicate));
             onClose();

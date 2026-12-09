@@ -11,6 +11,7 @@ import StatusInput from "./StatusInput";
 import readFileAsDataURL from "../../../utils/readImageFile";
 import usePrivateHttp from "../../../hooks/usePrivateHttp";
 import { createPost, validateCreatePostData } from "../../../services/postService";
+import { retryKey } from "../../../utils/requestId";
 import { useAppDispatch } from "../../../hooks/useStore";
 import { postsListActions } from "../../../lib/redux/postsListSlice";
 import { shortContentActions } from "../../../lib/redux/shortContentSlice";
@@ -41,6 +42,7 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
     const titleRef = useRef<HTMLHeadingElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
     const nextMediaId = useRef(0);
+    const requestKey = useRef(retryKey());
     const titleId = useId();
     const isStoryFlow = flow === "story";
     const initialKind = isStoryFlow ? "STORY" : "POST";
@@ -170,7 +172,7 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
         setSharing(true);
         setError("");
         try {
-            const result = await createPost(privateHttp, validation.data);
+            const result = await createPost(privateHttp, { ...validation.data, requestId: requestKey.current.for(validation.data) });
             if (kind === "POST") {
                 dispatch(postsListActions.addPost(result.data.post));
             } else {
