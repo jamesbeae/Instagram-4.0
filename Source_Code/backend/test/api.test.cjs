@@ -329,6 +329,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         const latest = await emit({ receiverId: ownerId, contents: 'Second message' });
         assert.equal(latest.ok, true);
+        {
+            // UC-18 step 4: the recipient is notified; one unread notice per conversation shows the latest message.
+            const messageNotices = (await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'MESSAGE');
+            assert.equal(messageNotices.length, 1);
+            assert.equal(messageNotices[0].conversationId, latest.message.conversationId);
+            assert.equal(messageNotices[0].sender._id, viewerId);
+            assert.match(messageNotices[0].content, /Second message/);
+            assert.equal((await request('GET', '/notification/get-all', null, v)).data.notifications.some(n => n.type === 'MESSAGE'), false);
+        }
         const historyUrl = '/message?receiver_id=' + viewerId;
         const recent = await request('GET', historyUrl + '&limit=1', null, o);
         assert.deepEqual(recent.data.map(message => message._id), [latest.message._id]);

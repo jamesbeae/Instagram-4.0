@@ -64,7 +64,9 @@ test('moderation notification backfill deduplicates historic reports and preserv
         });
         await t.test('existing notice stays unchanged and visible/open-only posts are excluded', async () => {
             assert.equal((await notices()).rows.length, 2);
-            assert.deepEqual((await client.query('SELECT * FROM notifications WHERE id=$1', [existingId])).rows[0], before);
+            // Later migrations add columns; the columns that existed before the upgrade must be unchanged.
+            const after = (await client.query('SELECT * FROM notifications WHERE id=$1', [existingId])).rows[0];
+            assert.deepEqual(Object.fromEntries(Object.keys(before).map(key => [key, after[key]])), before);
         });
         sequelize = new Sequelize(source.href, { logging: false });
         await t.test('rerun and rollback preserve the delivered set without duplication', async () => {
