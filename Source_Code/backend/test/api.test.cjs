@@ -316,6 +316,20 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 const outsider = (await request('POST', '/auth/register', { email: 'outsider@example.com', fullName: 'Outside User', username: 'outsider_user', password: 'Outsider123', confirmPassword: 'Outsider123' })).data.data._id;
                 await assert.rejects(inTransaction([['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)', [stored.conversation_id, outsider]]]), /exactly two members/);
                 await assert.rejects(inTransaction([["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'x',now(),now())", [stored.conversation_id, outsider]]]), /messages_sender_is_member/);
+                // Removing or moving a member, or deleting every message, may not leave an invalid conversation.
+                await assert.rejects(inTransaction([['DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId]]]), /exactly two members/);
+                await assert.rejects(inTransaction([['UPDATE conversation_members SET user_id=$3 WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId, outsider]]]), /Conversation members cannot be changed/);
+                await assert.rejects(inTransaction([['DELETE FROM messages WHERE conversation_id=$1', [stored.conversation_id]]]), /stored with its first message/);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [stored.conversation_id])).rows[0].n, 2);
+                // Deleting the whole conversation removes its members and messages together.
+                const disposable = randomUUID();
+                await inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [disposable]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [disposable, ownerId, outsider]],
+                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'temp',now(),now())", [disposable, ownerId]],
+                ]);
+                await inTransaction([['DELETE FROM conversations WHERE id=$1', [disposable]]]);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [disposable])).rows[0].n, 0);
             } finally { await conversationClient.end(); }
         }
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
