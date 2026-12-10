@@ -37,7 +37,7 @@ r.post('/groups/:id/members', verifyJWT, wrap(async (req) => {
     return { status: 200 };
 }));
 r.delete('/groups/:id/members/:userId', verifyJWT, wrap(async (req) => { await ownedGroup(req); await GroupMember.destroy({ where: { groupId: req.params.id, userId: s.id(req.params.userId) } }); return { status: 200 }; }));
-r.delete('/groups/:id', verifyJWT, wrap(async (req) => { const group = await ownedGroup(req); const count = await Post.count({ where: { groupId: group.id } }); if (count)
+r.delete('/groups/:id', verifyJWT, wrap(async (req) => { const group = await ownedGroup(req); const count = await Post.count({ where: { groupId: group.id, status: { [Op.ne]: CONTENT_STATUS.DELETED } } }); if (count)
     throw s.error(409, 'This list has shared posts. Delete or change those posts before removing the list.'); await group.destroy(); return { status: 200 }; }));
 r.get('/post/stories', optionalJWT, wrap(async (req) => ({ postsList: (await Post.findAll({ where: { kind: 'STORY', ...access.visibleWhere(req.currentUser?.id) }, include: s.includes, order: [['createdAt', 'DESC']], limit: 100 })).map(p => s.postJSON(p, req.currentUser?.id)) })));
 r.get('/post/explore', optionalJWT, wrap(async (req) => { const { page, limit } = parse(require('../validations/postValidation').feedQuerySchema, req.query); const { count, rows } = await Post.findAndCountAll({ where: { kind: 'POST', ...access.visibleWhere(req.currentUser?.id) }, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit, offset: (page - 1) * limit }); return { postsList: rows.map(p => s.postJSON(p, req.currentUser?.id)), pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) } }; }));
@@ -85,9 +85,10 @@ r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), wrap(asy
     const query = parse(Joi.object({ from: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), to: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), postId: Joi.string().uuid(), kind: Joi.string().valid('POST', 'STORY', 'REEL') }), req.query);
     const validDate = value => !value || (!Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value);
     if (!validDate(query.from) || !validDate(query.to) || (query.from && query.to && query.from > query.to)) throw s.error(400, 'Choose a valid date range');
-    const allPosts = await Post.findAll({ where: { userId: req.currentUser.id, kind: { [Op.in]: ['POST', 'STORY', 'REEL'] } }, attributes: ['id', 'content', 'kind', 'createdAt'], order: [['createdAt', 'DESC']] });
+    const notDeleted = { status: { [Op.ne]: CONTENT_STATUS.DELETED } };
+    const allPosts = await Post.findAll({ where: { userId: req.currentUser.id, kind: { [Op.in]: ['POST', 'STORY', 'REEL'] }, ...notDeleted }, attributes: ['id', 'content', 'kind', 'createdAt'], order: [['createdAt', 'DESC']] });
     const availablePosts = allPosts.map(p => ({ id: p.id, caption: p.content, kind: p.kind, createdAt: p.createdAt }));
-    const postWhere = { userId: req.currentUser.id, kind: { [Op.in]: ['POST', 'STORY', 'REEL'] } };
+    const postWhere = { userId: req.currentUser.id, kind: { [Op.in]: ['POST', 'STORY', 'REEL'] }, ...notDeleted };
     if (query.postId) postWhere.id = query.postId;
     if (query.kind) postWhere.kind = query.kind;
     if (query.from || query.to) postWhere.createdAt = { ...(query.from ? { [Op.gte]: new Date(`${query.from}T00:00:00.000Z`) } : {}), ...(query.to ? { [Op.lt]: new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) };
@@ -140,10 +141,11 @@ r.post('/user/become-creator', verifyJWT, wrap(async (req) => { if (req.currentU
 r.get('/admin/reports', verifyJWT, requireRole('admin'), wrap(async () => ({ reports: await Report.findAll({ order: [['createdAt', 'DESC']], limit: 200 }) })));
 r.get('/admin/content', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const query = parse(Joi.object({ q: Joi.string().trim().max(120).allow(''), kind: Joi.string().valid('all', 'POST', 'STORY', 'REEL').default('all'), status: Joi.string().valid('all', 'visible', 'hidden').default('all'), page: Joi.number().integer().min(1).max(10000).default(1), limit: Joi.number().integer().min(1).max(100).default(50) }), req.query);
-    const where = {};
+    // Content its author deleted (DA_XOA) is no longer moderated.
+    const where = { status: { [Op.ne]: CONTENT_STATUS.DELETED } };
     if (query.kind !== 'all') where.kind = query.kind;
-    if (query.status === 'visible') where.status = 'HOAT_DONG';
-    if (query.status === 'hidden') where.status = 'HAN_CHE';
+    if (query.status === 'visible') where.status = CONTENT_STATUS.ACTIVE;
+    if (query.status === 'hidden') where.status = CONTENT_STATUS.RESTRICTED;
     if (query.q) where[Op.or] = [{ content: { [Op.iLike]: `%${query.q.replace(/[\\%_]/g, '\\$&')}%` } }, ...(Joi.string().uuid().validate(query.q).error ? [] : [{ id: query.q }])];
     const { count, rows } = await Post.findAndCountAll({ where, include: s.includes, distinct: true, order: [['createdAt', 'DESC']], limit: query.limit, offset: (query.page - 1) * query.limit });
     return { postsList: rows.map(post => ({ ...s.postJSON(post), hidden: post.hidden })), pagination: { page: query.page, limit: query.limit, total: count, totalPages: Math.ceil(count / query.limit) } };
@@ -152,7 +154,7 @@ r.patch('/admin/content/:id/moderate', verifyJWT, requireRole('admin'), wrap(asy
     const { action, resolution } = parse(Joi.object({ action: Joi.string().valid('keep', 'hide').required(), resolution: Joi.string().trim().min(5).max(1000).required() }), req.body);
     await sequelize.transaction(async transaction => {
         const post = await Post.findByPk(s.id(req.params.id), { transaction, lock: transaction.LOCK.UPDATE });
-        if (!post) throw s.error(404, 'Content not found');
+        if (!post || post.status === CONTENT_STATUS.DELETED) throw s.error(404, 'Content not found');
         const hidden = action === 'hide';
         if (post.hidden === hidden) throw s.error(409, `Content is already ${hidden ? 'hidden' : 'visible'}`);
         await post.update({ status: hidden ? CONTENT_STATUS.RESTRICTED : CONTENT_STATUS.ACTIVE }, { transaction });
@@ -220,7 +222,9 @@ r.patch('/admin/reports/:id', verifyJWT, requireRole('admin'), wrap(async (req) 
             if (!post) throw s.error(404, 'Reported post not found');
             affectedPostAuthorId = post.userId;
             affectedPostCaption = post.content || '';
-            await post.update({ status: CONTENT_STATUS.RESTRICTED }, { transaction });
+            // A post its author already deleted stays deleted; the report is still concluded.
+            if (post.status !== CONTENT_STATUS.DELETED)
+                await post.update({ status: CONTENT_STATUS.RESTRICTED }, { transaction });
         }
         if (action === 'disable-user') {
             if (!report.targetUserId || report.targetUserId === req.currentUser.id)
