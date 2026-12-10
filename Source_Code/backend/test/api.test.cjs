@@ -126,6 +126,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const share = { type: 'SHARE', requestId: randomUUID() };
             assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 201);
             assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 200);
+            // Concurrent retries of the same request: one is stored, the others return it, none fails with 500.
+            const concurrentComment = { postId: firstPost.data.post._id, content: 'Concurrent retry', requestId: randomUUID() };
+            const comments = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/comment/create-comment', concurrentComment, v)));
+            assert.deepEqual(comments.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
+            assert.equal(new Set(comments.map(r => r.data.comment._id)).size, 1);
+            const concurrentShare = { type: 'SHARE', requestId: randomUUID() };
+            const shares = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/post/' + firstPost.data.post._id + '/interaction', concurrentShare, v)));
+            assert.deepEqual(shares.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
             const retryReport = { postId: firstPost.data.post._id, reason: 'Retried report reason', requestId: randomUUID() };
             const firstReport = await request('POST', '/reports', retryReport, v);
             const secondReport = await request('POST', '/reports', retryReport, v);
@@ -143,7 +151,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             try {
                 const row = async sql => (await historyClient.query(sql, [deletedId])).rows[0];
                 assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'DA_XOA');
-                assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 1);
+                // The retried comment and the concurrent-retry comment, each stored once.
+                assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 2);
                 assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
                 assert((await row('SELECT count(*)::int AS n FROM interactions WHERE post_id=$1')).n >= 2);
             } finally { await historyClient.end(); }
@@ -156,8 +165,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(u => u._id === ownerId), false);
-        // Like, comment and follow on `post`, plus the comment on the soft-deleted retry post (notifications are kept).
-        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 4);
+        // Like, comment and follow on `post`, plus the two comments on the soft-deleted retry post (notifications are kept).
+        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 5);
         assert.equal((await request('GET', '/message?sender_id=' + viewerId + '&receiver_id=' + ownerId, null, o)).status, 403);
         assert.equal((await request('GET', '/user/get-profile?_id=invalid', null, o)).status, 400);
         assert.equal((await request('POST', '/post/' + post._id + '/interaction', { type: 'VIEW' }, v)).status, 201);
@@ -323,6 +332,20 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 const outsider = (await request('POST', '/auth/register', { email: 'outsider@example.com', fullName: 'Outside User', username: 'outsider_user', password: 'Outsider123', confirmPassword: 'Outsider123' })).data.data._id;
                 await assert.rejects(inTransaction([['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)', [stored.conversation_id, outsider]]]), /exactly two members/);
                 await assert.rejects(inTransaction([["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'x',now(),now())", [stored.conversation_id, outsider]]]), /messages_sender_is_member/);
+                // Removing or moving a member, or deleting every message, may not leave an invalid conversation.
+                await assert.rejects(inTransaction([['DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId]]]), /exactly two members/);
+                await assert.rejects(inTransaction([['UPDATE conversation_members SET user_id=$3 WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId, outsider]]]), /Conversation members cannot be changed/);
+                await assert.rejects(inTransaction([['DELETE FROM messages WHERE conversation_id=$1', [stored.conversation_id]]]), /stored with its first message/);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [stored.conversation_id])).rows[0].n, 2);
+                // Deleting the whole conversation removes its members and messages together.
+                const disposable = randomUUID();
+                await inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [disposable]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [disposable, ownerId, outsider]],
+                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'temp',now(),now())", [disposable, ownerId]],
+                ]);
+                await inTransaction([['DELETE FROM conversations WHERE id=$1', [disposable]]]);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [disposable])).rows[0].n, 0);
             } finally { await conversationClient.end(); }
         }
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
@@ -345,6 +368,21 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.deepEqual(older.data.map(message => message._id), [sent.message._id]);
         assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, [viewerId]);
         assert.equal((await request('POST', '/message/read', { messageId: sent.message._id }, v)).status, 404);
+        {
+            // Read the message notice, receive a newer message, then mark the older notice unread again:
+            // the request succeeds and the conversation keeps exactly one unread notice.
+            const unreadFor = async conversationId => (await request('GET', '/notification/get-all', null, o)).data.notifications
+                .filter(n => n.type === 'MESSAGE' && n.conversationId === conversationId && !n.read);
+            const [older] = await unreadFor(latest.message.conversationId);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: true }, o)).status, 200);
+            assert.equal((await emit({ receiverId: ownerId, contents: 'Third message' })).ok, true);
+            const [newer] = await unreadFor(older.conversationId);
+            assert.match(newer.content, /Third message/);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [older._id]);
+            assert.equal((await request('PATCH', '/notification/' + newer._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [newer._id]);
+        }
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;
