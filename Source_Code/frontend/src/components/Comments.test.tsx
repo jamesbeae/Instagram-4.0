@@ -57,7 +57,7 @@ it('sends a detail comment with Enter, shows it and updates the feed count', asy
     const input = screen.getByPlaceholderText('Add a comment');
     fireEvent.change(input, { target: { value: 'New comment' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/comment/create-comment', { postId: 'post', content: 'New comment' }));
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/comment/create-comment', { postId: 'post', content: 'New comment', requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
     expect(await screen.findByText('New comment')).toBeInTheDocument();
     expect(input).toHaveValue('');
     await waitFor(() => expect(store.getState().postsListSlice[0].comments).toHaveLength(1));
@@ -72,6 +72,15 @@ it('preserves the draft and shows an error when the server rejects a comment', a
     expect(await screen.findByRole('alert')).toHaveTextContent(/comment|available|permission/i);
     expect(input).toHaveValue('Keep this draft');
     expect(screen.queryByText('New comment')).not.toBeInTheDocument();
+    // Retrying the same draft reuses its request_id so the server cannot store it twice.
+    fireEvent.click(screen.getByText('Post', { exact: true }));
+    await waitFor(() => expect(http.post).toHaveBeenCalledTimes(2));
+    const [first, second] = http.post.mock.calls.map(([, body]) => (body as { requestId: string }).requestId);
+    expect(second).toBe(first);
+    fireEvent.change(input, { target: { value: 'Edited draft' } });
+    fireEvent.click(screen.getByText('Post', { exact: true }));
+    await waitFor(() => expect(http.post).toHaveBeenCalledTimes(3));
+    expect((http.post.mock.calls[2][1] as { requestId: string }).requestId).not.toBe(first);
 });
 
 it('does not submit Shift+Enter or an IME composition key', async () => {
@@ -138,5 +147,5 @@ it('reveals the newly created reply even when a thread already has more than fiv
     fireEvent.change(input, { target: { value: 'My latest reply' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(await screen.findByText('My latest reply', { selector: 'span' })).toBeVisible();
-    expect(http.post).toHaveBeenCalledWith('/comment/create-comment', { postId: 'post', content: 'My latest reply', parentCommentId: 'root' });
+    expect(http.post).toHaveBeenCalledWith('/comment/create-comment', { postId: 'post', content: 'My latest reply', parentCommentId: 'root', requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
 });

@@ -5,6 +5,7 @@ exports.createPostSchema = Joi.object({
     groupId: Joi.when('visibility', { is: 'group', then: Joi.string().uuid().required(), otherwise: Joi.forbidden() }),
     content: Joi.string().trim().max(2200),
     caption: Joi.string().trim().max(2200),
+    requestId: Joi.string().uuid(),
     mediaUrl: Joi.string().uri({ scheme: ['http', 'https'] }),
     photoVideoList: Joi.array().min(1).max(10).items(Joi.object({ url: Joi.string().max(28000000).required(), type: Joi.string().valid('PHOTO', 'VIDEO').required(), _id: Joi.string() }))
 }).oxor('content', 'caption').xor('mediaUrl', 'photoVideoList').custom((value, helpers) => {

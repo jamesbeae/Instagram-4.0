@@ -2,7 +2,12 @@ const { Op } = require('sequelize');
 const { Post, Follow, sequelize } = require('../../database/models');
 const social = require('./socialService');
 const { prepareMedia, removeMedia } = require('./mediaService');
-exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = "POST", visibility = "public", groupId }) => {
+exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = "POST", visibility = "public", groupId, requestId }) => {
+    // A retried submission (same author and request_id) returns the post that was already stored.
+    if (requestId) {
+        const existing = await Post.findOne({ where: { userId, requestId }, attributes: ['id'] });
+        if (existing) return { status: 200, duplicate: true, post: social.postJSON(await social.findPost(existing.id, userId), userId) };
+    }
     if (visibility === 'group') {
         const { Group } = require('../../database/models');
         const group = await Group.findByPk(social.id(groupId));
@@ -11,11 +16,15 @@ exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = 
     }
     const media = await prepareMedia(photoVideoList || [{ url: mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? 'VIDEO' : 'PHOTO' }]);
     try {
-        const post = await Post.create({ content: content ?? '', mediaUrl: media[0].url, media, userId, kind, visibility, groupId: visibility === 'group' ? groupId : null, expiresAt: kind === 'STORY' ? new Date(Date.now() + 24 * 3600000) : null });
+        const post = await Post.create({ content: content ?? '', mediaUrl: media[0].url, media, userId, kind, visibility, groupId: visibility === 'group' ? groupId : null, expiresAt: kind === 'STORY' ? new Date(Date.now() + 24 * 3600000) : null, requestId });
         return { status: 201, post: social.postJSON(await social.findPost(post.id, userId), userId) };
     }
     catch (e) {
         await removeMedia(media);
+        if (e.name === 'SequelizeUniqueConstraintError' && requestId) {
+            const existing = await Post.findOne({ where: { userId, requestId }, attributes: ['id'] });
+            if (existing) return { status: 200, duplicate: true, post: social.postJSON(await social.findPost(existing.id, userId), userId) };
+        }
         throw e;
     }
 };

@@ -9,7 +9,7 @@ exports.search = async (userId, { q, scope, page, limit }) => {
     let users = [], posts = [], total = 0;
     if (scope === 'users') {
         const result = await User.findAndCountAll({
-            where: { disabled: false, [Op.or]: [matches('username'), matches('full_name')] },
+            where: { status: 'HOAT_DONG', [Op.or]: [matches('username'), matches('full_name')] },
             attributes: ['id', 'username', 'fullName', 'avatar', 'bio'],
             order: [['username', 'ASC'], ['id', 'ASC']], limit, offset: (page - 1) * limit
         });
@@ -17,7 +17,7 @@ exports.search = async (userId, { q, scope, page, limit }) => {
     } else {
         const result = await Post.findAndCountAll({
             where: { kind: 'POST', [Op.and]: [access.visibleWhere(userId), matches('Post.content')] },
-            include: social.includes.map(item => item.as === 'user' ? { ...item, required: true, where: { disabled: false } } : item),
+            include: social.includes.map(item => item.as === 'user' ? { ...item, required: true, where: { status: 'HOAT_DONG' } } : item),
             distinct: true, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset: (page - 1) * limit
         });
         posts = result.rows.map(post => social.postJSON(post, userId)); total = result.count;

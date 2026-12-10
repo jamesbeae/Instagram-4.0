@@ -26,7 +26,20 @@ module.exports = (sequelize) => sequelize.define("User", {
         allowNull: false,
         field: "full_name",
     },
-    disabled: { type: DataTypes.BOOLEAN, defaultValue: false },
+    status: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: "HOAT_DONG",
+        validate: { isIn: [["HOAT_DONG", "BI_KHOA"]] },
+    },
+    // Read-only view of status kept for the existing API field `disabled`.
+    disabled: {
+        type: DataTypes.VIRTUAL(DataTypes.BOOLEAN, ["status"]),
+        get() {
+            const status = this.getDataValue("status");
+            return status === undefined ? undefined : status !== "HOAT_DONG";
+        },
+    },
     tokenVersion: { type: DataTypes.INTEGER, defaultValue: 0 },
     bio: DataTypes.TEXT,
     avatar: DataTypes.TEXT,

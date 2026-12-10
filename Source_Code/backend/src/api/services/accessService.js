@@ -13,13 +13,13 @@ exports.visibleWhere = (userId) => {
         scope.push({ [Op.and]: [{ visibility: 'group' }, literal('EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id="Post"."group_id" AND gm.user_id=' + uid + ')')] });
     }
     // Disabled accounts must not leak content through public feeds, search, or recommendations.
-    const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.id="Post"."user_id" AND u.disabled=false)');
-    return { [Op.and]: [{ [Op.or]: scope }, storyScope, activeAuthor, { hidden: false }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
+    const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.id="Post"."user_id" AND u.status=\'HOAT_DONG\')');
+    return { [Op.and]: [{ [Op.or]: scope }, storyScope, activeAuthor, { status: 'HOAT_DONG' }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
 };
 exports.canView = async (post, userId) => {
     if (post.hidden || post.expiresAt && post.expiresAt <= new Date())
         return false;
-    if (!await User.findOne({ where: { id: post.userId, disabled: false } }))
+    if (!await User.findOne({ where: { id: post.userId, status: 'HOAT_DONG' } }))
         return false;
     if (post.userId === userId)
         return true;

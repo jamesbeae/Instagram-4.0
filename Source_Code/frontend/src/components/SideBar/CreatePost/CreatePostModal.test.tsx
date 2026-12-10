@@ -121,6 +121,7 @@ it("preserves the draft across steps and shares after the required options are s
         visibility: "group",
         groupId,
         photoVideoList: [{ type: "PHOTO", url: expect.stringMatching(/^data:image\/png;base64,/) }],
+        requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
 });
 
@@ -164,6 +165,7 @@ it("opens the Story composer directly from Your story and publishes only a Story
     expect(http.post).toHaveBeenCalledWith("/post/create-post", {
         kind: "STORY", visibility: "public",
         photoVideoList: [{ type: "PHOTO", url: expect.stringMatching(/^data:image\/png;base64,/) }],
+        requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     expect(store.getState().postsListSlice).toEqual([]);
     expect(store.getState().shortContentSlice.stories.items).toEqual([story]);

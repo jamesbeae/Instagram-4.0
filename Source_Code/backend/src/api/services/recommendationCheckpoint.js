@@ -11,8 +11,8 @@ exports.loadTrainingLikes = transaction => sequelize.query(`
     SELECT l.user_id AS "userId", l.post_id AS "postId"
     FROM likes l JOIN posts p ON p.id=l.post_id
     JOIN users viewer ON viewer.id=l.user_id JOIN users author ON author.id=p.user_id
-    WHERE p.kind='POST' AND p.visibility='public' AND NOT p.hidden
-      AND NOT viewer.disabled AND NOT author.disabled
+    WHERE p.kind='POST' AND p.visibility='public' AND p.status='HOAT_DONG'
+      AND viewer.status='HOAT_DONG' AND author.status='HOAT_DONG'
       AND (p.expires_at IS NULL OR p.expires_at > now())
 `, { type: QueryTypes.SELECT, transaction });
 

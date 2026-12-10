@@ -1,5 +1,8 @@
 module.exports = {
     async up(queryInterface) {
+        // posts.hidden became posts.status in 20261209000001; this data migration may be re-run after it.
+        const postColumns = await queryInterface.describeTable('posts');
+        const hiddenPost = postColumns.status ? "post.status <> 'HOAT_DONG'" : 'post.hidden = true';
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`
                 INSERT INTO notifications (
@@ -36,7 +39,7 @@ module.exports = {
                     ORDER BY created_at DESC, id DESC
                     LIMIT 1
                 ) AS review ON true
-                WHERE post.hidden = true
+                WHERE ${hiddenPost}
                     AND NOT EXISTS (
                         SELECT 1 FROM notifications AS existing
                         WHERE existing.receiver_id = post.user_id

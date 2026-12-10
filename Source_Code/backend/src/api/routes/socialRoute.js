@@ -19,13 +19,24 @@ router.get('/post/recommended', verifyJWT, wrap(req => require('../services/reco
 router.post('/post/:postId/save', verifyJWT, wrap(req => s.save(req.currentUser.id, req.params.postId, true)));
 router.delete('/post/:postId/save', verifyJWT, wrap(req => s.save(req.currentUser.id, req.params.postId, false)));
 router.post('/post/:postId/interaction', verifyJWT, wrap(async (req) => {
-    const { type } = validated(Joi.object({ type: Joi.string().valid('VIEW', 'SHARE').required() }), req.body);
+    const { type, requestId } = validated(Joi.object({ type: Joi.string().valid('VIEW', 'SHARE').required(), requestId: Joi.string().uuid() }), req.body);
     await s.findPost(req.params.postId, req.currentUser.id);
+    // A retried request (same actor and request_id) is recorded once (3.5.3).
+    if (requestId && await Interaction.findOne({ where: { userId: req.currentUser.id, requestId } }))
+        return { status: 200, duplicate: true };
     // Reloads and scrolling must not inflate view history within a ten-minute window.
     const { Op } = require('sequelize');
     const where = { userId: req.currentUser.id, postId: req.params.postId, type };
-    if (type !== 'VIEW' || !await Interaction.findOne({ where: { ...where, createdAt: { [Op.gte]: new Date(Date.now() - 600000) } } }))
-        await s.record(req.currentUser.id, type, req.params.postId);
+    if (type !== 'VIEW' || !await Interaction.findOne({ where: { ...where, createdAt: { [Op.gte]: new Date(Date.now() - 600000) } } })) {
+        try {
+            await s.record(req.currentUser.id, type, req.params.postId, null, undefined, requestId);
+        }
+        catch (e) {
+            // A concurrent retry with the same request_id was recorded first.
+            if (requestId && e.name === 'SequelizeUniqueConstraintError') return { status: 200, duplicate: true };
+            throw e;
+        }
+    }
     return { status: 201 };
 }));
 router.patch('/post/:postId', verifyJWT, wrap(req => {
