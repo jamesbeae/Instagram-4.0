@@ -15,12 +15,16 @@ exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = 
         if (!group || group.ownerId !== userId)
             throw social.error(403, 'You may only share to your own relation lists');
     }
-    const media = await prepareMedia(photoVideoList || [{ url: mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? 'VIDEO' : 'PHOTO' }]);
+    // A text-only post (UC-08) has no media; the database trigger still requires text or media.
+    const items = photoVideoList || (mediaUrl ? [{ url: mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? 'VIDEO' : 'PHOTO' }] : []);
+    if (!items.length && (kind !== 'POST' || !content?.trim()))
+        throw social.error(400, 'Write a caption or add a photo or video');
+    const media = items.length ? await prepareMedia(items) : [];
     try {
         // The post and its media_attachments rows are stored together (3.5.2.11).
         const post = await sequelize.transaction(async transaction => {
             const created = await Post.create({ content: content ?? '', userId, kind, visibility, groupId: visibility === 'group' ? groupId : null, expiresAt: kind === 'STORY' ? new Date(Date.now() + 24 * 3600000) : null, requestId }, { transaction });
-            await MediaAttachment.bulkCreate(attachmentRows(created.id, media), { transaction });
+            if (media.length) await MediaAttachment.bulkCreate(attachmentRows(created.id, media), { transaction });
             return created;
         });
         return { status: 201, post: social.postJSON(await social.findPost(post.id, userId), userId) };

@@ -20,7 +20,7 @@ export default function PostContent({ postData }: {
     const open = () => dispatch(postDetailModalActions.openPostDetailModal({ post: postData, prePath: location.pathname }));
     return <div ref={ref} className="w-full">
         {postData.caption && <ExpandableCaption className="feed-post-caption">{postData.caption}</ExpandableCaption>}
-        <div className="feed-post-media border border-lightDark rounded-2xl overflow-hidden"><VideoPhotoSwiper videoPhotoList={postData.photoVideo} onPhotoClick={open} adaptiveHeight/></div>
+        {postData.photoVideo.length > 0 && <div className="feed-post-media border border-lightDark rounded-2xl overflow-hidden"><VideoPhotoSwiper videoPhotoList={postData.photoVideo} onPhotoClick={open} adaptiveHeight/></div>}
         <PostActions post={postData} onComment={open} inlineCounts />
         <button type="button" className="text-sm text-textSecondGray" onClick={open}>View all comments</button>
     </div>;

@@ -110,6 +110,16 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: '   ' }, v)).status, 400);
         assert.equal((await request('GET', '/comment/get-comments?postId=' + post._id)).data.comments.length, 1);
         {
+            // UC-08: a post may be text only; Stories and Reels still need media, and every post needs text or media.
+            const textPost = await request('POST', '/post/create-post', { content: 'Just words, no photo' }, o);
+            assert.equal(textPost.status, 201);
+            assert.deepEqual(textPost.data.post.photoVideo, []);
+            assert.equal((await request('GET', '/post/' + textPost.data.post._id, null, v)).data.post.caption, 'Just words, no photo');
+            assert.equal((await request('POST', '/post/create-post', { kind: 'STORY', content: 'Story without media' }, o)).status, 400);
+            assert.equal((await request('POST', '/post/create-post', { content: '   ' }, o)).status, 400);
+            assert.equal((await request('DELETE', '/post/' + textPost.data.post._id, null, o)).status, 200);
+        }
+        {
             // 3.5.3: a retried create with the same request_id returns the stored row instead of a copy.
             const requestId = randomUUID();
             const retryPost = { content: 'Retried submission', mediaUrl: 'https://example.com/retry.jpg', requestId };

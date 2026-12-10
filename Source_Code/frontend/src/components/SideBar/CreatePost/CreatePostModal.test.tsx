@@ -40,6 +40,30 @@ beforeEach(() => {
     }
 });
 
+it("shares a text-only post once a caption is written", async () => {
+    http.get.mockResolvedValue({ data: { groups: [] } });
+    http.post.mockResolvedValue({ data: { post: { _id: "text-post" } } });
+    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: null }), postsListSlice: postsListSlice.reducer } });
+    const onClose = vi.fn();
+    const router = createMemoryRouter([{ element: <UnsavedChangesProvider />, children: [
+        { path: "/", element: <CreatePostModal onClose={onClose} /> },
+    ] }]);
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    const share = screen.getByRole("button", { name: "Share post" });
+    expect(screen.getByText("Caption · required for a text-only post")).toBeVisible();
+    expect(share).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Caption" }), { target: { value: "Only words today" } });
+    expect(share).toBeEnabled();
+    fireEvent.click(share);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(http.post).toHaveBeenCalledWith("/post/create-post", {
+        caption: "Only words today", kind: "POST", visibility: "public",
+        requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+});
+
 it("preserves the draft across steps and shares after the required options are set", async () => {
     const groupId = "11111111-1111-4111-8111-111111111111";
     const post = { _id: "test-post" };
@@ -64,7 +88,8 @@ it("preserves the draft across steps and shares after the required options are s
     fireEvent.click(continueButton);
     expect(screen.getByRole("button", { name: "Select from your device" })).toHaveClass("ui-button-primary");
     expect(next()).toHaveClass("ui-button-primary");
-    expect(next()).toBeDisabled();
+    // A post may continue without media (text-only post, UC-08).
+    expect(next()).toBeEnabled();
     expect(screen.queryByRole("textbox", { name: "Caption" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
     const image = new File(["sample"], "sample.png", { type: "image/png" });
