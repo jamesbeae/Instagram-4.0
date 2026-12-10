@@ -21,6 +21,7 @@ exports.notifySystem = async (values, transaction, sender = null) => toJSON(awai
 exports.notifyMessage = async (senderId, receiverId, conversationId, text, transaction) => {
     const sender = await userDAO.findById(senderId, { transaction });
     const deduplicationKey = 'message:' + conversationId;
+    await notificationDAO.lockUnreadSlot(receiverId, deduplicationKey, transaction);
     await notificationDAO.removeUnreadByKey(receiverId, deduplicationKey, transaction);
     const excerpt = text.length > 80 ? text.slice(0, 79) + '…' : text;
     const notification = await notificationDAO.create({
@@ -48,6 +49,9 @@ exports.getAllNotifications = async receiverId => ({
 const inboxChanged = receiverId => s.emitTo('user:' + receiverId, 'notificationInboxChanged');
 exports.setRead = async (receiverId, notificationId, read) => {
     await require('../dao/postDAO').transaction(async transaction => {
+        const target = await notificationDAO.findSlotById(receiverId, s.id(notificationId), transaction);
+        if (!target) throw s.error(404, 'Notification not found');
+        await notificationDAO.lockUnreadSlot(receiverId, target.deduplicationKey, transaction);
         const notification = await notificationDAO.lockById(receiverId, s.id(notificationId), transaction);
         if (!notification) throw s.error(404, 'Notification not found');
         // At most one unread notice per deduplication key (3.5.2.16): marking this one unread

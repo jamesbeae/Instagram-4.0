@@ -8,6 +8,8 @@ exports.findByReceiver = (receiverId, limit = 100) => Notification.findAll({
     order: [['createdAt', 'DESC']], limit,
 });
 exports.lockById = (receiverId, id, transaction) => Notification.findOne({ where: { id, receiverId }, transaction, lock: transaction.LOCK.UPDATE });
+exports.findSlotById = (receiverId, id, transaction) => Notification.findOne({ where: { id, receiverId }, attributes: ['id', 'deduplicationKey'], transaction });
+exports.lockUnreadSlot = require('../helpers/notificationLock').lockUnreadSlot;
 exports.markOthersReadByKey = (receiverId, deduplicationKey, exceptId, transaction) => Notification.update({ read: true }, {
     where: { receiverId, deduplicationKey, read: false, id: { [Op.ne]: exceptId } }, transaction,
 });
