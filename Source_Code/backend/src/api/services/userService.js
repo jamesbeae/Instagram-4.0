@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { roleView } = require('../helpers/roleHelper');
-const { User, Follow, Post, Save, Group, GroupMember, sequelize } = require('../../database/models');
+const { User, Follow, Post, Save, sequelize } = require('../../database/models');
 const s = require('./socialService');
 exports.getAllUsers = async () => ({ status: 200, users: (await User.findAll({ where: { status: 'HOAT_DONG' }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['username', 'ASC']], limit: 500 })).map(s.safeUser) });
 exports.getSuggestedUsers = s.suggestedUsers;
@@ -39,11 +39,9 @@ exports.deleteFollow = async (userId, followingId) => {
         throw s.error(404, 'User not found');
     await sequelize.transaction(async transaction => {
         const count = await Follow.destroy({ where: { followerId: userId, followingId }, transaction });
-        if (count) {
-            await s.record(userId, 'UNFOLLOW', null, followingId, transaction);
-            const groups = await Group.findAll({ where: { ownerId: userId }, attributes: ['id'], transaction });
-            if (groups.length) await GroupMember.destroy({ where: { userId: followingId, groupId: { [Op.in]: groups.map(group => group.id) } }, transaction });
-        }
+        // UC-17 / 2.2.2: unfollowing does not change relation lists. The account stays a member
+        // until the list owner removes it; only new members must be accounts the owner follows.
+        if (count) await s.record(userId, 'UNFOLLOW', null, followingId, transaction);
     });
     return { status: 200, following: false };
 };

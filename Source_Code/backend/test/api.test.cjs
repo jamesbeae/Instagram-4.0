@@ -597,7 +597,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await request('DELETE', '/post/' + id, null, v);
         });
 
-        await t.test('group membership follows eligible accounts and is revoked on unfollow', async () => {
+        await t.test('new group members must be followed and stay after an unfollow until removed', async () => {
             await request('POST', '/user/delete-follow', { userId: viewerId }, o);
             const group = (await request('POST', '/groups', { name: 'Follow only QA' }, o)).data.group;
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: ownerId }, o)).status, 400);
@@ -608,8 +608,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const shared = (await request('POST', '/post/create-post', { visibility: 'group', groupId: group.id, mediaUrl: 'https://example.com/shared.png' }, o)).data.post;
             assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 200);
             await request('POST', '/user/delete-follow', { userId: viewerId }, o);
-            assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 404);
+            // UC-17: the unfollowed account keeps its membership (and access) until the owner removes it.
+            assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 200);
+            const members = (await request('GET', '/groups', null, o)).data.groups.find(g => g.id === group.id).members;
+            assert(members.some(member => member.userId === viewerId));
             assert(!(await request('GET', '/groups/eligible-members', null, o)).data.users.some(u => u._id === viewerId));
+            assert.equal((await request('DELETE', '/groups/' + group.id + '/members/' + viewerId, null, o)).status, 200);
+            assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 404);
+            assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, o)).status, 400);
             await request('DELETE', '/post/' + shared._id, null, o);
             await request('DELETE', '/groups/' + group.id, null, o);
         });
