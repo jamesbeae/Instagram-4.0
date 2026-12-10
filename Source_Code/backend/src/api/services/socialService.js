@@ -97,10 +97,15 @@ exports.unlike = async (userId, postId) => {
 };
 exports.comment = async (userId, postId, content, parentCommentId, requestId) => {
     const post = await findPost(postId, userId);
+    // Same author and request_id: the earlier submission was stored, return it instead of a copy.
+    const retried = async () => {
+        const stored = await Comment.findOne({ where: { userId, requestId }, include: [{ model: User, as: 'user' }] });
+        return stored && { status: 200, duplicate: true, comment: commentJSON(stored) };
+    };
     if (requestId) {
-        // Same author and request_id: the earlier submission was stored, return it instead of a copy.
-        const retried = await Comment.findOne({ where: { userId, requestId: id(requestId) }, include: [{ model: User, as: 'user' }] });
-        if (retried) return { status: 200, duplicate: true, comment: commentJSON(retried) };
+        id(requestId);
+        const stored = await retried();
+        if (stored) return stored;
     }
     if (typeof content !== 'string' || !content.trim() || content.length > 2200)
         throw error(400, 'Comment must contain 1–2200 characters');
@@ -109,14 +114,24 @@ exports.comment = async (userId, postId, content, parentCommentId, requestId) =>
         parent = await Comment.findByPk(id(parentCommentId));
         if (!parent || parent.postId !== post.id) throw error(400, 'Reply target is not part of this post');
     }
-    const { comment: c, notification } = await sequelize.transaction(async (transaction) => {
-        const c = await Comment.create({ userId, postId, parentCommentId: parent?.id || null, content: content.trim(), requestId }, { transaction });
-        await exports.record(userId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, parent?.userId || null, transaction, requestId);
-        const receiverId = parent ? parent.userId : post.userId;
-        const notification = await exports.notify(userId, receiverId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, transaction, parent ? ' replied to your comment' : undefined);
-        const comment = await Comment.findByPk(c.id, { include: [{ model: User, as: 'user' }], transaction });
-        return { comment, notification };
-    });
+    let saved;
+    try {
+        saved = await sequelize.transaction(async (transaction) => {
+            const c = await Comment.create({ userId, postId, parentCommentId: parent?.id || null, content: content.trim(), requestId }, { transaction });
+            await exports.record(userId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, parent?.userId || null, transaction, requestId);
+            const receiverId = parent ? parent.userId : post.userId;
+            const notification = await exports.notify(userId, receiverId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, transaction, parent ? ' replied to your comment' : undefined);
+            const comment = await Comment.findByPk(c.id, { include: [{ model: User, as: 'user' }], transaction });
+            return { comment, notification };
+        });
+    }
+    catch (e) {
+        // A concurrent retry stored the same request first: its transaction won, return that comment.
+        const stored = requestId && e.name === 'SequelizeUniqueConstraintError' && await retried();
+        if (stored) return stored;
+        throw e;
+    }
+    const { comment: c, notification } = saved;
     exports.emitNotification(parent ? parent.userId : post.userId, notification);
     return { status: 201, comment: commentJSON(c) };
 };
