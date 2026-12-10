@@ -368,6 +368,21 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.deepEqual(older.data.map(message => message._id), [sent.message._id]);
         assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, [viewerId]);
         assert.equal((await request('POST', '/message/read', { messageId: sent.message._id }, v)).status, 404);
+        {
+            // Read the message notice, receive a newer message, then mark the older notice unread again:
+            // the request succeeds and the conversation keeps exactly one unread notice.
+            const unreadFor = async conversationId => (await request('GET', '/notification/get-all', null, o)).data.notifications
+                .filter(n => n.type === 'MESSAGE' && n.conversationId === conversationId && !n.read);
+            const [older] = await unreadFor(latest.message.conversationId);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: true }, o)).status, 200);
+            assert.equal((await emit({ receiverId: ownerId, contents: 'Third message' })).ok, true);
+            const [newer] = await unreadFor(older.conversationId);
+            assert.match(newer.content, /Third message/);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [older._id]);
+            assert.equal((await request('PATCH', '/notification/' + newer._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [newer._id]);
+        }
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;

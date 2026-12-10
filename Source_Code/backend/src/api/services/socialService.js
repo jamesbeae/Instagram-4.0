@@ -63,10 +63,18 @@ exports.emitNotification = (receiverId, data) => {
     }
 };
 exports.setNotificationRead = async (receiverId, notificationId, read) => {
-    const [updated] = await Notification.update({ read }, {
-        where: { id: id(notificationId), receiverId },
+    await sequelize.transaction(async transaction => {
+        const notification = await Notification.findOne({ where: { id: id(notificationId), receiverId }, transaction, lock: transaction.LOCK.UPDATE });
+        if (!notification) throw error(404, 'Notification not found');
+        // At most one unread notice per deduplication key (3.5.2.16): marking this one unread
+        // marks the other unread notice of the same conversation as read.
+        if (!read && notification.read && notification.deduplicationKey) {
+            await Notification.update({ read: true }, {
+                where: { receiverId, deduplicationKey: notification.deduplicationKey, read: false, id: { [Op.ne]: notification.id } }, transaction,
+            });
+        }
+        await notification.update({ read }, { transaction });
     });
-    if (!updated) throw error(404, 'Notification not found');
     realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
     return { status: 200, read };
 };
