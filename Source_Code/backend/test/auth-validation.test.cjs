@@ -21,7 +21,7 @@ require.cache[socialPath] = { id: socialPath, filename: socialPath, loaded: true
 const helpers = require('../src/api/helpers/authHelper');
 const helperNames = ['hashPassword', 'comparePassword', 'generateAccessToken', 'generateRefreshToken', 'storeRefreshTokenToCookie'];
 const helperSpies = Object.fromEntries(helperNames.map(name => [name, mock.method(helpers, name)]));
-const service = require('../src/api/services/sequelizeAuthService');
+const service = require('../src/api/services/authService');
 const { verifyJWT, requireRole } = require('../src/api/middlewares/verifyJWT');
 const { validateReqBody } = require('../src/api/middlewares/validateReqBody');
 const { signUpSchema, loginSchema } = require('../src/api/validations/authValidation');

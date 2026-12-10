@@ -1,6 +1,6 @@
 require('dotenv').config();
 const jwt = require('jsonwebtoken');
-const { User } = require('../../database/models');
+const userDAO = require('../dao/userDAO');
 const { roleName } = require('../helpers/roleHelper');
 exports.verifyJWT = async (req, res, next) => {
     const [scheme, token] = (req.headers.authorization || '').split(' ');
@@ -14,7 +14,7 @@ exports.verifyJWT = async (req, res, next) => {
         return res.status(401).json({ code: 'TOKEN_EXPIRED', message: 'Invalid or expired access token' });
     }
     try {
-        const user = await User.findByPk(decoded.userInfo?.id);
+        const user = await userDAO.findById(decoded.userInfo?.id);
         if (!user || user.disabled || (decoded.userInfo.tokenVersion || 0) !== user.tokenVersion)
             return res.status(401).json({ message: 'Session revoked' });
         req.currentUser = { id: user.id, username: user.username, role: roleName(user.role) };

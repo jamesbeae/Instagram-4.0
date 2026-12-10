@@ -1,48 +1,29 @@
-const social = require('../services/socialService');
+// MessageController (report 3.2.1.2): inbox, recipient check, history and read receipts.
+// Sending happens over Socket.IO (SocketServer) and uses the same MessageService.
+const Joi = require('joi');
+const { handle } = require('./respond');
+const messageService = require('../services/messageService');
+const s = require('../services/socialService');
 
-exports.getInbox = async (req, res, next) => {
-    try {
-        res.json(await social.messageInbox(req.currentUser.id));
-    } catch (error) {
-        next(error);
-    }
-};
+const historySchema = Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    limit: Joi.number().integer().min(1).max(100).default(50),
+    before: Joi.string().uuid(),
+});
 
-exports.getRecipient = async (req, res, next) => {
-    try {
-        const peer = await social.findMessageRecipient(req.currentUser.id, social.id(req.query.receiver_id));
-        if (!peer) throw social.error(404, 'Recipient not found');
-        res.json({ user: social.safeUser(peer) });
-    } catch (error) {
-        next(error);
-    }
-};
-
-exports.markRead = async (req, res, next) => {
-    try {
-        await social.markMessagesRead(req.currentUser.id, req.body?.messageId);
-        res.json({ ok: true });
-    } catch (error) {
-        next(error);
-    }
-};
-
-exports.getMessages = async (req, res, next) => {
-    try {
-        const Joi = require('joi');
-        const s = require('../services/socialService');
-        if (req.query.sender_id && req.query.sender_id !== req.currentUser.id)
-            throw s.error(403, 'You may only read your own conversations');
-        const { value, error } = Joi.object({
-            page: Joi.number().integer().min(1).default(1),
-            limit: Joi.number().integer().min(1).max(100).default(50),
-            before: Joi.string().uuid(),
-        }).validate({ page: req.query.page, limit: req.query.limit, before: req.query.before });
-        if (error)
-            throw s.error(400, error.message);
-        res.json(await s.getMessages(req.currentUser.id, req.query.receiver_id, value));
-    }
-    catch (e) {
-        next(e);
-    }
-};
+exports.getInbox = handle(req => messageService.messageInbox(req.currentUser.id));
+exports.getRecipient = handle(async req => {
+    const peer = await messageService.findMessageRecipient(req.currentUser.id, s.id(req.query.receiver_id));
+    if (!peer) throw s.error(404, 'Recipient not found');
+    return { user: s.safeUser(peer) };
+});
+exports.markRead = handle(async req => {
+    await messageService.markMessagesRead(req.currentUser.id, req.body?.messageId);
+    return { ok: true };
+});
+exports.getMessages = handle(async req => {
+    if (req.query.sender_id && req.query.sender_id !== req.currentUser.id)
+        throw s.error(403, 'You may only read your own conversations');
+    const query = s.parse(historySchema, { page: req.query.page, limit: req.query.limit, before: req.query.before });
+    return messageService.getMessages(req.currentUser.id, req.query.receiver_id, query);
+});
