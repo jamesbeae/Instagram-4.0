@@ -712,6 +712,25 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await request('DELETE', '/post/' + id, null, v);
         });
 
+        await t.test('account suggestions rank shared interest above newer unrelated accounts', async () => {
+            const register = async name => {
+                const password = 'Suggest123';
+                const created = (await request('POST', '/auth/register', { email: name + '@example.com', fullName: 'Suggest ' + name, username: name, password, confirmPassword: password })).data.data;
+                return { id: created._id, token: (await request('POST', '/auth/login', { email: name + '@example.com', password })).data.accessToken };
+            };
+            const shared = await register('shared_interest');
+            const topic = (await request('POST', '/post/create-post', { content: 'Shared interest topic', mediaUrl: 'https://example.com/topic.png' }, o)).data.post;
+            assert.equal((await request('POST', '/like/create-like-post', { postId: topic._id }, v)).status, 201);
+            assert.equal((await request('POST', '/like/create-like-post', { postId: topic._id }, shared.token)).status, 201);
+            const unrelated = await register('newest_unrelated');
+            const suggestions = (await request('GET', '/user/get-suggested-users', null, v)).data.users;
+            const rank = id => suggestions.findIndex(user => user._id === id);
+            assert(rank(shared.id) >= 0 && rank(unrelated.id) >= 0);
+            assert(rank(shared.id) < rank(unrelated.id), 'the account with a shared liked post ranks first');
+            assert(suggestions.find(user => user._id === shared.id).score > 0);
+            await request('DELETE', '/post/' + topic._id, null, o);
+        });
+
         await t.test('new group members must be followed and stay after an unfollow until removed', async () => {
             await request('POST', '/user/delete-follow', { userId: viewerId }, o);
             const group = (await request('POST', '/groups', { name: 'Follow only QA' }, o)).data.group;
