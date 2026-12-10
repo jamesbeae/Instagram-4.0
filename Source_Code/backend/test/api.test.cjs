@@ -126,6 +126,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const share = { type: 'SHARE', requestId: randomUUID() };
             assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 201);
             assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 200);
+            // Concurrent retries of the same request: one is stored, the others return it, none fails with 500.
+            const concurrentComment = { postId: firstPost.data.post._id, content: 'Concurrent retry', requestId: randomUUID() };
+            const comments = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/comment/create-comment', concurrentComment, v)));
+            assert.deepEqual(comments.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
+            assert.equal(new Set(comments.map(r => r.data.comment._id)).size, 1);
+            const concurrentShare = { type: 'SHARE', requestId: randomUUID() };
+            const shares = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/post/' + firstPost.data.post._id + '/interaction', concurrentShare, v)));
+            assert.deepEqual(shares.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
             const retryReport = { postId: firstPost.data.post._id, reason: 'Retried report reason', requestId: randomUUID() };
             const firstReport = await request('POST', '/reports', retryReport, v);
             const secondReport = await request('POST', '/reports', retryReport, v);
