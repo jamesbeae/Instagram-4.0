@@ -13,8 +13,16 @@ exports.recordPostEvent = async (userId, postId, type, requestId) => {
     await s.findPost(postId, userId);
     if (requestId && await behaviorDAO.findByRequest(userId, requestId))
         return { status: 200, duplicate: true };
-    if (type !== 'VIEW' || !await behaviorDAO.findRecent(userId, postId, type, new Date(Date.now() - VIEW_WINDOW_MS)))
-        await exports.record(userId, type, postId, null, undefined, requestId);
+    if (type !== 'VIEW' || !await behaviorDAO.findRecent(userId, postId, type, new Date(Date.now() - VIEW_WINDOW_MS))) {
+        try {
+            await exports.record(userId, type, postId, null, undefined, requestId);
+        }
+        catch (e) {
+            // A concurrent retry with the same request_id was recorded first.
+            if (requestId && e.name === 'SequelizeUniqueConstraintError') return { status: 200, duplicate: true };
+            throw e;
+        }
+    }
     return { status: 201 };
 };
 

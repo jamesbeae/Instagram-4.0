@@ -47,8 +47,15 @@ exports.getAllNotifications = async receiverId => ({
 });
 const inboxChanged = receiverId => s.emitTo('user:' + receiverId, 'notificationInboxChanged');
 exports.setRead = async (receiverId, notificationId, read) => {
-    const [updated] = await notificationDAO.setRead(receiverId, s.id(notificationId), read);
-    if (!updated) throw s.error(404, 'Notification not found');
+    await require('../dao/postDAO').transaction(async transaction => {
+        const notification = await notificationDAO.lockById(receiverId, s.id(notificationId), transaction);
+        if (!notification) throw s.error(404, 'Notification not found');
+        // At most one unread notice per deduplication key (3.5.2.16): marking this one unread
+        // marks the other unread notice of the same conversation as read.
+        if (!read && notification.read && notification.deduplicationKey)
+            await notificationDAO.markOthersReadByKey(receiverId, notification.deduplicationKey, notification.id, transaction);
+        await notification.update({ read }, { transaction });
+    });
     inboxChanged(receiverId);
     return { status: 200, read };
 };
