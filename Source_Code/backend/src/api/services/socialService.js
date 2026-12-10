@@ -64,6 +64,9 @@ exports.emitNotification = (receiverId, data) => {
 };
 exports.setNotificationRead = async (receiverId, notificationId, read) => {
     await sequelize.transaction(async transaction => {
+        const target = await Notification.findOne({ where: { id: id(notificationId), receiverId }, attributes: ['id', 'deduplicationKey'], transaction });
+        if (!target) throw error(404, 'Notification not found');
+        await require('../helpers/notificationLock').lockUnreadSlot(receiverId, target.deduplicationKey, transaction);
         const notification = await Notification.findOne({ where: { id: id(notificationId), receiverId }, transaction, lock: transaction.LOCK.UPDATE });
         if (!notification) throw error(404, 'Notification not found');
         // At most one unread notice per deduplication key (3.5.2.16): marking this one unread
@@ -350,6 +353,7 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
 exports.notifyMessage = async (senderId, receiverId, conversationId, text, transaction) => {
     const sender = await User.findByPk(senderId, { transaction });
     const deduplicationKey = 'message:' + conversationId;
+    await require('../helpers/notificationLock').lockUnreadSlot(receiverId, deduplicationKey, transaction);
     await Notification.destroy({ where: { receiverId, deduplicationKey, read: false }, transaction });
     const excerpt = text.length > 80 ? text.slice(0, 79) + '…' : text;
     const n = await Notification.create({
