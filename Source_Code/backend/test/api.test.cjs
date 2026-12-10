@@ -151,7 +151,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             try {
                 const row = async sql => (await historyClient.query(sql, [deletedId])).rows[0];
                 assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'DA_XOA');
-                assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 1);
+                // The retried comment and the concurrent-retry comment, each stored once.
+                assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 2);
                 assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
                 assert((await row('SELECT count(*)::int AS n FROM interactions WHERE post_id=$1')).n >= 2);
             } finally { await historyClient.end(); }
@@ -164,8 +165,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(u => u._id === ownerId), false);
-        // Like, comment and follow on `post`, plus the comment on the soft-deleted retry post (notifications are kept).
-        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 4);
+        // Like, comment and follow on `post`, plus the two comments on the soft-deleted retry post (notifications are kept).
+        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 5);
         assert.equal((await request('GET', '/message?sender_id=' + viewerId + '&receiver_id=' + ownerId, null, o)).status, 403);
         assert.equal((await request('GET', '/user/get-profile?_id=invalid', null, o)).status, 400);
         assert.equal((await request('POST', '/post/' + post._id + '/interaction', { type: 'VIEW' }, v)).status, 201);
