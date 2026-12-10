@@ -41,7 +41,7 @@ Success `201`:
     "username": "demo_user",
     "email": "user@example.com",
     "fullName": "Demo User",
-    "role": { "id": "uuid", "name": "user" }
+    "role": { "name": "user" }
   }
 }
 ```
@@ -70,7 +70,7 @@ Success `200`:
     "username": "demo_user",
     "email": "user@example.com",
     "fullName": "Demo User",
-    "role": { "id": "uuid", "name": "user" }
+    "role": { "name": "user" }
   },
   "accessToken": "<jwt>"
 }

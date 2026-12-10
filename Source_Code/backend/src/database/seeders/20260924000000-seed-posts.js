@@ -29,14 +29,17 @@ const DEMO_POST_IDS = [
 
 module.exports = {
     async up(queryInterface) {
-        const [userRole] = await queryInterface.sequelize.query(
-            'SELECT id FROM roles WHERE name = \'user\' LIMIT 1',
-            { type: QueryTypes.SELECT }
-        );
-        if (!userRole) {
-            throw new Error("User role is missing. Run the role seeder first.");
+        // Databases created before users.role existed still reference the roles table.
+        const userColumns = await queryInterface.describeTable("users");
+        let roleColumns = { role: "USER" };
+        if (!userColumns.role) {
+            const [userRole] = await queryInterface.sequelize.query(
+                "SELECT id FROM roles WHERE name = 'user' LIMIT 1",
+                { type: QueryTypes.SELECT }
+            );
+            if (!userRole) throw new Error("User role is missing. Run the migrations first.");
+            roleColumns = { role_id: userRole.id };
         }
-
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
         const now = new Date();
         const transaction = await queryInterface.sequelize.transaction();
@@ -74,7 +77,7 @@ module.exports = {
                 DEMO_USERS.map((user) => ({
                     ...user,
                     password_hash: passwordHash,
-                    role_id: userRole.id,
+                    ...roleColumns,
                     created_at: now,
                     updated_at: now,
                 })),

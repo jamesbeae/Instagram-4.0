@@ -1,26 +1,19 @@
 const { StatusCodes } = require("http-status-codes");
 const jwt = require("jsonwebtoken");
-const { Role, User, sequelize } = require("../../database/models");
+const { User, sequelize } = require("../../database/models");
 const { comparePassword, generateAccessToken, generateRefreshToken, hashPassword, storeRefreshTokenToCookie, } = require("../helpers/authHelper");
+const { ROLES, roleName, roleView } = require("../helpers/roleHelper");
 const httpError = (status, message) => Object.assign(new Error(message), { status });
-const userInclude = [
-    {
-        model: Role,
-        as: "role",
-        attributes: ["id", "name"],
-    },
-];
 const serializeUser = (user) => {
     const plainUser = user.get({ plain: true });
-    const { passwordHash, refreshToken, roleId, ...safeUser } = plainUser;
+    const { passwordHash, refreshToken, role, ...safeUser } = plainUser;
     return {
         ...safeUser,
+        role: roleView(role),
         _id: safeUser.id,
     };
 };
-const findUserById = (id) => User.findByPk(id, {
-    include: userInclude,
-});
+const findUserById = (id) => User.findByPk(id);
 exports.register = async ({ username, password, email, fullName }) => {
     const [existedEmail, existedUsername] = await Promise.all([
         User.findOne({ where: { email } }),
@@ -32,17 +25,14 @@ exports.register = async ({ username, password, email, fullName }) => {
     if (existedUsername) {
         throw httpError(StatusCodes.CONFLICT, "username");
     }
-    const defaultRole = await Role.findOne({ where: { name: "user" } });
-    if (!defaultRole) {
-        throw httpError(StatusCodes.INTERNAL_SERVER_ERROR, "Default user role is missing. Run database seeders first.");
-    }
     try {
+        // A new account always starts with the USER role (2.2.2), whatever the client sends.
         const user = await User.create({
             username,
             email,
             fullName,
             passwordHash: await hashPassword(password),
-            roleId: defaultRole.id,
+            role: ROLES.USER,
         });
         const createdUser = await findUserById(user.id);
         return {
@@ -64,7 +54,6 @@ exports.login = async (res, email, password, requiredRole, forbiddenRole) => {
         requiredRole ? "Email or password is incorrect." : field);
     const user = await User.findOne({
         where: { email },
-        include: userInclude,
     });
     if (!user) {
         throw invalidCredentials("email");
@@ -73,9 +62,9 @@ exports.login = async (res, email, password, requiredRole, forbiddenRole) => {
         !(await comparePassword(password, user.passwordHash))) {
         throw invalidCredentials("password");
     }
-    if (requiredRole && user.role?.name !== requiredRole)
+    if (requiredRole && roleName(user.role) !== requiredRole)
         throw httpError(StatusCodes.FORBIDDEN, "This account does not have administrator access.");
-    if (forbiddenRole && user.role?.name === forbiddenRole)
+    if (forbiddenRole && roleName(user.role) === forbiddenRole)
         throw httpError(StatusCodes.FORBIDDEN, "Please use the administrator sign-in page for this account.");
     if (user.disabled)
         throw httpError(403, "Account disabled");
@@ -104,7 +93,6 @@ exports.refreshAccessToken = async (res, refreshToken) => {
             id: decoded.userInfo?.id,
             refreshToken,
         },
-        include: userInclude,
     });
     if (!user || user.disabled) {
         throw httpError(StatusCodes.FORBIDDEN, "Forbidden");

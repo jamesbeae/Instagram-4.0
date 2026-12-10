@@ -1,5 +1,6 @@
 const { Router } = require('express'), Joi = require('joi'), { Op } = require('sequelize');
-const { sequelize, Group, GroupMember, User, Role, Post, Report, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
+const { ROLES, ROLE_NAMES, roleName, roleFromName } = require('../helpers/roleHelper');
+const { sequelize, Group, GroupMember, User, Post, Report, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
 const { verifyJWT, optionalJWT, requireRole } = require('../middlewares/verifyJWT');
 const s = require('../services/socialService'), access = require('../services/accessService');
 const r = Router(), wrap = fn => async (req, res, next) => { try {
@@ -129,8 +130,7 @@ r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), wrap(asy
     };
 }));
 r.post('/user/become-creator', verifyJWT, wrap(async (req) => { if (req.currentUser.role === 'admin')
-    return { status: 200 }; const role = await Role.findOne({ where: { name: 'creator' } }); if (!role)
-    throw s.error(503, 'Creator role missing'); await User.update({ roleId: role.id }, { where: { id: req.currentUser.id } }); return { status: 200 }; }));
+    return { status: 200 }; await User.update({ role: ROLES.CREATOR }, { where: { id: req.currentUser.id } }); return { status: 200 }; }));
 r.get('/admin/reports', verifyJWT, requireRole('admin'), wrap(async () => ({ reports: await Report.findAll({ order: [['createdAt', 'DESC']], limit: 200 }) })));
 r.get('/admin/content', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const query = parse(Joi.object({ q: Joi.string().trim().max(120).allow(''), kind: Joi.string().valid('all', 'POST', 'STORY', 'REEL').default('all'), status: Joi.string().valid('all', 'visible', 'hidden').default('all'), page: Joi.number().integer().min(1).max(10000).default(1), limit: Joi.number().integer().min(1).max(100).default(50) }), req.query);
@@ -154,7 +154,7 @@ r.patch('/admin/content/:id/moderate', verifyJWT, requireRole('admin'), wrap(asy
     });
     return { status: 200 };
 }));
-r.get('/admin/users', verifyJWT, requireRole('admin'), wrap(async () => ({ users: (await User.findAll({ include: [{ model: Role, as: 'role' }], limit: 200 })).map(u => ({ ...s.safeUser(u), disabled: u.disabled, role: u.role?.name })) })));
+r.get('/admin/users', verifyJWT, requireRole('admin'), wrap(async () => ({ users: (await User.findAll({ limit: 200 })).map(u => ({ ...s.safeUser(u), disabled: u.disabled, role: roleName(u.role) })) })));
 r.get('/admin/stats', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const query = parse(Joi.object({ from: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), to: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/), category: Joi.string().valid('all', 'accounts', 'content', 'interactions', 'reports').default('all') }), req.query);
     const validDate = value => !value || (!Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value);
@@ -171,7 +171,7 @@ r.get('/admin/stats', verifyJWT, requireRole('admin'), wrap(async (req) => {
 }));
 r.get('/admin/actions', verifyJWT, requireRole('admin'), wrap(async () => ({ actions: await AdminAction.findAll({ include: [{ model: User, as: 'admin', attributes: ['id', 'username'] }, { model: User, as: 'targetUser', attributes: ['id', 'username'] }], order: [['createdAt', 'DESC']], limit: 100 }) })));
 r.patch('/admin/users/:id', verifyJWT, requireRole('admin'), wrap(async (req) => {
-    const data = parse(Joi.object({ disabled: Joi.boolean(), role: Joi.string().valid('user', 'creator', 'admin') }).min(1), req.body);
+    const data = parse(Joi.object({ disabled: Joi.boolean(), role: Joi.string().valid(...ROLE_NAMES) }).min(1), req.body);
     const user = await User.findByPk(s.id(req.params.id));
     if (!user)
         throw s.error(404, 'User not found');
@@ -180,11 +180,17 @@ r.patch('/admin/users/:id', verifyJWT, requireRole('admin'), wrap(async (req) =>
     const update = { tokenVersion: user.tokenVersion + 1, refreshToken: null };
     if (data.disabled !== undefined)
         update.disabled = data.disabled;
-    if (data.role) {
-        const role = await Role.findOne({ where: { name: data.role } });
-        update.roleId = role.id;
-    }
+    if (data.role)
+        update.role = roleFromName(data.role);
     await sequelize.transaction(async transaction => {
+        // 2.2.2: a change may not leave the system without an active administrator.
+        const losesAdmin = user.role === ROLES.ADMIN && !user.disabled
+            && ((update.role && update.role !== ROLES.ADMIN) || update.disabled === true);
+        if (losesAdmin) {
+            const admins = await User.findAll({ where: { role: ROLES.ADMIN, disabled: false }, attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+            if (!admins.some(admin => admin.id !== user.id))
+                throw s.error(409, 'At least one active administrator must remain');
+        }
         await user.update(update, { transaction });
         await AdminAction.create({ adminId: req.currentUser.id, targetUserId: user.id, action: 'UPDATE_USER', details: data }, { transaction });
     });

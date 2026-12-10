@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
-const { User, Role, Follow, Post, Save, Group, GroupMember, sequelize } = require('../../database/models');
+const { roleView } = require('../helpers/roleHelper');
+const { User, Follow, Post, Save, Group, GroupMember, sequelize } = require('../../database/models');
 const s = require('./socialService');
 exports.getAllUsers = async () => ({ status: 200, users: (await User.findAll({ where: { disabled: false }, attributes: ['id', 'username', 'fullName', 'bio', 'avatar'], order: [['username', 'ASC']], limit: 500 })).map(s.safeUser) });
 exports.getSuggestedUsers = s.suggestedUsers;
@@ -50,7 +51,7 @@ exports.deleteFollow = async (userId, followingId) => {
 exports.updateProfile = async (userId, { avatarData, ...input }) => {
     const allowed = ['username', 'email', 'fullName', 'bio', 'avatar'];
     const update = Object.fromEntries(allowed.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
-    const user = await User.findByPk(userId, { include: [{ model: Role, as: 'role' }] });
+    const user = await User.findByPk(userId);
     if (!user) throw s.error(404, 'User not found');
     if (update.username !== undefined && await User.findOne({ where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col('username')), update.username.toLowerCase()), { id: { [Op.ne]: userId } }] } })) throw s.error(409, 'username');
     if (update.email !== undefined) {
@@ -63,5 +64,5 @@ exports.updateProfile = async (userId, { avatarData, ...input }) => {
         if (error.name === 'SequelizeUniqueConstraintError') throw s.error(409, error.errors?.[0]?.path || 'username');
         throw error;
     }
-    return { status: 200, userInfo: { ...s.safeUser(user), email: user.email, role: user.role ? { id: user.role.id, name: user.role.name } : null } };
+    return { status: 200, userInfo: { ...s.safeUser(user), email: user.email, role: roleView(user.role) } };
 };

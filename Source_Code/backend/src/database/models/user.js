@@ -34,8 +34,10 @@ module.exports = (sequelize) => sequelize.define("User", {
         type: DataTypes.TEXT,
         field: "refresh_token",
     },
-    roleId: {
-        type: DataTypes.UUID,
-        field: "role_id",
+    role: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: "USER",
+        validate: { isIn: [["USER", "CREATOR", "ADMIN"]] },
     },
 }, { tableName: "users", underscored: true });

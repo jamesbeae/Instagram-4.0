@@ -13,8 +13,7 @@ const modelsPath = require.resolve('../src/database/models');
 const previousModels = require.cache[modelsPath];
 const unexpected = async () => { throw new Error('Unexpected database operation'); };
 const User = { findOne: unexpected, findByPk: unexpected, create: unexpected, update: unexpected };
-const Role = { findOne: unexpected };
-require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, Role, sequelize: { literal: require("sequelize").literal } } };
+require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, sequelize: { literal: require("sequelize").literal } } };
 const socialPath = require.resolve('../src/api/services/socialService');
 const previousSocial = require.cache[socialPath];
 const disconnect = mock.fn();
@@ -31,14 +30,13 @@ const bcrypt = require('bcryptjs');
 const payload = () => ({ username: 'qa_user', email: 'qa@example.com', fullName: 'QA User', password: 'Password123', confirmPassword: 'Password123' });
 const response = () => ({ statusCode: 200, body: undefined, cookies: [], status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; }, cookie(...args) { this.cookies.push(args); return this; } });
 const fixture = (role = 'user', extra = {}) => {
-    const user = { id: randomUUID(), username: 'qa_user', email: 'qa@example.com', fullName: 'QA User', passwordHash: 'private-hash', refreshToken: 'private-refresh', roleId: 'role-' + role, role: { id: 'role-' + role, name: role }, disabled: false, tokenVersion: 2, ...extra };
+    const user = { id: randomUUID(), username: 'qa_user', email: 'qa@example.com', fullName: 'QA User', passwordHash: 'private-hash', refreshToken: 'private-refresh', role: role.toUpperCase(), disabled: false, tokenVersion: 2, ...extra };
     user.get = () => Object.fromEntries(Object.entries(user).filter(([, value]) => typeof value !== 'function'));
     user.update = mock.fn(async values => { Object.assign(user, values); return user; });
     return user;
 };
 const reset = () => {
     for (const name of ['findOne', 'findByPk', 'create', 'update']) User[name] = mock.fn(unexpected);
-    Role.findOne = mock.fn(unexpected);
     for (const spy of Object.values(helperSpies)) spy.mock.resetCalls();
 };
 const noSession = res => {
@@ -50,7 +48,7 @@ const noSession = res => {
 const safeIdentity = (actual, user) => {
     assert.equal(actual._id, user.id);
     assert.equal(actual.email, user.email);
-    assert.deepEqual(actual.role, user.role);
+    assert.deepEqual(actual.role, { name: user.role.toLowerCase() });
     for (const secret of ['passwordHash', 'refreshToken', 'roleId', 'password']) assert.equal(Object.hasOwn(actual, secret), false, secret + ' must be omitted');
 };
 
@@ -98,18 +96,16 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
         reset();
         const user = fixture();
         User.findOne = mock.fn(async () => null);
-        Role.findOne = mock.fn(async () => ({ id: user.roleId, name: 'user' }));
         User.create = mock.fn(async () => ({ id: user.id }));
         User.findByPk = mock.fn(async () => user);
         const result = await service.register({ ...payload(), role: 'admin', roleId: 'admin-role' });
         assert.equal(result.status, 201);
         safeIdentity(result.data, user);
         assert.deepEqual(User.findOne.mock.calls.map(c => c.arguments[0].where), [{ email: 'qa@example.com' }, { username: 'qa_user' }]);
-        assert.deepEqual(Role.findOne.mock.calls[0].arguments, [{ where: { name: 'user' } }]);
         assert.equal(User.create.mock.callCount(), 1);
         const created = User.create.mock.calls[0].arguments[0];
-        assert.deepEqual(Object.keys(created).sort(), ['username', 'email', 'fullName', 'passwordHash', 'roleId'].sort());
-        assert.equal(created.roleId, user.roleId);
+        assert.deepEqual(Object.keys(created).sort(), ['username', 'email', 'fullName', 'passwordHash', 'role'].sort());
+        assert.equal(created.role, 'USER');
         assert.notEqual(created.passwordHash, payload().password);
         assert.equal(await bcrypt.compare(payload().password, created.passwordHash), true);
         assert.equal(bcrypt.getRounds(created.passwordHash), 12);
@@ -121,7 +117,6 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
             User.findOne = mock.fn(async query => Object.hasOwn(query.where, field) ? fixture() : null);
             await assert.rejects(service.register(payload()), error => error.status === 409 && error.message === field);
             assert.equal(User.create.mock.callCount(), 0);
-            assert.equal(Role.findOne.mock.callCount(), 0);
             assert.equal(helperSpies.hashPassword.mock.callCount(), 0);
         });
     });
