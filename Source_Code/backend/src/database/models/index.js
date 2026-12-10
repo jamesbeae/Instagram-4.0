@@ -43,6 +43,20 @@ const Message = define('Message', 'messages', { conversationId: uuid(), senderId
 Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
 const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false } });
 const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
+// 3.5.2.11: photos and videos of a post, ordered by sortOrder.
+const MediaAttachment = sequelize.define('MediaAttachment', {
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+    postId: uuid(),
+    url: { type: D.STRING(2048), allowNull: false },
+    mediaType: { type: D.STRING(10), allowNull: false },
+    sortOrder: { type: D.SMALLINT, allowNull: false },
+    localFile: D.STRING(120),
+    assetId: D.STRING(120),
+    publicId: D.STRING(255),
+    deliveryType: D.STRING(20),
+}, { tableName: 'media_attachments', underscored: true, timestamps: false });
+Post.hasMany(MediaAttachment, { foreignKey: 'postId', as: 'attachments' });
+MediaAttachment.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Post.hasMany(Like, { foreignKey: 'postId', as: 'likes' });
 Post.hasMany(Comment, { foreignKey: 'postId', as: 'comments' });
 Post.hasMany(Save, { foreignKey: 'postId', as: 'saves' });
@@ -75,4 +89,4 @@ AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 Group.hasMany(GroupMember, { foreignKey: 'groupId', as: 'members' });
 GroupMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-module.exports = { Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };
+module.exports = { MediaAttachment, Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };

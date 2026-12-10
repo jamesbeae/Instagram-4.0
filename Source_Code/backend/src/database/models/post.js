@@ -28,14 +28,9 @@ module.exports = (sequelize) => sequelize.define("Post", {
         },
     },
     requestId: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4 },
-    media: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
     content: {
         type: DataTypes.TEXT,
         allowNull: false,
-    },
-    mediaUrl: {
-        type: DataTypes.TEXT,
-        allowNull: false,
-        field: "media_url",
+        defaultValue: "",
     },
 }, { tableName: "posts", underscored: true });

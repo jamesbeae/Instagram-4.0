@@ -1,5 +1,5 @@
 const { Op, QueryTypes } = require('sequelize');
-const { sequelize, User, Post, Like, Comment, Save, Message, Conversation, ConversationMember, Notification, Interaction, Follow } = require('../../database/models');
+const { sequelize, User, Post, Like, Comment, Save, MediaAttachment, Message, Conversation, ConversationMember, Notification, Interaction, Follow } = require('../../database/models');
 const Joi = require('joi');
 let realtime;
 exports.setRealtime = io => { realtime = io; };
@@ -20,13 +20,19 @@ const includes = exports.includes = [
     { model: User, as: 'user', attributes: ['id', 'username', 'fullName', 'avatar', 'bio'] },
     { model: Like, as: 'likes' },
     { model: Comment, as: 'comments', include: [{ model: User, as: 'user', attributes: ['id', 'username', 'fullName', 'avatar', 'bio'] }] },
-    { model: Save, as: 'saves' }
+    { model: Save, as: 'saves' },
+    { model: MediaAttachment, as: 'attachments', attributes: ['id', 'url', 'mediaType', 'sortOrder'] }
 ];
+// 3.5.2.11: attachments in display order, exposed with the existing photoVideo shape.
+const photoVideo = attachments => [...(attachments || [])]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(a => ({ _id: a.id, url: a.url, type: a.mediaType }));
+exports.photoVideo = photoVideo;
 exports.postJSON = (post, currentUserId) => {
     const p = post.get ? post.get({ plain: true }) : post;
-    const { saves, ...data } = p;
+    const { saves, attachments, ...data } = p;
     return { ...data, _id: p.id, caption: p.content, userId: p.user ? safeUser(p.user) : p.userId,
-        photoVideo: p.media?.length ? p.media.map((m, i) => ({ ...m, _id: p.id + '-' + i })) : [{ _id: p.id, url: p.mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(p.mediaUrl) ? 'VIDEO' : 'PHOTO' }],
+        photoVideo: photoVideo(attachments),
         likes: (p.likes || []).map(l => ({ ...l, _id: l.id })), comments: (p.comments || []).map(commentJSON), isSaved: !!currentUserId && (saves || []).some(s => s.userId === currentUserId) };
 };
 const findPost = exports.findPost = async (postId, currentUserId) => {

@@ -79,8 +79,11 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         )).rows[0].id;
         const viewer = await user('feed-viewer'), liker = await user('known-liker'), author = await user('feed-author');
         const post = async (text, age, visibility = 'public') => (await client.query(
-            `INSERT INTO posts (user_id,content,media_url,created_at,updated_at,visibility)
-             VALUES ($1,$2,'https://example.com/test.jpg',$3,$3,$4) RETURNING id`,
+            `WITH created AS (
+                INSERT INTO posts (user_id,content,created_at,updated_at,visibility) VALUES ($1,$2,$3,$3,$4) RETURNING id
+             ), attachment AS (
+                INSERT INTO media_attachments (post_id,url,media_type,sort_order) SELECT id,'https://example.com/test.jpg','PHOTO',0 FROM created
+             ) SELECT id FROM created`,
             [author, text, new Date(Date.now() - age * 60000), visibility],
         )).rows[0].id;
         const like = (userId, postId) => client.query('INSERT INTO likes (user_id,post_id) VALUES ($1,$2)', [userId, postId]);

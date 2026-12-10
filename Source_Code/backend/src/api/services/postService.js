@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
-const { Post, Follow, sequelize } = require('../../database/models');
+const { Post, Follow, MediaAttachment, sequelize } = require('../../database/models');
 const social = require('./socialService');
-const { prepareMedia, removeMedia } = require('./mediaService');
+const { prepareMedia, removeMedia, attachmentRows, storedMedia } = require('./mediaService');
 const { CONTENT_STATUS } = require('../helpers/statusHelper');
 exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = "POST", visibility = "public", groupId, requestId }) => {
     // A retried submission (same author and request_id) returns the post that was already stored.
@@ -17,7 +17,12 @@ exports.createPost = async ({ content, mediaUrl, photoVideoList, userId, kind = 
     }
     const media = await prepareMedia(photoVideoList || [{ url: mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? 'VIDEO' : 'PHOTO' }]);
     try {
-        const post = await Post.create({ content: content ?? '', mediaUrl: media[0].url, media, userId, kind, visibility, groupId: visibility === 'group' ? groupId : null, expiresAt: kind === 'STORY' ? new Date(Date.now() + 24 * 3600000) : null, requestId });
+        // The post and its media_attachments rows are stored together (3.5.2.11).
+        const post = await sequelize.transaction(async transaction => {
+            const created = await Post.create({ content: content ?? '', userId, kind, visibility, groupId: visibility === 'group' ? groupId : null, expiresAt: kind === 'STORY' ? new Date(Date.now() + 24 * 3600000) : null, requestId }, { transaction });
+            await MediaAttachment.bulkCreate(attachmentRows(created.id, media), { transaction });
+            return created;
+        });
         return { status: 201, post: social.postJSON(await social.findPost(post.id, userId), userId) };
     }
     catch (e) {
@@ -72,7 +77,6 @@ exports.updatePost = async ({ postId, userId, content, mediaUrl, visibility, gro
         if (!post) throw social.error(404, 'Post not found');
         if (post.userId !== userId) throw social.error(403, 'You may only edit your own posts');
         await require('./accessService').assertView(post, userId);
-        const previous = post.media || [];
         const update = content === undefined ? {} : { content };
         if (visibility !== undefined) {
             update.visibility = visibility;
@@ -88,12 +92,14 @@ exports.updatePost = async ({ postId, userId, content, mediaUrl, visibility, gro
         } else if (groupId !== undefined) {
             throw social.error(400, 'Choose group visibility before selecting a relation list');
         }
-        if (mediaUrl !== undefined && mediaUrl !== post.mediaUrl) {
-            update.media = await prepareMedia([{ url: mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? 'VIDEO' : 'PHOTO' }]);
-            update.mediaUrl = mediaUrl;
-        }
         await post.update(update, { transaction });
-        return update.media ? previous : [];
+        const current = await MediaAttachment.findAll({ where: { postId: post.id }, order: [['sortOrder', 'ASC']], transaction });
+        if (mediaUrl === undefined || (current.length === 1 && current[0].url === mediaUrl)) return [];
+        // Replacing the media swaps the attachment rows; the old files are removed after commit.
+        const media = await prepareMedia([{ url: mediaUrl, type: /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? 'VIDEO' : 'PHOTO' }]);
+        await MediaAttachment.destroy({ where: { postId: post.id }, transaction });
+        await MediaAttachment.bulkCreate(attachmentRows(post.id, media), { transaction });
+        return storedMedia(current);
     });
     await removeMedia(oldMedia);
     return { status: 200, post: social.postJSON(await social.findPost(postId, userId), userId) };

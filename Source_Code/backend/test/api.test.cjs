@@ -183,6 +183,22 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(edit.data.post.caption, 'Updated caption');
             // Restore the video used by the Reels scenario below.
             assert.equal((await request('PATCH', '/post/' + post._id, { mediaUrl: 'https://example.com/b.webm' }, o)).status, 200);
+            // 3.5.2.11 / 3.5.3: attachments are rows with a unique display order, and a post keeps text or media.
+            const mediaClient = new Client({ connectionString: source.href });
+            await mediaClient.connect();
+            try {
+                const { rows } = await mediaClient.query('SELECT url, media_type, sort_order FROM media_attachments WHERE post_id=$1 ORDER BY sort_order', [post._id]);
+                assert.deepEqual(rows, [{ url: 'https://example.com/b.webm', media_type: 'VIDEO', sort_order: 0 }]);
+                await assert.rejects(mediaClient.query("INSERT INTO media_attachments(post_id,url,media_type,sort_order) VALUES($1,'https://example.com/x.png','PHOTO',0)", [post._id]), /duplicate key/);
+                const bare = randomUUID();
+                await assert.rejects(mediaClient.query("INSERT INTO posts(id,user_id,content,created_at,updated_at) VALUES($1,$2,'   ',now(),now())", [bare, ownerId]), /needs text or at least one photo or video/);
+                const textOnly = randomUUID();
+                await mediaClient.query("INSERT INTO posts(id,user_id,content,created_at,updated_at) VALUES($1,$2,'Text keeps the post valid',now(),now())", [textOnly, ownerId]);
+                await mediaClient.query('DELETE FROM posts WHERE id=$1', [textOnly]);
+                await mediaClient.query("UPDATE posts SET content='' WHERE id=$1", [post._id]);
+                await assert.rejects(mediaClient.query('DELETE FROM media_attachments WHERE post_id=$1', [post._id]), /needs text or at least one photo or video/);
+                await mediaClient.query("UPDATE posts SET content='Updated caption' WHERE id=$1", [post._id]);
+            } finally { await mediaClient.end(); }
         });
         await t.test('merged avatar upload validates, persists and serves a public profile image', async () => {
             const avatarData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6zQAAAABJRU5ErkJggg==';
