@@ -1,7 +1,7 @@
 const { Router } = require('express'), Joi = require('joi'), { Op } = require('sequelize');
 const { ROLES, ROLE_NAMES, roleName, roleFromName } = require('../helpers/roleHelper');
-const { USER_STATUS, CONTENT_STATUS } = require('../helpers/statusHelper');
-const { sequelize, Group, GroupMember, User, Post, Report, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
+const { USER_STATUS, CONTENT_STATUS, REPORT_STATUS, REPORT_DECISIONS } = require('../helpers/statusHelper');
+const { sequelize, Group, GroupMember, User, Post, Report, ReportResolution, Interaction, Follow, Like, Comment, Save, Notification, AdminAction } = require('../../database/models');
 const { verifyJWT, optionalJWT, requireRole } = require('../middlewares/verifyJWT');
 const s = require('../services/socialService'), access = require('../services/accessService');
 const r = Router(), wrap = fn => async (req, res, next) => { try {
@@ -53,7 +53,7 @@ else if (data.targetUserId === req.currentUser.id)
     throw s.error(400, 'You cannot report your own account'); else if (!await User.findByPk(data.targetUserId))
     throw s.error(404, 'User not found');
     const subject = data.postId ? { postId: data.postId } : { targetUserId: data.targetUserId };
-    const existing = await Report.findOne({ where: { reporterId: req.currentUser.id, status: 'open', ...subject } });
+    const existing = await Report.findOne({ where: { reporterId: req.currentUser.id, status: REPORT_STATUS.PENDING, ...subject } });
     if (existing) return { status: 200, duplicate: true, report: existing };
     try {
         const result = await sequelize.transaction(async transaction => {
@@ -75,7 +75,7 @@ else if (data.targetUserId === req.currentUser.id)
     }
     catch (error) {
         if (error.name === 'SequelizeUniqueConstraintError') {
-            const duplicate = await Report.findOne({ where: { reporterId: req.currentUser.id, status: 'open', ...subject } });
+            const duplicate = await Report.findOne({ where: { reporterId: req.currentUser.id, status: REPORT_STATUS.PENDING, ...subject } });
             if (duplicate) return { status: 200, duplicate: true, report: duplicate };
         }
         throw error;
@@ -138,7 +138,10 @@ r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), wrap(asy
 }));
 r.post('/user/become-creator', verifyJWT, wrap(async (req) => { if (req.currentUser.role === 'admin')
     return { status: 200 }; await User.update({ role: ROLES.CREATOR }, { where: { id: req.currentUser.id } }); return { status: 200 }; }));
-r.get('/admin/reports', verifyJWT, requireRole('admin'), wrap(async () => ({ reports: await Report.findAll({ order: [['createdAt', 'DESC']], limit: 200 }) })));
+r.get('/admin/reports', verifyJWT, requireRole('admin'), wrap(async () => ({ reports: await Report.findAll({
+    include: [{ model: ReportResolution, as: 'resolution', include: [{ model: User, as: 'reviewer', attributes: ['id', 'username'] }] }],
+    order: [['createdAt', 'DESC']], limit: 200,
+}) })));
 r.get('/admin/content', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const query = parse(Joi.object({ q: Joi.string().trim().max(120).allow(''), kind: Joi.string().valid('all', 'POST', 'STORY', 'REEL').default('all'), status: Joi.string().valid('all', 'visible', 'hidden').default('all'), page: Joi.number().integer().min(1).max(10000).default(1), limit: Joi.number().integer().min(1).max(100).default(50) }), req.query);
     // Content its author deleted (DA_XOA) is no longer moderated.
@@ -178,7 +181,7 @@ r.get('/admin/stats', verifyJWT, requireRole('admin'), wrap(async (req) => {
     const [users, activeUsers, disabledUsers, posts, stories, reels, openReports, resolvedReports, follows, likes, comments, saves, behaviorEvents] = await Promise.all([
         User.count({ where: range }), User.count({ where: { ...range, status: 'HOAT_DONG' } }), User.count({ where: { ...range, status: 'BI_KHOA' } }),
         Post.count({ where: { ...range, kind: 'POST', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, kind: 'STORY', status: 'HOAT_DONG' } }), Post.count({ where: { ...range, status: 'HOAT_DONG', [Op.or]: [{ kind: 'REEL' }, { kind: 'POST', media: { [Op.contains]: [{ type: 'VIDEO' }] } }] } }),
-        Report.count({ where: { ...range, status: 'open' } }), Report.count({ where: { ...range, status: { [Op.ne]: 'open' } } }),
+        Report.count({ where: { ...range, status: REPORT_STATUS.PENDING } }), Report.count({ where: { ...range, status: REPORT_STATUS.RESOLVED } }),
         Follow.count({ where: range }), Like.count({ where: range }), Comment.count({ where: range }), Save.count({ where: range }), Interaction.count({ where: range })
     ]);
     return { category: query.category, from: query.from || null, to: query.to || null, users, activeUsers, disabledUsers, posts, stories, reels, openReports, resolvedReports, follows, likes, comments, saves, behaviorEvents };
@@ -212,13 +215,13 @@ r.patch('/admin/users/:id', verifyJWT, requireRole('admin'), wrap(async (req) =>
     return { status: 200 };
 }));
 r.patch('/admin/reports/:id', verifyJWT, requireRole('admin'), wrap(async (req) => {
-    const { action, resolution } = parse(Joi.object({ action: Joi.string().valid('dismiss', 'hide-post', 'disable-user').required(), resolution: Joi.string().trim().min(5).max(1000).required() }), req.body);
+    const { action, resolution } = parse(Joi.object({ action: Joi.string().valid(...Object.keys(REPORT_DECISIONS)).required(), resolution: Joi.string().trim().min(5).max(1000).required() }), req.body);
     let disconnectTargetUserId;
     const notifications = [];
     await sequelize.transaction(async (transaction) => {
         const report = await Report.findByPk(s.id(req.params.id), { transaction, lock: transaction.LOCK.UPDATE });
         if (!report) throw s.error(404, 'Report not found');
-        if (report.status !== 'open') throw s.error(409, 'This report has already been resolved');
+        if (report.status !== REPORT_STATUS.PENDING) throw s.error(409, 'This report has already been resolved');
         let affectedPostAuthorId;
         let affectedPostCaption = '';
         if (action === 'hide-post') {
@@ -239,7 +242,10 @@ r.patch('/admin/reports/:id', verifyJWT, requireRole('admin'), wrap(async (req) 
             await user.update({ status: USER_STATUS.LOCKED, tokenVersion: user.tokenVersion + 1, refreshToken: null }, { transaction });
             disconnectTargetUserId = user.id;
         }
-        await report.update({ status: action }, { transaction });
+        // 3.5.2.4: the conclusion is its own record; the report only moves to DA_XU_LY.
+        // "dismiss" (no violation) still stores the reason but leaves the reported object unchanged.
+        await ReportResolution.create({ reportId: report.id, reviewerId: req.currentUser.id, ...REPORT_DECISIONS[action], resolutionReason: resolution }, { transaction });
+        await report.update({ status: REPORT_STATUS.RESOLVED }, { transaction });
         await AdminAction.create({ adminId: req.currentUser.id, reportId: report.id, targetUserId: report.targetUserId, action: 'RESOLVE_REPORT', details: { decision: action, resolution, postId: report.postId } }, { transaction });
         const savedNotification = await Notification.create({ senderId: req.currentUser.id, receiverId: report.reporterId, type: 'REPORT_RESOLVED', postId: report.postId, content: `Your report was reviewed: ${resolution}` }, { transaction });
         notifications.push({ ...savedNotification.get({ plain: true }), _id: savedNotification.id, sender: s.safeUser(req.currentUser) });

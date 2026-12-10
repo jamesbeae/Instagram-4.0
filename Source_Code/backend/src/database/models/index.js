@@ -43,7 +43,20 @@ Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 const Group = define('Group', 'groups', { ownerId: uuid(), name: D.STRING(100) });
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid() });
-const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(2000), status: { type: D.STRING(20), defaultValue: 'open' }, requestId: requestId() });
+const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(2000), status: { type: D.STRING(20), defaultValue: 'CHO_XU_LY' }, requestId: requestId() });
+// 3.5.2.4: the administrator's conclusion of a report (at most one per report).
+const ReportResolution = sequelize.define('ReportResolution', {
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+    reportId: uuid(),
+    reviewerId: D.UUID,
+    decision: { type: D.STRING(50), allowNull: false },
+    actionTaken: { type: D.STRING(255), allowNull: false },
+    resolutionReason: { type: D.TEXT, allowNull: false },
+    resolvedAt: { type: D.DATE, allowNull: false, defaultValue: D.NOW },
+}, { tableName: 'report_resolutions', underscored: true, timestamps: false });
+Report.hasOne(ReportResolution, { foreignKey: 'reportId', as: 'resolution' });
+ReportResolution.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
+ReportResolution.belongsTo(User, { foreignKey: 'reviewerId', as: 'reviewer' });
 const PasswordReset = define('PasswordReset', 'password_resets', { userId: uuid(), tokenHash: D.STRING(64), expiresAt: D.DATE });
 const AdminAction = define('AdminAction', 'admin_actions', { adminId: uuid(), targetUserId: D.UUID, reportId: D.UUID, action: { type: D.STRING(40), allowNull: false }, details: { type: D.JSONB, allowNull: false, defaultValue: {} } });
 AdminAction.belongsTo(User, { foreignKey: 'adminId', as: 'admin' });
@@ -51,4 +64,4 @@ AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 Group.hasMany(GroupMember, { foreignKey: 'groupId', as: 'members' });
 GroupMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-module.exports = { Group, GroupMember, Report, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };
+module.exports = { Group, GroupMember, Report, ReportResolution, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };

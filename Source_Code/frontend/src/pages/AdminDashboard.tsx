@@ -42,7 +42,9 @@ const roleOptions = ["user", "creator", "admin"].map(value => ({ value, label: v
 const kindOptions = [{ value: "all", label: "All types" }, ...["POST", "STORY", "REEL"].map(value => ({ value, label: value[0] + value.slice(1).toLowerCase() }))];
 const visibilityOptions = ["all", "visible", "hidden"].map(value => ({ value, label: value === "all" ? "Any status" : value[0].toUpperCase() + value.slice(1) }));
 type Stats = Record<typeof metrics[number]["items"][number][0], number>;
-type Report = { id: string; reason: string; status: string; postId?: string; targetUserId?: string; createdAt: string };
+type ReportResolution = { decision: string; actionTaken: string; resolutionReason: string; resolvedAt: string; reviewer?: { username: string } | null };
+type Report = { id: string; reason: string; status: string; postId?: string; targetUserId?: string; createdAt: string; resolution?: ReportResolution | null };
+const PENDING_REPORT = "CHO_XU_LY";
 type Account = { _id: string; username: string; fullName: string; avatar?: string; role: string; disabled: boolean };
 type AdminPost = Post & { hidden: boolean };
 type Activity = { id: string; action: string; admin?: { username: string }; adminId: string; targetUser?: { username: string }; targetUserId?: string; reportId?: string; createdAt: string; details?: { resolution?: string; decision?: string; postId?: string; role?: string; disabled?: boolean } };
@@ -86,7 +88,9 @@ function OverviewMetrics({ stats, category }: { stats: Stats; category: string }
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const actionNames: Record<string, string> = {
     RESOLVE_REPORT: "Resolved report", MODERATE_CONTENT: "Moderated content", UPDATE_USER: "Updated account", BOOTSTRAP_ADMIN: "Created first admin",
-    open: "Open", dismiss: "Dismissed", "hide-post": "Content hidden", "disable-user": "Account disabled", hide: "Hidden", keep: "Restored",
+    dismiss: "Dismissed", "hide-post": "Content hidden", "disable-user": "Account disabled", hide: "Hidden", keep: "Kept visible",
+    CHO_XU_LY: "Open", DA_XU_LY: "Resolved", TRUNG_LAP: "Duplicate",
+    KHONG: "No violation", AN_NOI_DUNG: "Content hidden", KHOA_TAI_KHOAN: "Account disabled",
 };
 const showAction = (value: string) => actionNames[value] ?? value.replace(/_/g, " ");
 function errorMessage(error: unknown, fallback: string) {
@@ -192,7 +196,7 @@ export default function AdminDashboard() {
     }
 
     const canDecide = (id: string) => !busy && !current.pending && (notes[id] || "").trim().length >= 5;
-    const visibleReports = reports.data?.reports.filter(item => reportFilter === "all" || (reportFilter === "open" ? item.status === "open" : item.status !== "open")) ?? [];
+    const visibleReports = reports.data?.reports.filter(item => reportFilter === "all" || (reportFilter === "open" ? item.status === PENDING_REPORT : item.status !== PENDING_REPORT)) ?? [];
     const visibleAccounts = accounts.data?.users.filter(item => `${item.username} ${item.fullName}`.toLowerCase().includes(accountQuery.trim().toLowerCase())) ?? [];
     const pagination = content.data?.pagination;
     const currentTitle = sections.find(item => item.id === section)?.title;
@@ -243,15 +247,18 @@ export default function AdminDashboard() {
                             options={[{ value: "open", label: "Open" }, { value: "resolved", label: "Resolved" }, { value: "all", label: "All reports" }]} />
                     </div>
                     {visibleReports.map(report => <article className="admin-list-row" key={report.id}>
-                        <div className="admin-row-meta"><span className="admin-chip" data-state={report.status}>{showAction(report.status)}</span>
+                        <div className="admin-row-meta"><span className="admin-chip" data-state={report.status === PENDING_REPORT ? "open" : "resolved"}>{showAction(report.resolution?.actionTaken ?? report.status)}</span>
                             <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time>
                         </div>
                         <h3>{report.reason}</h3>
+                        {report.resolution && <p className="admin-caption">
+                            {report.resolution.reviewer?.username ? `${report.resolution.reviewer.username}: ` : ""}{report.resolution.resolutionReason}
+                        </p>}
                         <div className="admin-row-actions">
                             {report.postId && <Button className="admin-button" onClick={() => viewReportedContent(report.postId!)}>View content</Button>}
                             {report.targetUserId && <Link className="admin-button" to={`/profile/${report.targetUserId}`}>View account</Link>}
                         </div>
-                        {report.status === "open" && <>
+                        {report.status === PENDING_REPORT && <>
                             {decisionNote(report.id, "Resolution note")}
                             <div className="admin-row-actions">
                                 <Button className="admin-button" disabled={!canDecide(report.id)} onClick={() => decision(report.id, "dismiss", `/admin/reports/${report.id}`, "Report dismissed.")}>Dismiss report</Button>
