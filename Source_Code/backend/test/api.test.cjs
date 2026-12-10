@@ -283,6 +283,55 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         const history = await request('GET', '/message?receiver_id=' + viewerId, null, o);
         assert.equal(history.data.length, 1);
         assert.equal(history.data[0]._id, sent.message._id);
+        assert.equal(history.data[0].receiver_id, ownerId);
+        {
+            // 3.5.2.3 / 3.5.3: the first message created one conversation with exactly the two members.
+            const conversationClient = new Client({ connectionString: source.href });
+            await conversationClient.connect();
+            try {
+                const { rows: [stored] } = await conversationClient.query('SELECT conversation_id FROM messages WHERE id=$1', [sent.message._id]);
+                assert.equal(sent.message.conversationId, stored.conversation_id);
+                const { rows: members } = await conversationClient.query('SELECT user_id FROM conversation_members WHERE conversation_id=$1 ORDER BY user_id', [stored.conversation_id]);
+                assert.deepEqual(members.map(m => m.user_id), [ownerId, viewerId].sort());
+                const inTransaction = async statements => {
+                    await conversationClient.query('BEGIN');
+                    try {
+                        for (const [sql, params] of statements) await conversationClient.query(sql, params);
+                        await conversationClient.query('COMMIT');
+                    } catch (error) { await conversationClient.query('ROLLBACK'); throw error; }
+                };
+                const lonely = randomUUID(), duplicate = randomUUID();
+                // A conversation is never stored without its first message.
+                await assert.rejects(inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [lonely]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [lonely, ownerId, viewerId]],
+                ]), /stored with its first message/);
+                // A pair of accounts has at most one conversation.
+                await assert.rejects(inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [duplicate]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [duplicate, ownerId, viewerId]],
+                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'dup',now(),now())", [duplicate, ownerId]],
+                ]), /already have a conversation/);
+                // A third member is rejected, and a non-member cannot be a sender.
+                const outsider = (await request('POST', '/auth/register', { email: 'outsider@example.com', fullName: 'Outside User', username: 'outsider_user', password: 'Outsider123', confirmPassword: 'Outsider123' })).data.data._id;
+                await assert.rejects(inTransaction([['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)', [stored.conversation_id, outsider]]]), /exactly two members/);
+                await assert.rejects(inTransaction([["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'x',now(),now())", [stored.conversation_id, outsider]]]), /messages_sender_is_member/);
+                // Removing or moving a member, or deleting every message, may not leave an invalid conversation.
+                await assert.rejects(inTransaction([['DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId]]]), /exactly two members/);
+                await assert.rejects(inTransaction([['UPDATE conversation_members SET user_id=$3 WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId, outsider]]]), /Conversation members cannot be changed/);
+                await assert.rejects(inTransaction([['DELETE FROM messages WHERE conversation_id=$1', [stored.conversation_id]]]), /stored with its first message/);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [stored.conversation_id])).rows[0].n, 2);
+                // Deleting the whole conversation removes its members and messages together.
+                const disposable = randomUUID();
+                await inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [disposable]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [disposable, ownerId, outsider]],
+                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'temp',now(),now())", [disposable, ownerId]],
+                ]);
+                await inTransaction([['DELETE FROM conversations WHERE id=$1', [disposable]]]);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [disposable])).rows[0].n, 0);
+            } finally { await conversationClient.end(); }
+        }
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         const latest = await emit({ receiverId: ownerId, contents: 'Second message' });
