@@ -352,6 +352,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         const latest = await emit({ receiverId: ownerId, contents: 'Second message' });
         assert.equal(latest.ok, true);
+        {
+            // UC-18 step 4: the recipient is notified; one unread notice per conversation shows the latest message.
+            const messageNotices = (await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'MESSAGE');
+            assert.equal(messageNotices.length, 1);
+            assert.equal(messageNotices[0].conversationId, latest.message.conversationId);
+            assert.equal(messageNotices[0].sender._id, viewerId);
+            assert.match(messageNotices[0].content, /Second message/);
+            assert.equal((await request('GET', '/notification/get-all', null, v)).data.notifications.some(n => n.type === 'MESSAGE'), false);
+        }
         const historyUrl = '/message?receiver_id=' + viewerId;
         const recent = await request('GET', historyUrl + '&limit=1', null, o);
         assert.deepEqual(recent.data.map(message => message._id), [latest.message._id]);
@@ -359,6 +368,47 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.deepEqual(older.data.map(message => message._id), [sent.message._id]);
         assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, [viewerId]);
         assert.equal((await request('POST', '/message/read', { messageId: sent.message._id }, v)).status, 404);
+        {
+            // Read the message notice, receive a newer message, then mark the older notice unread again:
+            // the request succeeds and the conversation keeps exactly one unread notice.
+            const unreadFor = async conversationId => (await request('GET', '/notification/get-all', null, o)).data.notifications
+                .filter(n => n.type === 'MESSAGE' && n.conversationId === conversationId && !n.read);
+            const [older] = await unreadFor(latest.message.conversationId);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: true }, o)).status, 200);
+            assert.equal((await emit({ receiverId: ownerId, contents: 'Third message' })).ok, true);
+            const [newer] = await unreadFor(older.conversationId);
+            assert.match(newer.content, /Third message/);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [older._id]);
+            assert.equal((await request('PATCH', '/notification/' + newer._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [newer._id]);
+            await t.test('concurrent unread changes and message delivery share one unread notification slot', async () => {
+                for (let round = 0; round < 12; round++) {
+                    assert.equal((await request('PATCH', '/notification/read-all', {}, o)).status, 200);
+                    const changes = await Promise.all([older, newer].map(notice =>
+                        request('PATCH', '/notification/' + notice._id + '/read', { read: false }, o)));
+                    assert.deepEqual(changes.map(result => result.status), [200, 200]);
+                    const unread = await unreadFor(older.conversationId);
+                    assert.equal(unread.length, 1);
+                    assert([older._id, newer._id].includes(unread[0]._id));
+                }
+                for (let round = 0; round < 5; round++) {
+                    await request('PATCH', '/notification/read-all', {}, o);
+                    const target = (await request('GET', '/notification/get-all', null, o)).data.notifications
+                        .find(notice => notice.type === 'MESSAGE' && notice.conversationId === older.conversationId);
+                    const [change, delivery] = await Promise.all([
+                        request('PATCH', '/notification/' + target._id + '/read', { read: false }, o),
+                        emit({ receiverId: ownerId, contents: `Concurrent notification ${round}` }),
+                    ]);
+                    assert.equal(change.status, 200);
+                    assert.equal(delivery.ok, true);
+                    assert.equal((await unreadFor(older.conversationId)).length, 1);
+                }
+                // A notification is still owned by its recipient after serialising updates.
+                const [remaining] = await unreadFor(older.conversationId);
+                assert.equal((await request('PATCH', '/notification/' + remaining._id + '/read', { read: false }, v)).status, 404);
+            });
+        }
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;

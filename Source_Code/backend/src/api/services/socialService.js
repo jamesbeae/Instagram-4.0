@@ -63,10 +63,21 @@ exports.emitNotification = (receiverId, data) => {
     }
 };
 exports.setNotificationRead = async (receiverId, notificationId, read) => {
-    const [updated] = await Notification.update({ read }, {
-        where: { id: id(notificationId), receiverId },
+    await sequelize.transaction(async transaction => {
+        const target = await Notification.findOne({ where: { id: id(notificationId), receiverId }, attributes: ['id', 'deduplicationKey'], transaction });
+        if (!target) throw error(404, 'Notification not found');
+        await require('../helpers/notificationLock').lockUnreadSlot(receiverId, target.deduplicationKey, transaction);
+        const notification = await Notification.findOne({ where: { id: id(notificationId), receiverId }, transaction, lock: transaction.LOCK.UPDATE });
+        if (!notification) throw error(404, 'Notification not found');
+        // At most one unread notice per deduplication key (3.5.2.16): marking this one unread
+        // marks the other unread notice of the same conversation as read.
+        if (!read && notification.read && notification.deduplicationKey) {
+            await Notification.update({ read: true }, {
+                where: { receiverId, deduplicationKey: notification.deduplicationKey, read: false, id: { [Op.ne]: notification.id } }, transaction,
+            });
+        }
+        await notification.update({ read }, { transaction });
     });
-    if (!updated) throw error(404, 'Notification not found');
     realtime?.to('user:' + receiverId).emit('notificationInboxChanged');
     return { status: 200, read };
 };
@@ -294,7 +305,7 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
     if (typeof contents !== 'string' || !contents.trim() || contents.length > 4000)
         throw error(400, 'Message must contain 1–4000 characters');
     const text = contents.trim();
-    const { message, created } = await sequelize.transaction(async transaction => {
+    const { message, created, notification } = await sequelize.transaction(async transaction => {
         if (!await findMessageRecipient(senderId, receiverId, transaction))
             throw error(404, 'Recipient not found');
         if (messageId) {
@@ -316,13 +327,15 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
             conversationId = conversation.id;
         }
         const values = { conversationId, senderId, contents: text };
-        if (!messageId)
-            return { message: await Message.create(values, { transaction }), created: true };
-        const [message, created] = await Message.findOrCreate({
-            // The client message id doubles as the request_id of this send (3.5.2.17).
-            where: { id: messageId }, defaults: { ...values, requestId: messageId }, transaction,
-        });
-        return { message, created };
+        const [message, created] = messageId
+            ? await Message.findOrCreate({
+                // The client message id doubles as the request_id of this send (3.5.2.17).
+                where: { id: messageId }, defaults: { ...values, requestId: messageId }, transaction,
+            })
+            : [await Message.create(values, { transaction }), true];
+        // UC-18 step 4 / 3.3.4: the recipient gets a notification in the same transaction as the message.
+        const notification = created ? await exports.notifyMessage(senderId, receiverId, conversationId, text, transaction) : null;
+        return { message, created, notification };
     });
     if (message.senderId !== senderId || message.contents !== text
         || message.conversationId !== await findConversationId(senderId, receiverId))
@@ -331,8 +344,23 @@ exports.createMessage = async (senderId, receiverId, contents, messageId) => {
     if (created) {
         realtime?.to('user:' + receiverId).emit('receiveMessage', data);
         realtime?.to(['user:' + senderId, 'user:' + receiverId]).emit('messageInboxChanged');
+        exports.emitNotification(receiverId, notification);
     }
     return data;
+};
+// One unread MESSAGE notification per conversation (deduplication_key, 3.5.2.16): a newer message
+// replaces the unread notice so the list shows the latest message instead of one row per message.
+exports.notifyMessage = async (senderId, receiverId, conversationId, text, transaction) => {
+    const sender = await User.findByPk(senderId, { transaction });
+    const deduplicationKey = 'message:' + conversationId;
+    await require('../helpers/notificationLock').lockUnreadSlot(receiverId, deduplicationKey, transaction);
+    await Notification.destroy({ where: { receiverId, deduplicationKey, read: false }, transaction });
+    const excerpt = text.length > 80 ? text.slice(0, 79) + '…' : text;
+    const n = await Notification.create({
+        senderId, receiverId, conversationId, deduplicationKey, type: 'MESSAGE',
+        content: `${sender.username} sent you a message: ${excerpt}`,
+    }, { transaction });
+    return { ...n.get({ plain: true }), _id: n.id, sender: safeUser(sender) };
 };
 // receiverId is the other member of the conversation; the API keeps exposing it as receiver_id.
 exports.messageJSON = (message, receiverId) => {

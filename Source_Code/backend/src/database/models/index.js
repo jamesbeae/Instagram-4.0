@@ -41,7 +41,7 @@ Conversation.hasMany(ConversationMember, { foreignKey: 'conversationId', as: 'me
 ConversationMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'DA_GUI' }, requestId: requestId() });
 Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
-const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false } });
+const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, conversationId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false }, deduplicationKey: D.STRING(160) });
 const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
 // 3.5.2.11: photos and videos of a post, ordered by sortOrder.
 const MediaAttachment = sequelize.define('MediaAttachment', {
