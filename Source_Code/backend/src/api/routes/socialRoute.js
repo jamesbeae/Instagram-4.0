@@ -27,8 +27,16 @@ router.post('/post/:postId/interaction', verifyJWT, wrap(async (req) => {
     // Reloads and scrolling must not inflate view history within a ten-minute window.
     const { Op } = require('sequelize');
     const where = { userId: req.currentUser.id, postId: req.params.postId, type };
-    if (type !== 'VIEW' || !await Interaction.findOne({ where: { ...where, createdAt: { [Op.gte]: new Date(Date.now() - 600000) } } }))
-        await s.record(req.currentUser.id, type, req.params.postId, null, undefined, requestId);
+    if (type !== 'VIEW' || !await Interaction.findOne({ where: { ...where, createdAt: { [Op.gte]: new Date(Date.now() - 600000) } } })) {
+        try {
+            await s.record(req.currentUser.id, type, req.params.postId, null, undefined, requestId);
+        }
+        catch (e) {
+            // A concurrent retry with the same request_id was recorded first.
+            if (requestId && e.name === 'SequelizeUniqueConstraintError') return { status: 200, duplicate: true };
+            throw e;
+        }
+    }
     return { status: 201 };
 }));
 router.patch('/post/:postId', verifyJWT, wrap(req => {
