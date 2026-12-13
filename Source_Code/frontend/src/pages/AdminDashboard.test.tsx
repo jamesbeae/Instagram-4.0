@@ -22,7 +22,7 @@ it("opens reported content, pages through filtered results and retains filters a
             openReports: 1, resolvedReports: 0, follows: 2, likes: 5, comments: 4, saves: 1,
             behaviorEvents: 130,
         } };
-        if (endpoint === "/admin/reports") return { data: { reports: [{ id: "report-1", postId: post._id, status: "CHO_XU_LY", reason: "Reported for review", createdAt: "2026-11-25T00:00:00Z" }] } };
+        if (endpoint === "/admin/reports") return { data: { reports: [{ id: "report-1", postId: post._id, status: "CHO_XU_LY", reason: "KHAC", description: "Reported for review", createdAt: "2026-11-25T00:00:00Z" }] } };
         if (endpoint === "/admin/content") return { data: { postsList: [post], pagination: { page: params.page, totalPages: 2, total: 2 } } };
         throw new Error("Unexpected API call");
     });
@@ -66,7 +66,7 @@ it("shows the stored conclusion of a resolved report without decision buttons", 
     http.get.mockImplementation(async endpoint => {
         if (endpoint === "/admin/stats") return { data: { openReports: 0, resolvedReports: 1 } };
         if (endpoint === "/admin/reports") return { data: { reports: [{
-            id: "report-2", targetUserId: "someone", status: "DA_XU_LY", reason: "Spam account", createdAt: "2026-11-25T00:00:00Z",
+            id: "report-2", targetUserId: "someone", status: "DA_XU_LY", reason: "SPAM", description: "Spam account", createdAt: "2026-11-25T00:00:00Z",
             resolution: { decision: "KHONG_VI_PHAM", actionTaken: "KHONG", resolutionReason: "Checked: not spam.", resolvedAt: "2026-11-26T00:00:00Z", reviewer: { username: "moderator" } },
         }] } };
         throw new Error("Unexpected API call");
