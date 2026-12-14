@@ -44,7 +44,13 @@ const kindOptions = [{ value: "all", label: "All types" }, ...["POST", "STORY", 
 const visibilityOptions = ["all", "visible", "hidden"].map(value => ({ value, label: value === "all" ? "Any status" : value[0].toUpperCase() + value.slice(1) }));
 type Stats = Record<typeof metrics[number]["items"][number][0], number>;
 type ReportResolution = { decision: string; actionTaken: string; resolutionReason: string; resolvedAt: string; reviewer?: { username: string } | null };
-type Report = { id: string; reason: string; description?: string | null; status: string; postId?: string; targetUserId?: string; createdAt: string; resolution?: ReportResolution | null };
+type Report = {
+    id: string; reason: string; description?: string | null; status: string; postId?: string; targetUserId?: string; createdAt: string; resolution?: ReportResolution | null;
+    reporter?: { username: string } | null; targetUser?: { username: string } | null; post?: { content?: string | null; user?: { username: string } | null } | null;
+};
+type Verdict = { conclusion: string; action: string };
+const emptyVerdict: Verdict = { conclusion: "", action: "" };
+const resultMessages: Record<string, string> = { dismiss: "Report dismissed.", "hide-post": "Reported content hidden.", "disable-user": "Reported account disabled." };
 const PENDING_REPORT = "CHO_XU_LY";
 type Account = { _id: string; username: string; fullName: string; avatar?: string; role: string; disabled: boolean };
 type AdminPost = Post & { hidden: boolean };
@@ -98,6 +104,31 @@ function errorMessage(error: unknown, fallback: string) {
     return isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || fallback : fallback;
 }
 
+function ReportDetails({ report, onViewContent, children }: { report: Report; onViewContent: (id: string) => void; children: ReactNode }) {
+    const excerpt = report.post?.content?.trim();
+    return <section className="admin-report-detail" aria-label="Report details">
+        <h3>Report details</h3>
+        <dl>
+            <div><dt>Reporter</dt><dd>{report.reporter?.username || "Unknown account"}</dd></div>
+            <div><dt>{report.postId ? "Reported post" : "Reported account"}</dt>
+                <dd>{report.postId ? [report.post?.user?.username, excerpt].filter(Boolean).join(": ") || report.postId : report.targetUser?.username || report.targetUserId}</dd></div>
+            <div><dt>Reason</dt><dd>{reportReasonLabel(report.reason)}</dd></div>
+            {report.description && <div><dt>Description</dt><dd>{report.description}</dd></div>}
+        </dl>
+        <div className="admin-row-actions">
+            {report.postId && <Button className="admin-button" onClick={() => onViewContent(report.postId!)}>View content</Button>}
+            {report.targetUserId && <Link className="admin-button" to={`/profile/${report.targetUserId}`}>View account</Link>}
+        </div>
+        {report.status !== PENDING_REPORT && <div className="admin-report-result">
+            <span className="admin-chip" data-state="resolved">{showAction(report.resolution?.actionTaken ?? report.status)}</span>
+            {report.resolution && <p className="admin-caption">
+                {report.resolution.reviewer?.username ? `${report.resolution.reviewer.username}: ` : ""}{report.resolution.resolutionReason}
+            </p>}
+        </div>}
+        {children}
+    </section>;
+}
+
 function useAdminQuery<T>(http: AxiosInstance, endpoint: string, active: boolean, revision: number, params?: object) {
     const [result, setResult] = useState<{ params?: object; data?: T; pending: boolean; error: string }>({ pending: true, error: "" });
     useEffect(() => {
@@ -125,6 +156,8 @@ export default function AdminDashboard() {
     const [reportFilter, setReportFilter] = useState("open");
     const [accountQuery, setAccountQuery] = useState("");
     const [notes, setNotes] = useState<Record<string, string>>({});
+    const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
+    const [selectedReportId, setSelectedReportId] = useState("");
     const [busy, setBusy] = useState("");
     const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
     const mainRef = useRef<HTMLElement>(null);
@@ -142,7 +175,7 @@ export default function AdminDashboard() {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const confirmDiscard = useConfirmDiscard();
-    useUnsavedChanges(Object.values(notes).some(note => Boolean(note.trim())), () => setNotes({}));
+    useUnsavedChanges(Object.values(notes).some(note => Boolean(note.trim())) || Object.values(verdicts).some(item => Boolean(item.conclusion)), () => { setNotes({}); setVerdicts({}); });
 
     useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [section]);
 
@@ -152,7 +185,7 @@ export default function AdminDashboard() {
         setFeedback(undefined);
         try {
             await http.patch(url, payload);
-            setNotes(previous => ({ ...previous, [id]: "" }));
+            clearDecision(id);
             setRevision(value => value + 1);
             setFeedback({ text: message });
         } catch (error) {
@@ -180,6 +213,16 @@ export default function AdminDashboard() {
         setSection("content");
     }
 
+    function clearDecision(id: string) {
+        setNotes(previous => ({ ...previous, [id]: "" }));
+        setVerdicts(previous => ({ ...previous, [id]: emptyVerdict }));
+    }
+
+    function saveResolution(report: Report) {
+        const { action } = verdicts[report.id] ?? emptyVerdict;
+        if (action && canDecide(report.id)) decision(report.id, action, `/admin/reports/${report.id}`, resultMessages[action]);
+    }
+
     function decision(id: string, action: string, url: string, message: string) {
         void update(id, url, { action, resolution: notes[id]?.trim() }, message);
     }
@@ -198,6 +241,8 @@ export default function AdminDashboard() {
 
     const canDecide = (id: string) => !busy && !current.pending && (notes[id] || "").trim().length >= 5;
     const visibleReports = reports.data?.reports.filter(item => reportFilter === "all" || (reportFilter === "open" ? item.status === PENDING_REPORT : item.status !== PENDING_REPORT)) ?? [];
+    const selectedReport = visibleReports.find(item => item.id === selectedReportId) ?? visibleReports[0];
+    const verdict = verdicts[selectedReport?.id] ?? emptyVerdict;
     const visibleAccounts = accounts.data?.users.filter(item => `${item.username} ${item.fullName}`.toLowerCase().includes(accountQuery.trim().toLowerCase())) ?? [];
     const pagination = content.data?.pagination;
     const currentTitle = sections.find(item => item.id === section)?.title;
@@ -247,28 +292,38 @@ export default function AdminDashboard() {
                         <SelectField label="Status" value={reportFilter} onChange={setReportFilter}
                             options={[{ value: "open", label: "Open" }, { value: "resolved", label: "Resolved" }, { value: "all", label: "All reports" }]} />
                     </div>
-                    {visibleReports.map(report => <article className="admin-list-row" key={report.id}>
-                        <div className="admin-row-meta"><span className="admin-chip" data-state={report.status === PENDING_REPORT ? "open" : "resolved"}>{showAction(report.resolution?.actionTaken ?? report.status)}</span>
-                            <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time>
-                        </div>
-                        <h3>{reportReasonLabel(report.reason)}</h3>
-                        {report.description && <p className="admin-caption">{report.description}</p>}
-                        {report.resolution && <p className="admin-caption">
-                            {report.resolution.reviewer?.username ? `${report.resolution.reviewer.username}: ` : ""}{report.resolution.resolutionReason}
-                        </p>}
-                        <div className="admin-row-actions">
-                            {report.postId && <Button className="admin-button" onClick={() => viewReportedContent(report.postId!)}>View content</Button>}
-                            {report.targetUserId && <Link className="admin-button" to={`/profile/${report.targetUserId}`}>View account</Link>}
-                        </div>
-                        {report.status === PENDING_REPORT && <>
-                            {decisionNote(report.id, "Resolution note")}
-                            <div className="admin-row-actions">
-                                <Button className="admin-button" disabled={!canDecide(report.id)} onClick={() => decision(report.id, "dismiss", `/admin/reports/${report.id}`, "Report dismissed.")}>Dismiss report</Button>
-                                {report.postId && <Button className="admin-button danger" disabled={!canDecide(report.id)} onClick={() => decision(report.id, "hide-post", `/admin/reports/${report.id}`, "Reported content hidden.")}>Hide content</Button>}
-                                {report.targetUserId && <Button className="admin-button danger" disabled={!canDecide(report.id) || report.targetUserId === user?._id} onClick={() => decision(report.id, "disable-user", `/admin/reports/${report.id}`, "Reported account disabled.")}>Disable account</Button>}
-                            </div>
-                        </>}
-                    </article>)}
+                    {selectedReport && <div className="admin-report-review">
+                        <table className="admin-report-list">
+                            <thead><tr><th scope="col">Report</th><th scope="col">Item</th></tr></thead>
+                            <tbody>{visibleReports.map(report => <tr key={report.id} data-selected={report.id === selectedReport.id}>
+                                <td><button type="button" aria-pressed={report.id === selectedReport.id} onClick={() => setSelectedReportId(report.id)}>
+                                    <strong>{reportReasonLabel(report.reason)}</strong>
+                                    <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time>
+                                </button></td>
+                                <td>{report.postId ? "Post" : "Account"}</td>
+                            </tr>)}</tbody>
+                        </table>
+                        <ReportDetails key={selectedReport.id} report={selectedReport}
+                            onViewContent={viewReportedContent}>
+                            {selectedReport.status === PENDING_REPORT && <form className="admin-report-form" onSubmit={event => { event.preventDefault(); saveResolution(selectedReport); }}>
+                                <SelectField label="Conclusion" value={verdict.conclusion} disabled={busy === selectedReport.id}
+                                    options={[{ value: "", label: "Choose a conclusion", disabled: true }, { value: "violation", label: "Violation" }, { value: "none", label: "No violation" }]}
+                                    onChange={conclusion => setVerdicts(previous => ({ ...previous, [selectedReport.id]: { conclusion, action: conclusion === "none" ? "dismiss" : "" } }))} />
+                                <SelectField label="Action" value={verdict.action} disabled={verdict.conclusion !== "violation" || busy === selectedReport.id}
+                                    options={verdict.conclusion === "none" ? [{ value: "dismiss", label: "No action" }] : [
+                                        { value: "", label: "Choose an action", disabled: true },
+                                        selectedReport.postId ? { value: "hide-post", label: "Hide content" }
+                                            : { value: "disable-user", label: "Disable account", disabled: selectedReport.targetUserId === user?._id },
+                                    ]}
+                                    onChange={action => setVerdicts(previous => ({ ...previous, [selectedReport.id]: { ...verdict, action } }))} />
+                                {decisionNote(selectedReport.id, "Resolution note")}
+                                <div className="admin-row-actions">
+                                    <Button className="admin-button" disabled={Boolean(busy)} onClick={() => clearDecision(selectedReport.id)}>Cancel</Button>
+                                    <Button variant="primary" type="submit" className="admin-button" disabled={!verdict.action || !canDecide(selectedReport.id)}>Save result</Button>
+                                </div>
+                            </form>}
+                        </ReportDetails>
+                    </div>}
                     {!current.pending && !current.error && !visibleReports.length && <p className="admin-empty">No reports match this status.</p>}
                 </Card>}
 
