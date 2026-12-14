@@ -848,8 +848,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('password recovery is single-use and revokes existing sessions', async () => {
             assert.equal((await request('POST', '/auth/forgot-password', { email: viewer.userInfo.email })).status, 200);
             assert.equal(mailbox.length, 1);
-            const token = mailbox[0].text.match(/token=([a-f0-9]{64})/)[1];
-            assert.equal((await request('POST', '/auth/reset-password', { token, password: 'NewTestPass123' })).status, 200);
+            const token = mailbox[0].text.match(/token=([\w.-]+)/)[1];
+            const [header, , signature] = token.split('.');
+            const forged = [header, Buffer.from(JSON.stringify({ sub: ownerId, exp: 4102444800 })).toString('base64url'), signature].join('.');
+            for (const invalid of [forged, v])
+                assert.equal((await request('POST', '/auth/reset-password', { token: invalid, password: 'NewTestPass123' })).status, 400);
+            // Two simultaneous uses of one link: only one may change the password.
+            const uses = await Promise.all([1, 2].map(() => request('POST', '/auth/reset-password', { token, password: 'NewTestPass123' })));
+            assert.deepEqual(uses.map(r => r.status).sort(), [200, 400]);
             assert.equal((await request('POST', '/auth/reset-password', { token, password: 'OtherTestPass123' })).status, 400);
             assert.equal((await request('GET', '/auth/me', null, v)).status, 401);
             assert.equal((await request('POST', '/auth/login', { email: 'viewer@example.com', password: '12345678' })).status, 401);
