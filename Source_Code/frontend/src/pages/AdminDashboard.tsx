@@ -15,6 +15,7 @@ import { useAppDispatch, useAppSelector } from "../hooks/useStore";
 import { authActions } from "../lib/redux/authSlice";
 import type { Post } from "../models/Post";
 import { logout } from "../services/logoutService";
+import { reportReasonLabel } from "../utils/reportReasons";
 import "./AdminDashboard.css";
 
 const sections = [
@@ -43,7 +44,7 @@ const kindOptions = [{ value: "all", label: "All types" }, ...["POST", "STORY", 
 const visibilityOptions = ["all", "visible", "hidden"].map(value => ({ value, label: value === "all" ? "Any status" : value[0].toUpperCase() + value.slice(1) }));
 type Stats = Record<typeof metrics[number]["items"][number][0], number>;
 type ReportResolution = { decision: string; actionTaken: string; resolutionReason: string; resolvedAt: string; reviewer?: { username: string } | null };
-type Report = { id: string; reason: string; status: string; postId?: string; targetUserId?: string; createdAt: string; resolution?: ReportResolution | null };
+type Report = { id: string; reason: string; description?: string | null; status: string; postId?: string; targetUserId?: string; createdAt: string; resolution?: ReportResolution | null };
 const PENDING_REPORT = "CHO_XU_LY";
 type Account = { _id: string; username: string; fullName: string; avatar?: string; role: string; disabled: boolean };
 type AdminPost = Post & { hidden: boolean };
@@ -250,7 +251,8 @@ export default function AdminDashboard() {
                         <div className="admin-row-meta"><span className="admin-chip" data-state={report.status === PENDING_REPORT ? "open" : "resolved"}>{showAction(report.resolution?.actionTaken ?? report.status)}</span>
                             <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time>
                         </div>
-                        <h3>{report.reason}</h3>
+                        <h3>{reportReasonLabel(report.reason)}</h3>
+                        {report.description && <p className="admin-caption">{report.description}</p>}
                         {report.resolution && <p className="admin-caption">
                             {report.resolution.reviewer?.username ? `${report.resolution.reviewer.username}: ` : ""}{report.resolution.resolutionReason}
                         </p>}
