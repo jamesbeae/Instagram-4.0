@@ -793,6 +793,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(resolved.status, 'DA_XU_LY');
             assert.deepEqual([resolved.resolution.decision, resolved.resolution.actionTaken, resolved.resolution.resolutionReason, resolved.resolution.reviewer.id],
                 ['KHONG_VI_PHAM', 'KHONG', 'Reviewed; no violation found.', ownerId]);
+            // 3.6.16: the detail view shows who reported and what was reported.
+            assert.equal(resolved.reporter.id, resolved.reporterId);
+            assert.deepEqual([resolved.post.content, resolved.post.user.id, resolved.targetUser], ['New moderation QA', ownerId, null]);
+            assert(Object.keys(resolved.reporter).every(key => ['id', '_id', 'username'].includes(key)));
             assert.equal((await request('GET', '/post/' + item._id, null, v)).status, 200);
             const reportClient = new Client({ connectionString: source.href });
             await reportClient.connect();
