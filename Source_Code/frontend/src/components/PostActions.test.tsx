@@ -58,7 +58,7 @@ describe('Post interactions', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         await waitFor(() => expect(shareButton).toHaveFocus());
         expect(screen.getByText('Post sent to Second Person.')).toBeInTheDocument();
-        expect(http.post).toHaveBeenCalledWith('/post/post/interaction', { type: 'SHARE' });
+        expect(http.post).toHaveBeenCalledWith('/post/post/interaction', { type: 'SHARE', requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     });
 });
 

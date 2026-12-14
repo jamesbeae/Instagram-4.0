@@ -73,6 +73,15 @@ exports.prepareMedia = async (items, { avatar = false } = {}) => {
         throw e;
     }
 };
+// Prepared media (prepareMedia output) -> media_attachments rows in display order.
+exports.attachmentRows = (postId, media) => media.map((item, sortOrder) => ({
+    postId, url: item.url, mediaType: item.type, sortOrder,
+    localFile: item.localFile || null, assetId: item.assetId || null, publicId: item.publicId || null, deliveryType: item.deliveryType || null,
+}));
+// media_attachments rows -> the shape removeMedia and the media proxy expect.
+exports.storedMedia = attachments => (attachments || []).map(a => ({
+    url: a.url, type: a.mediaType, localFile: a.localFile, assetId: a.assetId, publicId: a.publicId, deliveryType: a.deliveryType,
+}));
 exports.removeMedia = async (items) => {
     for (const item of items || []) {
         try {

@@ -3,22 +3,30 @@ import usePrivateHttp from "../hooks/usePrivateHttp";
 import { useUnsavedChanges } from "./UnsavedChanges";
 import Button from "./UI/Button/Button";
 import Card from "./UI/Card";
+import SelectField from "./UI/SelectField";
+import { reportReasons } from "../utils/reportReasons";
+import { retryKey } from "../utils/requestId";
+
+const reasonOptions = [{ value: "", label: "Choose a reason", disabled: true }, ...reportReasons];
 
 type ReportPostDialogProps = {
     postId?: string;
     targetUserId?: string;
+    subject: string;
     onClose: () => void;
     onSubmitted: (duplicate?: boolean) => void;
 };
 
-export default function ReportPostDialog({ postId, targetUserId, onClose, onSubmitted }: ReportPostDialogProps) {
+export default function ReportPostDialog({ postId, targetUserId, subject, onClose, onSubmitted }: ReportPostDialogProps) {
     const http = usePrivateHttp();
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = useId();
     const [reason, setReason] = useState("");
+    const [description, setDescription] = useState("");
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
-    const { requestExit, markSaved } = useUnsavedChanges(reason !== "", onClose);
+    const requestKey = useRef(retryKey());
+    const { requestExit, markSaved } = useUnsavedChanges(reason !== "" || description !== "", onClose);
 
     useEffect(() => {
         const modal = dialog.current;
@@ -31,11 +39,12 @@ export default function ReportPostDialog({ postId, targetUserId, onClose, onSubm
     }
 
     async function submit() {
-        if (sending || reason.trim().length < 5) return;
+        if (sending || !reason) return;
         setSending(true);
         setError("");
         try {
-            const response = await http.post("/reports", { ...(postId ? { postId } : { targetUserId }), reason: reason.trim() });
+            const payload = { ...(postId ? { postId } : { targetUserId }), reason, description: description.trim() };
+            const response = await http.post("/reports", { ...payload, requestId: requestKey.current.for(payload) });
             markSaved();
             onSubmitted(Boolean(response.data.duplicate));
             onClose();
@@ -52,19 +61,24 @@ export default function ReportPostDialog({ postId, targetUserId, onClose, onSubm
             onClick={event => { if (event.target === event.currentTarget) close(); }}>
             <Card className="p-5">
                 <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
-                    <h2 className="text-xl font-semibold" id={titleId}>{targetUserId ? 'Report account' : 'Report post'}</h2>
-                    <div className="grid gap-2">
+                    <h2 className="text-xl font-semibold" id={titleId}>Report a violation</h2>
+                    <div className="grid gap-4">
+                        <section className="grid gap-2 text-sm" aria-label="Reported item">
+                            <h3 className="font-semibold">{targetUserId ? "Reported account" : "Reported post"}</h3>
+                            <p className="line-clamp-2 break-words rounded-xl border border-lightSecondDark p-3">{subject}</p>
+                        </section>
+                        <SelectField label="Reason" autoFocus required value={reason} options={reasonOptions} disabled={sending} onChange={setReason} />
                         <label className="grid gap-2 text-sm">
-                            {targetUserId ? 'Why are you reporting this account?' : 'Why are you reporting this post?'}
-                            <textarea autoFocus className="w-full rounded-xl border border-lightSecondDark bg-dark p-3" rows={4}
-                                value={reason} minLength={5} maxLength={2000} disabled={sending}
-                                onChange={event => setReason(event.target.value)} />
+                            Additional details (optional)
+                            <textarea className="w-full rounded-xl border border-lightSecondDark bg-dark p-3" rows={4}
+                                value={description} maxLength={2000} disabled={sending}
+                                onChange={event => setDescription(event.target.value)} />
                         </label>
                         {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
                     </div>
                     <div className="flex justify-end gap-3">
                             <Button disabled={sending} className="rounded-xl bg-lightSecondDark px-4 py-2" onClick={close}>Cancel</Button>
-                            <Button variant="primary" type="submit" className="rounded-xl px-4 py-2 font-semibold" disabled={sending || reason.trim().length < 5}>
+                            <Button variant="primary" type="submit" className="rounded-xl px-4 py-2 font-semibold" disabled={sending || !reason}>
                                 {sending ? "Sending…" : "Submit report"}
                             </Button>
                     </div>

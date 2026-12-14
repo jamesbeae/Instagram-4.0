@@ -1,5 +1,13 @@
 module.exports = {
     async up(queryInterface) {
+        // posts.hidden became posts.status in 20261209000001; this data migration may be re-run after it.
+        const postColumns = await queryInterface.describeTable('posts');
+        const hiddenPost = postColumns.status ? "post.status <> 'HOAT_DONG'" : 'post.hidden = true';
+        // 20261209000003 moved report conclusions into report_resolutions.
+        const [[{ resolutions }]] = await queryInterface.sequelize.query("SELECT to_regclass('public.report_resolutions') IS NOT NULL AS resolutions");
+        const hidePostReport = resolutions
+            ? "EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = reports.id AND rr.action_taken = 'AN_NOI_DUNG')"
+            : "status = 'hide-post'";
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`
                 INSERT INTO notifications (
@@ -25,7 +33,7 @@ module.exports = {
                     -- Use the most recently resolved hide-post report for each post.
                     SELECT DISTINCT ON (post_id) id, post_id, updated_at
                     FROM reports
-                    WHERE status = 'hide-post' AND post_id IS NOT NULL
+                    WHERE ${hidePostReport} AND post_id IS NOT NULL
                     ORDER BY post_id, updated_at DESC, id DESC
                 ) AS report
                 JOIN posts AS post ON post.id = report.post_id
@@ -36,7 +44,7 @@ module.exports = {
                     ORDER BY created_at DESC, id DESC
                     LIMIT 1
                 ) AS review ON true
-                WHERE post.hidden = true
+                WHERE ${hiddenPost}
                     AND NOT EXISTS (
                         SELECT 1 FROM notifications AS existing
                         WHERE existing.receiver_id = post.user_id

@@ -1,6 +1,11 @@
+// Who may view a post (BR-04, BR-09, UC-05 / UC-11). visibleWhere filters lists in SQL; canView checks one post.
 const { Op, literal } = require('sequelize');
-const { sequelize, Follow, GroupMember, User } = require('../../database/models');
+const { sequelize } = require('../../database/models');
+const userDAO = require('../dao/userDAO');
+const followDAO = require('../dao/followDAO');
+const groupDAO = require('../dao/relationshipGroupDAO');
 const { error, id } = require('./socialService');
+
 exports.visibleWhere = (userId) => {
     const scope = [{ visibility: 'public' }];
     const storyScope = userId
@@ -13,27 +18,29 @@ exports.visibleWhere = (userId) => {
         scope.push({ [Op.and]: [{ visibility: 'group' }, literal('EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id="Post"."group_id" AND gm.user_id=' + uid + ')')] });
     }
     // Disabled accounts must not leak content through public feeds, search, or recommendations.
-    const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.id="Post"."user_id" AND u.disabled=false)');
-    return { [Op.and]: [{ [Op.or]: scope }, storyScope, activeAuthor, { hidden: false }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
+    const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.id="Post"."user_id" AND u.status=\'HOAT_DONG\')');
+    return { [Op.and]: [{ [Op.or]: scope }, storyScope, activeAuthor, { status: 'HOAT_DONG' }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
 };
 exports.canView = async (post, userId) => {
     if (post.hidden || post.expiresAt && post.expiresAt <= new Date())
         return false;
-    if (!await User.findOne({ where: { id: post.userId, disabled: false } }))
+    if (!await userDAO.findActiveById(post.userId))
         return false;
     if (post.userId === userId)
         return true;
     if (post.kind === 'STORY') {
-        if (!userId || !await Follow.findOne({ where: { followerId: userId, followingId: post.userId } })) return false;
-        if (post.visibility === 'group') return !!await GroupMember.findOne({ where: { userId, groupId: post.groupId } });
+        if (!userId || !await followDAO.find(userId, post.userId)) return false;
+        if (post.visibility === 'group') return !!await groupDAO.isMember(post.groupId, userId);
         return true;
     }
     if (post.visibility === 'public') return true;
     if (!userId)
         return false;
     if (post.visibility === 'followers')
-        return !!await Follow.findOne({ where: { followerId: userId, followingId: post.userId } });
-    return !!await GroupMember.findOne({ where: { userId, groupId: post.groupId } });
+        return !!await followDAO.find(userId, post.userId);
+    return !!await groupDAO.isMember(post.groupId, userId);
 };
-exports.assertView = async (post, userId) => { if (!await exports.canView(post, userId))
-    throw error(404, 'Post not found'); };
+exports.assertView = async (post, userId) => {
+    if (!await exports.canView(post, userId))
+        throw error(404, 'Post not found');
+};

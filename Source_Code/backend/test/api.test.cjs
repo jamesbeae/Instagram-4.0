@@ -89,9 +89,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual([...new Set(seen)].sort(), [...published].sort());
             const dbClient = new Client({ connectionString: source.href }); await dbClient.connect();
             try {
-                await dbClient.query('UPDATE users SET disabled=true WHERE id=$1', [authorSession.userInfo._id]);
+                await dbClient.query("UPDATE users SET status='BI_KHOA' WHERE id=$1", [authorSession.userInfo._id]);
                 assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
-            } finally { await dbClient.query('UPDATE users SET disabled=false WHERE id=$1', [authorSession.userInfo._id]); await dbClient.end(); }
+            } finally { await dbClient.query("UPDATE users SET status='HOAT_DONG' WHERE id=$1", [authorSession.userInfo._id]); await dbClient.end(); }
             assert.equal((await request('POST', '/user/delete-follow', { userId: authorSession.userInfo._id }, reader)).status, 200);
             assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
         });
@@ -109,6 +109,68 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: 'Edited by the post author' }, o)).status, 403);
         assert.equal((await request('PATCH', '/comment/' + comment.data.comment._id, { content: '   ' }, v)).status, 400);
         assert.equal((await request('GET', '/comment/get-comments?postId=' + post._id)).data.comments.length, 1);
+        {
+            // UC-08: a post may be text only; Stories and Reels still need media, and every post needs text or media.
+            const textPost = await request('POST', '/post/create-post', { content: 'Just words, no photo' }, o);
+            assert.equal(textPost.status, 201);
+            assert.deepEqual(textPost.data.post.photoVideo, []);
+            assert.equal((await request('GET', '/post/' + textPost.data.post._id, null, v)).data.post.caption, 'Just words, no photo');
+            assert.equal((await request('POST', '/post/create-post', { kind: 'STORY', content: 'Story without media' }, o)).status, 400);
+            assert.equal((await request('POST', '/post/create-post', { content: '   ' }, o)).status, 400);
+            assert.equal((await request('DELETE', '/post/' + textPost.data.post._id, null, o)).status, 200);
+        }
+        {
+            // 3.5.3: a retried create with the same request_id returns the stored row instead of a copy.
+            const requestId = randomUUID();
+            const retryPost = { content: 'Retried submission', mediaUrl: 'https://example.com/retry.jpg', requestId };
+            const firstPost = await request('POST', '/post/create-post', retryPost, o);
+            const secondPost = await request('POST', '/post/create-post', retryPost, o);
+            assert.equal(firstPost.status, 201);
+            assert.equal(secondPost.status, 200);
+            assert.equal(secondPost.data.post._id, firstPost.data.post._id);
+            const retryComment = { postId: firstPost.data.post._id, content: 'Retried comment', requestId: randomUUID() };
+            const firstComment = await request('POST', '/comment/create-comment', retryComment, v);
+            const secondComment = await request('POST', '/comment/create-comment', retryComment, v);
+            assert.deepEqual([firstComment.status, secondComment.status], [201, 200]);
+            assert.equal(secondComment.data.comment._id, firstComment.data.comment._id);
+            const share = { type: 'SHARE', requestId: randomUUID() };
+            assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 201);
+            assert.equal((await request('POST', '/post/' + firstPost.data.post._id + '/interaction', share, v)).status, 200);
+            // Concurrent retries of the same request: one is stored, the others return it, none fails with 500.
+            const concurrentComment = { postId: firstPost.data.post._id, content: 'Concurrent retry', requestId: randomUUID() };
+            const comments = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/comment/create-comment', concurrentComment, v)));
+            assert.deepEqual(comments.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
+            assert.equal(new Set(comments.map(r => r.data.comment._id)).size, 1);
+            const concurrentShare = { type: 'SHARE', requestId: randomUUID() };
+            const shares = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/post/' + firstPost.data.post._id + '/interaction', concurrentShare, v)));
+            assert.deepEqual(shares.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
+            const retryReport = { postId: firstPost.data.post._id, reason: 'SPAM', description: '  Retried report details  ', requestId: randomUUID() };
+            const firstReport = await request('POST', '/reports', retryReport, v);
+            const secondReport = await request('POST', '/reports', retryReport, v);
+            assert.deepEqual([firstReport.status, secondReport.status], [201, 200]);
+            assert.equal(secondReport.data.report.id, firstReport.data.report.id);
+            // 3.6.18: the reason comes from the list, the description is optional and stored separately.
+            assert.deepEqual([firstReport.data.report.reason, firstReport.data.report.description], ['SPAM', 'Retried report details']);
+            for (const invalid of [{ reason: 'Free text reason' }, { reason: '' }, {}, { reason: 'KHAC', description: 'x'.repeat(2001) }])
+                assert.equal((await request('POST', '/reports', { postId: firstPost.data.post._id, ...invalid }, v)).status, 400);
+            assert.equal((await request('POST', '/post/create-post', { ...retryPost, requestId: 'not-a-uuid' }, o)).status, 400);
+            assert.equal((await request('DELETE', '/post/' + firstPost.data.post._id, null, o)).status, 200);
+            // 3.5.2.8: deletion is soft. The post disappears for everyone but its row and history stay.
+            const deletedId = firstPost.data.post._id;
+            assert.equal((await request('GET', '/post/' + deletedId, null, o)).status, 404);
+            assert.equal((await request('DELETE', '/post/' + deletedId, null, o)).status, 404);
+            assert.equal((await request('GET', '/comment/get-comments?postId=' + deletedId, null, v)).status, 404);
+            const historyClient = new Client({ connectionString: source.href });
+            await historyClient.connect();
+            try {
+                const row = async sql => (await historyClient.query(sql, [deletedId])).rows[0];
+                assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'DA_XOA');
+                // The retried comment and the concurrent-retry comment, each stored once.
+                assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 2);
+                assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
+                assert((await row('SELECT count(*)::int AS n FROM interactions WHERE post_id=$1')).n >= 2);
+            } finally { await historyClient.end(); }
+        }
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
         assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.isSaved, true);
@@ -117,7 +179,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(u => u._id === ownerId), false);
-        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 3);
+        // Like, comment and follow on `post`, plus the two comments on the soft-deleted retry post (notifications are kept).
+        assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.length, 5);
         assert.equal((await request('GET', '/message?sender_id=' + viewerId + '&receiver_id=' + ownerId, null, o)).status, 403);
         assert.equal((await request('GET', '/user/get-profile?_id=invalid', null, o)).status, 400);
         assert.equal((await request('POST', '/post/' + post._id + '/interaction', { type: 'VIEW' }, v)).status, 201);
@@ -134,6 +197,22 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(edit.data.post.caption, 'Updated caption');
             // Restore the video used by the Reels scenario below.
             assert.equal((await request('PATCH', '/post/' + post._id, { mediaUrl: 'https://example.com/b.webm' }, o)).status, 200);
+            // 3.5.2.11 / 3.5.3: attachments are rows with a unique display order, and a post keeps text or media.
+            const mediaClient = new Client({ connectionString: source.href });
+            await mediaClient.connect();
+            try {
+                const { rows } = await mediaClient.query('SELECT url, media_type, sort_order FROM media_attachments WHERE post_id=$1 ORDER BY sort_order', [post._id]);
+                assert.deepEqual(rows, [{ url: 'https://example.com/b.webm', media_type: 'VIDEO', sort_order: 0 }]);
+                await assert.rejects(mediaClient.query("INSERT INTO media_attachments(post_id,url,media_type,sort_order) VALUES($1,'https://example.com/x.png','PHOTO',0)", [post._id]), /duplicate key/);
+                const bare = randomUUID();
+                await assert.rejects(mediaClient.query("INSERT INTO posts(id,user_id,content,created_at,updated_at) VALUES($1,$2,'   ',now(),now())", [bare, ownerId]), /needs text or at least one photo or video/);
+                const textOnly = randomUUID();
+                await mediaClient.query("INSERT INTO posts(id,user_id,content,created_at,updated_at) VALUES($1,$2,'Text keeps the post valid',now(),now())", [textOnly, ownerId]);
+                await mediaClient.query('DELETE FROM posts WHERE id=$1', [textOnly]);
+                await mediaClient.query("UPDATE posts SET content='' WHERE id=$1", [post._id]);
+                await assert.rejects(mediaClient.query('DELETE FROM media_attachments WHERE post_id=$1', [post._id]), /needs text or at least one photo or video/);
+                await mediaClient.query("UPDATE posts SET content='Updated caption' WHERE id=$1", [post._id]);
+            } finally { await mediaClient.end(); }
         });
         await t.test('merged avatar upload validates, persists and serves a public profile image', async () => {
             const avatarData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6zQAAAABJRU5ErkJggg==';
@@ -199,13 +278,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('typing rejects revoked and disabled socket sessions', async () => {
             const dbClient = new Client({ connectionString: source.href });
             await dbClient.connect();
-            const { rows: [original] } = await dbClient.query('SELECT token_version, disabled FROM users WHERE id=$1', [viewerId]);
+            const { rows: [original] } = await dbClient.query("SELECT token_version, status <> 'HOAT_DONG' AS disabled FROM users WHERE id=$1", [viewerId]);
             try {
                 for (const [version, disabled] of [
                     [original.token_version + 1, false],
                     [original.token_version, true],
                 ]) {
-                    await dbClient.query('UPDATE users SET token_version=$1, disabled=$2 WHERE id=$3', [version, disabled, viewerId]);
+                    await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'BI_KHOA' ELSE 'HOAT_DONG' END WHERE id=$3", [version, disabled, viewerId]);
                     const received = [];
                     const listener = event => received.push(event);
                     socket2.on('messageTyping', listener);
@@ -219,7 +298,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                     }
                 }
             } finally {
-                await dbClient.query('UPDATE users SET token_version=$1, disabled=$2 WHERE id=$3', [original.token_version, original.disabled, viewerId]);
+                await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'BI_KHOA' ELSE 'HOAT_DONG' END WHERE id=$3", [original.token_version, original.disabled, viewerId]);
                 await dbClient.end();
             }
         });
@@ -234,10 +313,68 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         const history = await request('GET', '/message?receiver_id=' + viewerId, null, o);
         assert.equal(history.data.length, 1);
         assert.equal(history.data[0]._id, sent.message._id);
+        assert.equal(history.data[0].receiver_id, ownerId);
+        {
+            // 3.5.2.3 / 3.5.3: the first message created one conversation with exactly the two members.
+            const conversationClient = new Client({ connectionString: source.href });
+            await conversationClient.connect();
+            try {
+                const { rows: [stored] } = await conversationClient.query('SELECT conversation_id FROM messages WHERE id=$1', [sent.message._id]);
+                assert.equal(sent.message.conversationId, stored.conversation_id);
+                const { rows: members } = await conversationClient.query('SELECT user_id FROM conversation_members WHERE conversation_id=$1 ORDER BY user_id', [stored.conversation_id]);
+                assert.deepEqual(members.map(m => m.user_id), [ownerId, viewerId].sort());
+                const inTransaction = async statements => {
+                    await conversationClient.query('BEGIN');
+                    try {
+                        for (const [sql, params] of statements) await conversationClient.query(sql, params);
+                        await conversationClient.query('COMMIT');
+                    } catch (error) { await conversationClient.query('ROLLBACK'); throw error; }
+                };
+                const lonely = randomUUID(), duplicate = randomUUID();
+                // A conversation is never stored without its first message.
+                await assert.rejects(inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [lonely]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [lonely, ownerId, viewerId]],
+                ]), /stored with its first message/);
+                // A pair of accounts has at most one conversation.
+                await assert.rejects(inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [duplicate]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [duplicate, ownerId, viewerId]],
+                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'dup',now(),now())", [duplicate, ownerId]],
+                ]), /already have a conversation/);
+                // A third member is rejected, and a non-member cannot be a sender.
+                const outsider = (await request('POST', '/auth/register', { email: 'outsider@example.com', fullName: 'Outside User', username: 'outsider_user', password: 'Outsider123', confirmPassword: 'Outsider123' })).data.data._id;
+                await assert.rejects(inTransaction([['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)', [stored.conversation_id, outsider]]]), /exactly two members/);
+                await assert.rejects(inTransaction([["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'x',now(),now())", [stored.conversation_id, outsider]]]), /messages_sender_is_member/);
+                // Removing or moving a member, or deleting every message, may not leave an invalid conversation.
+                await assert.rejects(inTransaction([['DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId]]]), /exactly two members/);
+                await assert.rejects(inTransaction([['UPDATE conversation_members SET user_id=$3 WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId, outsider]]]), /Conversation members cannot be changed/);
+                await assert.rejects(inTransaction([['DELETE FROM messages WHERE conversation_id=$1', [stored.conversation_id]]]), /stored with its first message/);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [stored.conversation_id])).rows[0].n, 2);
+                // Deleting the whole conversation removes its members and messages together.
+                const disposable = randomUUID();
+                await inTransaction([
+                    ['INSERT INTO conversations(id) VALUES($1)', [disposable]],
+                    ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [disposable, ownerId, outsider]],
+                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'temp',now(),now())", [disposable, ownerId]],
+                ]);
+                await inTransaction([['DELETE FROM conversations WHERE id=$1', [disposable]]]);
+                assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [disposable])).rows[0].n, 0);
+            } finally { await conversationClient.end(); }
+        }
         assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         const latest = await emit({ receiverId: ownerId, contents: 'Second message' });
         assert.equal(latest.ok, true);
+        {
+            // UC-18 step 4: the recipient is notified; one unread notice per conversation shows the latest message.
+            const messageNotices = (await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'MESSAGE');
+            assert.equal(messageNotices.length, 1);
+            assert.equal(messageNotices[0].conversationId, latest.message.conversationId);
+            assert.equal(messageNotices[0].sender._id, viewerId);
+            assert.match(messageNotices[0].content, /Second message/);
+            assert.equal((await request('GET', '/notification/get-all', null, v)).data.notifications.some(n => n.type === 'MESSAGE'), false);
+        }
         const historyUrl = '/message?receiver_id=' + viewerId;
         const recent = await request('GET', historyUrl + '&limit=1', null, o);
         assert.deepEqual(recent.data.map(message => message._id), [latest.message._id]);
@@ -245,6 +382,47 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.deepEqual(older.data.map(message => message._id), [sent.message._id]);
         assert.deepEqual((await request('GET', '/message/inbox', null, o)).data.unread, [viewerId]);
         assert.equal((await request('POST', '/message/read', { messageId: sent.message._id }, v)).status, 404);
+        {
+            // Read the message notice, receive a newer message, then mark the older notice unread again:
+            // the request succeeds and the conversation keeps exactly one unread notice.
+            const unreadFor = async conversationId => (await request('GET', '/notification/get-all', null, o)).data.notifications
+                .filter(n => n.type === 'MESSAGE' && n.conversationId === conversationId && !n.read);
+            const [older] = await unreadFor(latest.message.conversationId);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: true }, o)).status, 200);
+            assert.equal((await emit({ receiverId: ownerId, contents: 'Third message' })).ok, true);
+            const [newer] = await unreadFor(older.conversationId);
+            assert.match(newer.content, /Third message/);
+            assert.equal((await request('PATCH', '/notification/' + older._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [older._id]);
+            assert.equal((await request('PATCH', '/notification/' + newer._id + '/read', { read: false }, o)).status, 200);
+            assert.deepEqual((await unreadFor(older.conversationId)).map(n => n._id), [newer._id]);
+            await t.test('concurrent unread changes and message delivery share one unread notification slot', async () => {
+                for (let round = 0; round < 12; round++) {
+                    assert.equal((await request('PATCH', '/notification/read-all', {}, o)).status, 200);
+                    const changes = await Promise.all([older, newer].map(notice =>
+                        request('PATCH', '/notification/' + notice._id + '/read', { read: false }, o)));
+                    assert.deepEqual(changes.map(result => result.status), [200, 200]);
+                    const unread = await unreadFor(older.conversationId);
+                    assert.equal(unread.length, 1);
+                    assert([older._id, newer._id].includes(unread[0]._id));
+                }
+                for (let round = 0; round < 5; round++) {
+                    await request('PATCH', '/notification/read-all', {}, o);
+                    const target = (await request('GET', '/notification/get-all', null, o)).data.notifications
+                        .find(notice => notice.type === 'MESSAGE' && notice.conversationId === older.conversationId);
+                    const [change, delivery] = await Promise.all([
+                        request('PATCH', '/notification/' + target._id + '/read', { read: false }, o),
+                        emit({ receiverId: ownerId, contents: `Concurrent notification ${round}` }),
+                    ]);
+                    assert.equal(change.status, 200);
+                    assert.equal(delivery.ok, true);
+                    assert.equal((await unreadFor(older.conversationId)).length, 1);
+                }
+                // A notification is still owned by its recipient after serialising updates.
+                const [remaining] = await unreadFor(older.conversationId);
+                assert.equal((await request('PATCH', '/notification/' + remaining._id + '/read', { read: false }, v)).status, 404);
+            });
+        }
         assert.equal((await request('POST', '/user/delete-follow', { userId: viewerId }, o)).status, 200);
         const senderInbox = (await request('GET', '/message/inbox', null, v)).data;
         const recipientInbox = (await request('GET', '/message/inbox', null, o)).data;
@@ -470,14 +648,24 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert((await request('GET', '/creator/analytics?kind=STORY', null, v)).data.posts.some(item => item.id === story.data.post._id));
             assert.deepEqual((await request('GET', '/creator/analytics?postId=' + post._id, null, v)).data.posts, []);
             assert.equal((await request('GET', '/creator/analytics?kind=INVALID', null, v)).status, 400);
-            const report = await request('POST', '/reports', { postId: post._id, reason: 'Integration moderation report' }, v);
+            const report = await request('POST', '/reports', { postId: post._id, reason: 'QUAY_ROI', description: 'Integration moderation report' }, v);
             assert.equal(report.status, 201);
             const reporterNotifications = await request('GET', '/notification/get-all', null, v);
             assert(reporterNotifications.data.notifications.some(notification => notification.type === 'REPORT_SUBMITTED' && notification.content.includes('awaiting review')));
             assert.equal((await request('PATCH', '/admin/reports/' + report.data.report.id, { action: 'hide-post' }, v)).status, 403);
             const testClient = new Client({ connectionString: source.href });
             await testClient.connect();
-            await testClient.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='admin') WHERE id=$1", [ownerId]);
+            await testClient.query("UPDATE users SET role='ADMIN' WHERE id=$1", [ownerId]);
+            // 2.2.2 / 3.5.3: the database refuses to remove the last active administrator.
+            const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND status='HOAT_DONG'")).rows[0].n;
+            const adminsBefore = await activeAdmins();
+            assert(adminsBefore >= 1);
+            for (const change of ["UPDATE users SET role='USER' WHERE role='ADMIN'", "UPDATE users SET status='BI_KHOA' WHERE role='ADMIN'"]) {
+                await assert.rejects(testClient.query(change), /At least one active administrator/);
+                assert.equal(await activeAdmins(), adminsBefore);
+            }
+            await assert.rejects(testClient.query("UPDATE users SET role='OWNER' WHERE id=$1", [ownerId]), /users_role_check/);
+            assert.equal((await testClient.query('SELECT role FROM users WHERE id=$1', [ownerId])).rows[0].role, 'ADMIN');
             await testClient.end();
             assert.equal((await request('GET', '/admin/reports', null, o)).status, 200);
             const disabledTarget = (await request('POST', '/auth/register', { email: 'disabled@example.com', fullName: 'Disabled User', username: 'disabled_user', password: 'Disabled123', confirmPassword: 'Disabled123' })).data.data;
@@ -490,7 +678,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === disabledTarget._id), false);
             assert.equal((await request('PATCH', '/admin/users/' + ownerId, { disabled: true }, o)).status, 400);
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
-            const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'Test moderation action' }, o)).data.report;
+            const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'NHAY_CAM' }, o)).data.report;
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
             const [reviewerNotifications, authorNotifications] = await Promise.all([
                 request('GET', '/notification/get-all', null, o),
@@ -538,7 +726,26 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await request('DELETE', '/post/' + id, null, v);
         });
 
-        await t.test('group membership follows eligible accounts and is revoked on unfollow', async () => {
+        await t.test('account suggestions rank shared interest above newer unrelated accounts', async () => {
+            const register = async name => {
+                const password = 'Suggest123';
+                const created = (await request('POST', '/auth/register', { email: name + '@example.com', fullName: 'Suggest ' + name, username: name, password, confirmPassword: password })).data.data;
+                return { id: created._id, token: (await request('POST', '/auth/login', { email: name + '@example.com', password })).data.accessToken };
+            };
+            const shared = await register('shared_interest');
+            const topic = (await request('POST', '/post/create-post', { content: 'Shared interest topic', mediaUrl: 'https://example.com/topic.png' }, o)).data.post;
+            assert.equal((await request('POST', '/like/create-like-post', { postId: topic._id }, v)).status, 201);
+            assert.equal((await request('POST', '/like/create-like-post', { postId: topic._id }, shared.token)).status, 201);
+            const unrelated = await register('newest_unrelated');
+            const suggestions = (await request('GET', '/user/get-suggested-users', null, v)).data.users;
+            const rank = id => suggestions.findIndex(user => user._id === id);
+            assert(rank(shared.id) >= 0 && rank(unrelated.id) >= 0);
+            assert(rank(shared.id) < rank(unrelated.id), 'the account with a shared liked post ranks first');
+            assert(suggestions.find(user => user._id === shared.id).score > 0);
+            await request('DELETE', '/post/' + topic._id, null, o);
+        });
+
+        await t.test('new group members must be followed and stay after an unfollow until removed', async () => {
             await request('POST', '/user/delete-follow', { userId: viewerId }, o);
             const group = (await request('POST', '/groups', { name: 'Follow only QA' }, o)).data.group;
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: ownerId }, o)).status, 400);
@@ -549,8 +756,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const shared = (await request('POST', '/post/create-post', { visibility: 'group', groupId: group.id, mediaUrl: 'https://example.com/shared.png' }, o)).data.post;
             assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 200);
             await request('POST', '/user/delete-follow', { userId: viewerId }, o);
-            assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 404);
+            // UC-17: the unfollowed account keeps its membership (and access) until the owner removes it.
+            assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 200);
+            const members = (await request('GET', '/groups', null, o)).data.groups.find(g => g.id === group.id).members;
+            assert(members.some(member => member.userId === viewerId));
             assert(!(await request('GET', '/groups/eligible-members', null, o)).data.users.some(u => u._id === viewerId));
+            assert.equal((await request('DELETE', '/groups/' + group.id + '/members/' + viewerId, null, o)).status, 200);
+            assert.equal((await request('GET', '/post/' + shared._id, null, v)).status, 404);
+            assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, o)).status, 400);
             await request('DELETE', '/post/' + shared._id, null, o);
             await request('DELETE', '/groups/' + group.id, null, o);
         });
@@ -568,13 +781,33 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual(analytics.data.posts.map(post => post.id), [item._id]);
             assert.deepEqual(analytics.data.posts[0].preview, { type: 'PHOTO', url: 'https://example.com/report32.png' });
             assert.deepEqual((await request('GET', '/creator/analytics?postId=' + item._id, null, v)).data.posts, []);
-            const body = { postId: item._id, reason: 'Duplicate moderation QA' };
+            const body = { postId: item._id, reason: 'SPAM', description: 'Duplicate moderation QA' };
             const reports = await Promise.all(Array.from({ length: 4 }, () => request('POST', '/reports', body, v)));
             assert(reports.every(r => [200, 201].includes(r.status)));
             assert.equal(new Set(reports.map(r => r.data.report.id)).size, 1);
             const id = reports[0].data.report.id;
             assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'dismiss', resolution: 'Reviewed; no violation found.' }, o)).status, 200);
             assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'hide-post', resolution: 'Repeated decision must fail.' }, o)).status, 409);
+            // 3.5.2.4: the conclusion is stored in report_resolutions; "no violation" leaves the post visible.
+            const resolved = (await request('GET', '/admin/reports', null, o)).data.reports.find(r => r.id === id);
+            assert.equal(resolved.status, 'DA_XU_LY');
+            assert.deepEqual([resolved.resolution.decision, resolved.resolution.actionTaken, resolved.resolution.resolutionReason, resolved.resolution.reviewer.id],
+                ['KHONG_VI_PHAM', 'KHONG', 'Reviewed; no violation found.', ownerId]);
+            // 3.6.16: the detail view shows who reported and what was reported.
+            assert.equal(resolved.reporter.id, resolved.reporterId);
+            assert.deepEqual([resolved.post.content, resolved.post.user.id, resolved.targetUser], ['New moderation QA', ownerId, null]);
+            assert(Object.keys(resolved.reporter).every(key => ['id', '_id', 'username'].includes(key)));
+            assert.equal((await request('GET', '/post/' + item._id, null, v)).status, 200);
+            const reportClient = new Client({ connectionString: source.href });
+            await reportClient.connect();
+            try {
+                // The deferred trigger keeps reports.status and report_resolutions in step.
+                await assert.rejects(reportClient.query("UPDATE reports SET status='CHO_XU_LY' WHERE id=$1", [id]), /does not match its resolution/);
+                await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
+                const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
+                await assert.rejects(reportClient.query("UPDATE reports SET status='DA_XU_LY' WHERE id=$1", [pending.id]), /does not match its resolution/);
+                assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
+            } finally { await reportClient.end(); }
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;
             const notice = notifications.find(n => n.type === 'REPORT_RESOLVED' && n.postId === item._id);
             assert(notice);
@@ -607,8 +840,16 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action, resolution: 'QA audited content decision.' }, o)).status, 200);
                 assert.equal((await request('GET', '/post/' + item._id)).status, action === 'hide' ? 404 : 200);
             }
+            // UC-28 3.1: "keep" on visible content records the conclusion and leaves the content visible.
+            const kept = await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'keep', resolution: 'Reviewed: no violation found.' }, o);
+            assert.deepEqual([kept.status, kept.data.changed], [200, false]);
+            assert.equal((await request('GET', '/post/' + item._id)).status, 200);
             const actions = (await request('GET', '/admin/actions', null, o)).data.actions;
             assert(actions.some(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id));
+            const keepRecord = actions.find(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id && a.details.resolution === 'Reviewed: no violation found.');
+            assert.deepEqual([keepRecord.details.decision, keepRecord.details.changed, keepRecord.details.status], ['keep', false, 'HOAT_DONG']);
+            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide for the duplicate check.' }, o)).status, 200);
+            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide again is rejected.' }, o)).status, 409);
             await request('DELETE', '/post/' + item._id, null, o);
         });
 

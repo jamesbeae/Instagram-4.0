@@ -19,7 +19,9 @@ export default function NotificationsModal({ notifications, onDismiss, onSetRead
     function openNotification(notification: Notification) {
         if (notification.type === "REPORT_SUBMITTED" || notification.type === "REPORT_RESOLVED" || notification.type === "CONTENT_MODERATED") return;
         const senderId = notification.sender?._id || notification.senderId;
-        const path = notification.postId ? `/post/${notification.postId}` : senderId && `/profile/${senderId}`;
+        // A message notice opens the conversation with its sender.
+        const path = notification.type === "MESSAGE" && senderId ? `/message/${senderId}`
+            : notification.postId ? `/post/${notification.postId}` : senderId && `/profile/${senderId}`;
         if (path) {
             dispatch(sideBarActions.closePanel("notifications"));
             navigate(path);

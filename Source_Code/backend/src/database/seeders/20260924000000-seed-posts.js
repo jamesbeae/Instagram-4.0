@@ -29,14 +29,17 @@ const DEMO_POST_IDS = [
 
 module.exports = {
     async up(queryInterface) {
-        const [userRole] = await queryInterface.sequelize.query(
-            'SELECT id FROM roles WHERE name = \'user\' LIMIT 1',
-            { type: QueryTypes.SELECT }
-        );
-        if (!userRole) {
-            throw new Error("User role is missing. Run the role seeder first.");
+        // Databases created before users.role existed still reference the roles table.
+        const userColumns = await queryInterface.describeTable("users");
+        let roleColumns = { role: "USER" };
+        if (!userColumns.role) {
+            const [userRole] = await queryInterface.sequelize.query(
+                "SELECT id FROM roles WHERE name = 'user' LIMIT 1",
+                { type: QueryTypes.SELECT }
+            );
+            if (!userRole) throw new Error("User role is missing. Run the migrations first.");
+            roleColumns = { role_id: userRole.id };
         }
-
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
         const now = new Date();
         const transaction = await queryInterface.sequelize.transaction();
@@ -74,46 +77,54 @@ module.exports = {
                 DEMO_USERS.map((user) => ({
                     ...user,
                     password_hash: passwordHash,
-                    role_id: userRole.id,
+                    ...roleColumns,
                     created_at: now,
                     updated_at: now,
                 })),
                 { transaction }
             );
 
+            const demoPosts = [
+                {
+                    id: DEMO_POST_IDS[0],
+                    user_id: DEMO_USERS[0].id,
+                    content: "Một buổi sáng bình yên trong dữ liệu mẫu.",
+                    url: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee",
+                    created_at: new Date(now.getTime() - 120000),
+                },
+                {
+                    id: DEMO_POST_IDS[1],
+                    user_id: DEMO_USERS[1].id,
+                    content: "Bài viết mẫu thứ hai dùng để kiểm tra phân trang.",
+                    url: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e",
+                    created_at: new Date(now.getTime() - 60000),
+                },
+                {
+                    id: DEMO_POST_IDS[2],
+                    user_id: DEMO_USERS[0].id,
+                    content: "Bài viết mẫu mới nhất sẽ xuất hiện đầu tiên.",
+                    url: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e",
+                    created_at: now,
+                },
+            ];
+            // Before 20261209000005 the image URL lived in posts.media_url; afterwards in media_attachments.
+            const postColumns = await queryInterface.describeTable("posts");
             await queryInterface.bulkInsert(
                 "posts",
-                [
-                    {
-                        id: DEMO_POST_IDS[0],
-                        user_id: DEMO_USERS[0].id,
-                        content: "Một buổi sáng bình yên trong dữ liệu mẫu.",
-                        media_url:
-                            "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee",
-                        created_at: new Date(now.getTime() - 120000),
-                        updated_at: new Date(now.getTime() - 120000),
-                    },
-                    {
-                        id: DEMO_POST_IDS[1],
-                        user_id: DEMO_USERS[1].id,
-                        content: "Bài viết mẫu thứ hai dùng để kiểm tra phân trang.",
-                        media_url:
-                            "https://images.unsplash.com/photo-1441974231531-c6227db76b6e",
-                        created_at: new Date(now.getTime() - 60000),
-                        updated_at: new Date(now.getTime() - 60000),
-                    },
-                    {
-                        id: DEMO_POST_IDS[2],
-                        user_id: DEMO_USERS[0].id,
-                        content: "Bài viết mẫu mới nhất sẽ xuất hiện đầu tiên.",
-                        media_url:
-                            "https://images.unsplash.com/photo-1470770841072-f978cf4d019e",
-                        created_at: now,
-                        updated_at: now,
-                    },
-                ],
+                demoPosts.map(({ url, ...post }) => ({
+                    ...post,
+                    ...(postColumns.media_url ? { media_url: url } : {}),
+                    updated_at: post.created_at,
+                })),
                 { transaction }
             );
+            if (!postColumns.media_url) {
+                await queryInterface.bulkInsert(
+                    "media_attachments",
+                    demoPosts.map(post => ({ post_id: post.id, url: post.url, media_type: "PHOTO", sort_order: 0 })),
+                    { transaction }
+                );
+            }
 
             await transaction.commit();
         } catch (error) {

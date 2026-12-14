@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const { createPost, deletePost, getFeed, getFollowingFeed, getPostDetail, } = require("../controllers/postController");
+const { createPost, deletePost, getPostDetail } = require("../controllers/postController");
+const { getFeed, getFollowingFeed } = require("../controllers/feedController");
 const { verifyJWT, optionalJWT } = require("../middlewares/verifyJWT");
 const { validateReqBody, validateReqParams, validateReqQuery, } = require("../middlewares/validateReqBody");
 const { createPostSchema, feedQuerySchema, postIdParamSchema, } = require("../validations/postValidation");

@@ -85,7 +85,7 @@ async function modelInput(userId, history, info) {
     if (info.als_ready && candidates.length) {
         const rows = await Like.findAll({
             where: { postId: { [Op.in]: [...candidates, ...history].map(post => post.id) } },
-            include: [{ model: User, as: 'user', attributes: [], required: true, where: { disabled: false } }],
+            include: [{ model: User, as: 'user', attributes: [], required: true, where: { status: 'HOAT_DONG' } }],
             attributes: ['userId', 'postId'],
             raw: true,
         });
@@ -103,7 +103,7 @@ async function modelInput(userId, history, info) {
                            row_number() OVER (PARTITION BY l.user_id ORDER BY l.created_at DESC, l.post_id DESC) AS position
                     FROM likes l JOIN posts p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
                     WHERE l.user_id = ANY($likers::uuid[]) AND p.kind='POST' AND p.visibility='public'
-                      AND NOT p.hidden AND NOT author.disabled AND (p.expires_at IS NULL OR p.expires_at > now())
+                      AND p.status='HOAT_DONG' AND author.status='HOAT_DONG' AND (p.expires_at IS NULL OR p.expires_at > now())
                 ) history WHERE position <= 20
             `, { bind: { likers: [...likers] }, type: QueryTypes.SELECT });
             for (const { userId: liker, postId } of rows) (histories[liker] ??= []).push(postId);

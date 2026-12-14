@@ -1,14 +1,10 @@
 const sequelize = require("../../config/database");
-const createRole = require("./role");
 const createUser = require("./user");
 const createFollow = require("./follow");
 const createPost = require("./post");
-const Role = createRole(sequelize);
 const User = createUser(sequelize);
 const Follow = createFollow(sequelize);
 const Post = createPost(sequelize);
-Role.hasMany(User, { foreignKey: "roleId", as: "users" });
-User.belongsTo(Role, { foreignKey: "roleId", as: "role" });
 User.hasMany(Post, { foreignKey: "userId", as: "posts" });
 Post.belongsTo(User, { foreignKey: "userId", as: "user" });
 User.belongsToMany(User, {
@@ -25,15 +21,42 @@ User.belongsToMany(User, {
 });
 const { DataTypes: D } = require('sequelize');
 const uuid = () => ({ type: D.UUID, allowNull: false });
+// request_id: client retry key, unique per actor (3.5.3).
+const requestId = () => ({ type: D.UUID, allowNull: false, defaultValue: D.UUIDV4 });
 const define = (name, tableName, fields) => sequelize.define(name, {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true }, ...fields
 }, { tableName, underscored: true });
 const Like = define('Like', 'likes', { userId: uuid(), postId: { type: D.UUID }, commentId: { type: D.UUID } });
-const Comment = define('Comment', 'comments', { userId: uuid(), postId: uuid(), parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false } });
+const Comment = define('Comment', 'comments', { userId: uuid(), postId: uuid(), parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false }, requestId: requestId() });
 const Save = define('Save', 'saves', { userId: uuid(), postId: uuid() });
-const Message = define('Message', 'messages', { senderId: uuid(), receiverId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE });
-const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false } });
-const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20) });
+// 3.5.2.3 / 3.5.2.12: a direct conversation and its two members; the recipient of a message is the other member.
+const Conversation = sequelize.define('Conversation', {
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+}, { tableName: 'conversations', underscored: true, updatedAt: false });
+const ConversationMember = sequelize.define('ConversationMember', {
+    conversationId: { type: D.UUID, allowNull: false, primaryKey: true },
+    userId: { type: D.UUID, allowNull: false, primaryKey: true },
+}, { tableName: 'conversation_members', underscored: true, timestamps: false });
+Conversation.hasMany(ConversationMember, { foreignKey: 'conversationId', as: 'members' });
+ConversationMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'DA_GUI' }, requestId: requestId() });
+Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
+const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, conversationId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false }, deduplicationKey: D.STRING(160) });
+const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
+// 3.5.2.11: photos and videos of a post, ordered by sortOrder.
+const MediaAttachment = sequelize.define('MediaAttachment', {
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+    postId: uuid(),
+    url: { type: D.STRING(2048), allowNull: false },
+    mediaType: { type: D.STRING(10), allowNull: false },
+    sortOrder: { type: D.SMALLINT, allowNull: false },
+    localFile: D.STRING(120),
+    assetId: D.STRING(120),
+    publicId: D.STRING(255),
+    deliveryType: D.STRING(20),
+}, { tableName: 'media_attachments', underscored: true, timestamps: false });
+Post.hasMany(MediaAttachment, { foreignKey: 'postId', as: 'attachments' });
+MediaAttachment.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Post.hasMany(Like, { foreignKey: 'postId', as: 'likes' });
 Post.hasMany(Comment, { foreignKey: 'postId', as: 'comments' });
 Post.hasMany(Save, { foreignKey: 'postId', as: 'saves' });
@@ -45,7 +68,23 @@ Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 const Group = define('Group', 'groups', { ownerId: uuid(), name: D.STRING(100) });
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid() });
-const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(2000), status: { type: D.STRING(20), defaultValue: 'open' } });
+const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'CHO_XU_LY' }, requestId: requestId() });
+Report.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
+Report.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
+Report.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
+// 3.5.2.4: the administrator's conclusion of a report (at most one per report).
+const ReportResolution = sequelize.define('ReportResolution', {
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+    reportId: uuid(),
+    reviewerId: D.UUID,
+    decision: { type: D.STRING(50), allowNull: false },
+    actionTaken: { type: D.STRING(255), allowNull: false },
+    resolutionReason: { type: D.TEXT, allowNull: false },
+    resolvedAt: { type: D.DATE, allowNull: false, defaultValue: D.NOW },
+}, { tableName: 'report_resolutions', underscored: true, timestamps: false });
+Report.hasOne(ReportResolution, { foreignKey: 'reportId', as: 'resolution' });
+ReportResolution.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
+ReportResolution.belongsTo(User, { foreignKey: 'reviewerId', as: 'reviewer' });
 const PasswordReset = define('PasswordReset', 'password_resets', { userId: uuid(), tokenHash: D.STRING(64), expiresAt: D.DATE });
 const AdminAction = define('AdminAction', 'admin_actions', { adminId: uuid(), targetUserId: D.UUID, reportId: D.UUID, action: { type: D.STRING(40), allowNull: false }, details: { type: D.JSONB, allowNull: false, defaultValue: {} } });
 AdminAction.belongsTo(User, { foreignKey: 'adminId', as: 'admin' });
@@ -53,4 +92,4 @@ AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 Group.hasMany(GroupMember, { foreignKey: 'groupId', as: 'members' });
 GroupMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-module.exports = { Group, GroupMember, Report, PasswordReset, AdminAction, sequelize, Role, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };
+module.exports = { MediaAttachment, Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };

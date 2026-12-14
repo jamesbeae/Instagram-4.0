@@ -1,9 +1,28 @@
-const sequelizeAuthService = require("../services/sequelizeAuthService");
+// AuthController (report 3.2.1.2): sign-up, sign-in, sessions and passwords.
+const Joi = require("joi");
+const authService = require("../services/authService");
+const passwordService = require("../services/passwordService");
+const { handle } = require("./respond");
+const s = require("../services/socialService");
+
+const changePasswordSchema = Joi.object({ currentPassword: Joi.string().required(), newPassword: Joi.string().min(8).max(128).required() });
+const forgotSchema = Joi.object({ email: Joi.string().email().required() });
+const resetSchema = Joi.object({ token: Joi.string().hex().length(64).required(), password: Joi.string().min(8).max(128).required() });
+
+exports.changePassword = handle(req => {
+    const { currentPassword, newPassword } = s.parse(changePasswordSchema, req.body);
+    return passwordService.changePassword(req.currentUser.id, currentPassword, newPassword);
+});
+exports.forgotPassword = handle(req => passwordService.requestReset(s.parse(forgotSchema, req.body).email));
+exports.resetPassword = handle(req => {
+    const { token, password } = s.parse(resetSchema, req.body);
+    return passwordService.resetPassword(token, password);
+});
 
 // Sign up
 exports.signUp = async (req, res, next) => {
     try {
-        const result = await sequelizeAuthService.register(req.body);
+        const result = await authService.register(req.body);
         res.status(result.status).json(result);
     } catch (error) {
         next(error);
@@ -14,7 +33,7 @@ exports.signUp = async (req, res, next) => {
 const login = (requiredRole, forbiddenRole) => async (req, res, next) => {
     const { email, password } = req.body;
     try {
-        const result = await sequelizeAuthService.login(
+        const result = await authService.login(
             res,
             email,
             password,
@@ -39,7 +58,7 @@ exports.loginWithFacebook = async (req, res, next) => {
 // Log out:
 exports.logout = async (req, res, next) => {
     try {
-        const result = await sequelizeAuthService.logout(
+        const result = await authService.logout(
             res,
             req.currentUser.id
         );
@@ -51,7 +70,7 @@ exports.logout = async (req, res, next) => {
 };
 exports.revokeOtherSessions = async (req, res, next) => {
     try {
-        const result = await sequelizeAuthService.revokeOtherSessions(res, req.currentUser.id);
+        const result = await authService.revokeOtherSessions(res, req.currentUser.id);
         res.status(result.status).json(result);
     } catch (error) {
         next(error);
@@ -61,7 +80,7 @@ exports.revokeOtherSessions = async (req, res, next) => {
 // refresh access token:
 exports.refreshAccessToken = async (req, res, next) => {
     try {
-        const result = await sequelizeAuthService.refreshAccessToken(
+        const result = await authService.refreshAccessToken(
             res,
             req.cookies?.jwt
         );
@@ -74,7 +93,7 @@ exports.refreshAccessToken = async (req, res, next) => {
 // Current authenticated user:
 exports.me = async (req, res, next) => {
     try {
-        const userInfo = await sequelizeAuthService.getCurrentUser(
+        const userInfo = await authService.getCurrentUser(
             req.currentUser.id
         );
 

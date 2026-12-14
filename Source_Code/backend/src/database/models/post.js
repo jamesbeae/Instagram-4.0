@@ -14,15 +14,23 @@ module.exports = (sequelize) => sequelize.define("Post", {
     expiresAt: DataTypes.DATE,
     visibility: { type: DataTypes.STRING, defaultValue: "public" },
     groupId: DataTypes.UUID,
-    hidden: { type: DataTypes.BOOLEAN, defaultValue: false },
-    media: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    status: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: "HOAT_DONG",
+    },
+    // Read-only view of status kept for the existing API field `hidden`.
+    hidden: {
+        type: DataTypes.VIRTUAL(DataTypes.BOOLEAN, ["status"]),
+        get() {
+            const status = this.getDataValue("status");
+            return status === undefined ? undefined : status !== "HOAT_DONG";
+        },
+    },
+    requestId: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4 },
     content: {
         type: DataTypes.TEXT,
         allowNull: false,
-    },
-    mediaUrl: {
-        type: DataTypes.TEXT,
-        allowNull: false,
-        field: "media_url",
+        defaultValue: "",
     },
 }, { tableName: "posts", underscored: true });

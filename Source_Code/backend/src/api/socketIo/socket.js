@@ -1,6 +1,7 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const { User } = require('../../database/models');
+const userDAO = require('../dao/userDAO');
+const messageService = require('../services/messageService');
 const social = require('../services/socialService');
 const allowOrigins = require('../../configs/allowOrigins');
 module.exports = server => {
@@ -11,7 +12,7 @@ module.exports = server => {
         try {
             const decoded = jwt.verify(socket.handshake.auth?.token, process.env.ACCESS_TOKEN_CODE);
             social.id(decoded.userInfo?.id);
-            const user = await User.findByPk(decoded.userInfo.id);
+            const user = await userDAO.findById(decoded.userInfo.id);
             if (!user || user.disabled || (decoded.userInfo.tokenVersion || 0) !== user.tokenVersion)
                 throw new Error('Session revoked');
             socket.data.userId = decoded.userInfo.id;
@@ -44,10 +45,10 @@ module.exports = server => {
             const event = { typing };
             pendingTyping.set(receiverId, event);
             try {
-                const user = await User.findByPk(userId);
+                const user = await userDAO.findById(userId);
                 if (!user || user.disabled || user.tokenVersion !== socket.data.tokenVersion)
                     return;
-                const recipient = await social.findMessageRecipient(userId, receiverId);
+                const recipient = await messageService.findMessageRecipient(userId, receiverId);
                 if (recipient && socket.connected) {
                     io.to('user:' + recipient.id).volatile.emit('messageTyping', { senderId: userId, typing: event.typing });
                 }
@@ -60,12 +61,12 @@ module.exports = server => {
         socket.on('sendMessage', async (payload = {}, ack) => {
             const respond = typeof ack === 'function' ? ack : result => socket.emit('messageError', result);
             try {
-                const user = await User.findByPk(userId);
+                const user = await userDAO.findById(userId);
                 if (!user || user.disabled || user.tokenVersion !== socket.data.tokenVersion)
                     throw social.error(401, 'Session revoked');
                 if (payload.senderId && payload.senderId !== userId)
                     throw social.error(403, 'Sender does not match authenticated user');
-                const message = await social.createMessage(userId, payload.receiverId, payload.contents, payload.messageId);
+                const message = await messageService.createMessage(userId, payload.receiverId, payload.contents, payload.messageId);
                 respond({ ok: true, message });
             }
             catch (e) {

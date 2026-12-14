@@ -149,6 +149,22 @@
 }
 .admin-chip[data-state="open"], .admin-chip[data-state="active"] { color: var(--admin-text); }
 .admin-chip[data-state="hidden"] { color: var(--admin-danger); }
+.admin-report-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+.admin-report-list { width: 100%; border: 1px solid var(--admin-border); border-collapse: collapse; text-align: start; }
+.admin-report-list :is(th, td) { border: 1px solid var(--admin-border); padding: 10px 12px; text-align: start; font-size: .875rem; }
+.admin-report-list th { background: var(--admin-field); font-weight: 700; }
+.admin-report-list td:first-child { padding: 0; }
+.admin-report-list button { display: grid; width: 100%; gap: 3px; padding: 10px 12px; text-align: start; }
+.admin-report-list button:hover { background: var(--admin-hover); }
+.admin-report-list button strong { font-weight: 650; overflow-wrap: anywhere; }
+.admin-report-list time { color: var(--admin-muted); font-size: .8125rem; }
+.admin-report-list tr[data-selected="true"] { background: var(--admin-selected); color: var(--admin-selected-ink); }
+.admin-report-list tr[data-selected="true"] time { color: inherit; }
+.admin-report-detail, .admin-report-form, .admin-report-result { display: grid; min-width: 0; gap: 14px; }
+.admin-report-detail h3 { font-weight: 700; }
+.admin-report-detail dl { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--admin-border); border-radius: 11px; }
+.admin-report-detail dt { color: var(--admin-muted); font-size: .8125rem; }
+.admin-report-detail dd { max-height: 10rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 .admin-content-row { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; }
 .admin-content-detail > .admin-button { justify-self: start; }
 .admin-media { display: grid; align-content: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr)); gap: 6px; }
@@ -168,7 +184,7 @@
     .admin-sidebar-footer, .admin-nav { display: flex; gap: 3px; overflow-x: auto; }
     .admin-nav-item { padding-inline: 9px; }
     .admin-header .admin-identity { padding: 5px 7px; }
-    .admin-content-row { grid-template-columns: minmax(0, 1fr); }
+    .admin-content-row, .admin-report-review { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 420px) {

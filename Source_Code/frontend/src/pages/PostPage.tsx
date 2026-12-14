@@ -55,8 +55,10 @@ export default function PostPage() {
         <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto p-6">
             <Card className="post-detail-dialog relative">
                 <div className="post-detail-media">
-                    <VideoPhotoSwiper videoPhotoList={post.photoVideo}
-                        onPhotoClick={index => setZoomPhoto(post.photoVideo[index] || null)} enablePhotoZoom />
+                    {post.photoVideo.length
+                        ? <VideoPhotoSwiper videoPhotoList={post.photoVideo}
+                            onPhotoClick={index => setZoomPhoto(post.photoVideo[index] || null)} enablePhotoZoom />
+                        : <p className="post-detail-text">{post.caption}</p>}
                 </div>
                 <PostDescription key={post._id} postData={post} onClose={() => navigate(-1)} />
             </Card>

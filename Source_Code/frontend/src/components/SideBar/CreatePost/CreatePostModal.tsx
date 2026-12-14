@@ -11,6 +11,7 @@ import StatusInput from "./StatusInput";
 import readFileAsDataURL from "../../../utils/readImageFile";
 import usePrivateHttp from "../../../hooks/usePrivateHttp";
 import { createPost, validateCreatePostData } from "../../../services/postService";
+import { retryKey } from "../../../utils/requestId";
 import { useAppDispatch } from "../../../hooks/useStore";
 import { postsListActions } from "../../../lib/redux/postsListSlice";
 import { shortContentActions } from "../../../lib/redux/shortContentSlice";
@@ -41,6 +42,7 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
     const titleRef = useRef<HTMLHeadingElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
     const nextMediaId = useRef(0);
+    const requestKey = useRef(retryKey());
     const titleId = useId();
     const isStoryFlow = flow === "story";
     const initialKind = isStoryFlow ? "STORY" : "POST";
@@ -60,8 +62,11 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
     );
     const isDetails = step === "details";
     const mediaBusy = preparing || sharing;
-    const canContinue = !mediaBusy && media.length > 0;
-    const canShare = isDetails && canContinue && (kind !== "REEL" || (media.length === 1 && media[0].type === "VIDEO")) &&
+    // UC-08: a post may be text only; Stories and Reels still need media.
+    const textOnly = kind === "POST" && media.length === 0;
+    const canContinue = !mediaBusy && (media.length > 0 || kind === "POST");
+    const canShare = isDetails && canContinue && (!textOnly || caption.trim() !== "") &&
+        (kind !== "REEL" || (media.length === 1 && media[0].type === "VIDEO")) &&
         (visibility !== "group" || groupId !== "");
     const selectedType = typeOptions.find(option => option.value === kind)!;
 
@@ -156,7 +161,7 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
     async function share() {
         if (!canShare) return;
         const validation = validateCreatePostData({
-            photoVideoList: media,
+            ...(media.length ? { photoVideoList: media } : {}),
             ...(caption.trim() ? { caption: caption.trim() } : {}),
             kind,
             visibility,
@@ -170,7 +175,7 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
         setSharing(true);
         setError("");
         try {
-            const result = await createPost(privateHttp, validation.data);
+            const result = await createPost(privateHttp, { ...validation.data, requestId: requestKey.current.for(validation.data) });
             if (kind === "POST") {
                 dispatch(postsListActions.addPost(result.data.post));
             } else {
@@ -216,11 +221,11 @@ export default function CreatePostModal({ onClose, flow = "post" }: {
                         : step === "media" ? <PhotoVideoInput onFiles={addMedia} busy={mediaBusy}
                             accept={kind === "REEL" ? reelMediaTypes : acceptedMediaTypes} multiple={kind !== "REEL"}
                             title={kind === "REEL" ? "Choose one video for your Reel" : "Add photos or videos"}
-                            hint={kind === "REEL" ? "One MP4 or WebM video, up to 20 MB." : `Up to 10 items. ${kind === "STORY" ? "Your Story disappears after 24 hours." : ""}`} /> : null)}
+                            hint={kind === "REEL" ? "One MP4 or WebM video, up to 20 MB." : `Up to 10 items. ${kind === "STORY" ? "Your Story disappears after 24 hours." : "Or continue without media to write a text-only post."}`} /> : null)}
                     <div className="create-post-details" hidden={!isDetails}>
                         <div>
                             <StatusInput key={kind} onCaptionChange={setCaption} />
-                            <p className="create-post-optional">Caption · optional</p>
+                            <p className="create-post-optional">{textOnly ? "Caption · required for a text-only post" : "Caption · optional"}</p>
                         </div>
                         <div className="create-post-kind-summary">
                             <strong>{selectedType.label}</strong>

@@ -1,0 +1,54 @@
+// UserDAO (report 3.2.1.2): reads and writes accounts.
+const { Op, QueryTypes } = require('sequelize');
+const { sequelize, User } = require('../../database/models');
+const { USER_STATUS } = require('../helpers/statusHelper');
+const { ROLES } = require('../helpers/roleHelper');
+
+const PUBLIC_FIELDS = ['id', 'username', 'fullName', 'bio', 'avatar'];
+const active = { status: USER_STATUS.ACTIVE };
+
+exports.findById = (id, options = {}) => User.findByPk(id, options);
+exports.findOne = options => User.findOne(options);
+exports.create = (values, options) => User.create(values, options);
+exports.update = (values, options) => User.update(values, options);
+exports.findActiveById = (id, options = {}) => User.findOne({ where: { id, ...active }, ...options });
+exports.findActiveByEmail = email => User.findOne({ where: { email, ...active } });
+exports.findActiveByIds = ids => (ids.length ? User.findAll({ where: { id: { [Op.in]: ids }, ...active } }) : Promise.resolve([]));
+exports.findActivePublic = (id, transaction) => User.findOne({
+    where: { id, ...active }, attributes: PUBLIC_FIELDS,
+    ...(transaction && { transaction, lock: transaction.LOCK.SHARE }),
+});
+exports.listActive = ({ limit = 500 } = {}) => User.findAll({ where: active, attributes: PUBLIC_FIELDS, order: [['username', 'ASC']], limit });
+exports.listForAdmin = ({ limit = 200 } = {}) => User.findAll({ limit });
+exports.listActiveByIdsSorted = ids => User.findAll({ where: { id: { [Op.in]: ids }, ...active }, attributes: ['id', 'username', 'fullName', 'avatar'], order: [['username', 'ASC']] });
+exports.findOtherByLower = (field, value, excludeId) => User.findOne({
+    where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col(field)), value.toLowerCase()), { id: { [Op.ne]: excludeId } }] },
+});
+exports.lockActiveAdmins = transaction => User.findAll({ where: { role: ROLES.ADMIN, ...active }, attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+exports.setRole = (id, role) => User.update({ role }, { where: { id } });
+exports.count = where => User.count({ where });
+// Accounts the user does not follow, scored by shared interest: posts both liked (x2), the candidate's
+// posts the user liked (x3), accounts the user follows that follow the candidate (x1), and whether the
+// candidate already follows the user (x2).
+exports.suggestionsFor = (userId, limit) => sequelize.query(`
+    SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
+        2 * (SELECT count(*) FROM likes mine JOIN likes theirs ON theirs.post_id = mine.post_id
+              WHERE mine.user_id = $userId AND theirs.user_id = u.id AND mine.post_id IS NOT NULL)
+      + 3 * (SELECT count(*) FROM likes l JOIN posts p ON p.id = l.post_id
+              WHERE l.user_id = $userId AND p.user_id = u.id AND p.status = 'HOAT_DONG')
+      +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.following_id
+              WHERE mine.follower_id = $userId AND theirs.following_id = u.id)
+      + 2 * (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.following_id = $userId))::int
+        AS score
+      FROM users u
+     WHERE u.id <> $userId AND u.status = 'HOAT_DONG'
+       AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.following_id = u.id)
+     ORDER BY score DESC, u.created_at DESC, u.id
+     LIMIT $limit
+`, { bind: { userId, limit }, type: QueryTypes.SELECT });
+// Case-insensitive literal match on username or full name (strpos treats the query literally).
+exports.searchActive = (q, { page, limit }) => User.findAndCountAll({
+    where: { ...active, [Op.or]: ['username', 'full_name'].map(field => sequelize.where(sequelize.fn('strpos', sequelize.fn('lower', sequelize.col(field)), q.toLowerCase()), { [Op.gt]: 0 })) },
+    attributes: ['id', 'username', 'fullName', 'avatar', 'bio'],
+    order: [['username', 'ASC'], ['id', 'ASC']], limit, offset: (page - 1) * limit,
+});
