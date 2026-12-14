@@ -6,7 +6,7 @@ const s = require('./socialService');
 const { ROLES, roleName, roleFromName } = require('../helpers/roleHelper');
 const { USER_STATUS } = require('../helpers/statusHelper');
 
-exports.listUsers = async () => ({ users: (await userDAO.listForAdmin()).map(u => ({ ...s.safeUser(u), disabled: u.disabled, role: roleName(u.role) })) });
+exports.listUsers = async () => ({ users: (await userDAO.listForAdmin()).map(u => ({ ...s.safeUser(u), email: u.email, disabled: u.disabled, role: roleName(u.role) })) });
 exports.listActions = async () => ({ actions: await auditDAO.latest() });
 
 exports.updateUser = async (adminId, userId, data) => {

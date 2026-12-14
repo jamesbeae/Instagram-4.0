@@ -52,9 +52,11 @@ type Verdict = { conclusion: string; action: string };
 const emptyVerdict: Verdict = { conclusion: "", action: "" };
 const resultMessages: Record<string, string> = { dismiss: "Report dismissed.", "hide-post": "Reported content hidden.", "disable-user": "Reported account disabled." };
 const PENDING_REPORT = "pending";
-type Account = { _id: string; username: string; fullName: string; avatar?: string; role: string; disabled: boolean };
+type Account = { _id: string; username: string; fullName: string; email?: string; avatar?: string; role: string; disabled: boolean };
+type AccountDraft = { role: string; status: string };
+const storedAccount = (account: Account): AccountDraft => ({ role: account.role, status: account.disabled ? "disabled" : "active" });
 type AdminPost = Post & { hidden: boolean };
-type Activity = { id: string; action: string; admin?: { username: string }; adminId: string; targetUser?: { username: string }; targetUserId?: string; reportId?: string; createdAt: string; details?: { resolution?: string; decision?: string; postId?: string; role?: string; disabled?: boolean } };
+type Activity = { id: string; action: string; admin?: { username: string }; adminId: string; targetUser?: { username: string }; targetUserId?: string; reportId?: string; createdAt: string; details?: { resolution?: string; decision?: string; postId?: string; role?: string; disabled?: boolean; reason?: string } };
 
 const numberFormat = new Intl.NumberFormat();
 
@@ -158,6 +160,8 @@ export default function AdminDashboard() {
     const [notes, setNotes] = useState<Record<string, string>>({});
     const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
     const [selectedReportId, setSelectedReportId] = useState("");
+    const [accountDrafts, setAccountDrafts] = useState<Record<string, AccountDraft | undefined>>({});
+    const [selectedAccountId, setSelectedAccountId] = useState("");
     const [busy, setBusy] = useState("");
     const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
     const mainRef = useRef<HTMLElement>(null);
@@ -175,7 +179,8 @@ export default function AdminDashboard() {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const confirmDiscard = useConfirmDiscard();
-    useUnsavedChanges(Object.values(notes).some(note => Boolean(note.trim())) || Object.values(verdicts).some(item => Boolean(item.conclusion)), () => { setNotes({}); setVerdicts({}); });
+    useUnsavedChanges(Object.values(notes).some(note => Boolean(note.trim())) || Object.values(verdicts).some(item => Boolean(item.conclusion)) || Object.values(accountDrafts).some(Boolean),
+        () => { setNotes({}); setVerdicts({}); setAccountDrafts({}); });
 
     useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [section]);
 
@@ -216,6 +221,21 @@ export default function AdminDashboard() {
     function clearDecision(id: string) {
         setNotes(previous => ({ ...previous, [id]: "" }));
         setVerdicts(previous => ({ ...previous, [id]: emptyVerdict }));
+        setAccountDrafts(previous => ({ ...previous, [id]: undefined }));
+    }
+
+    // Only the fields that differ from the stored account are sent.
+    function accountChanges(account: Account) {
+        const draft = accountDrafts[account._id];
+        const stored = storedAccount(account);
+        if (!draft || (draft.role === stored.role && draft.status === stored.status)) return null;
+        return { ...(draft.role !== stored.role && { role: draft.role }), ...(draft.status !== stored.status && { disabled: draft.status === "disabled" }) };
+    }
+
+    function saveAccount(account: Account) {
+        const changes = accountChanges(account);
+        if (changes && canDecide(account._id))
+            void update(account._id, `/admin/users/${account._id}`, { ...changes, reason: notes[account._id].trim() }, "Account updated.");
     }
 
     function saveResolution(report: Report) {
@@ -243,7 +263,9 @@ export default function AdminDashboard() {
     const visibleReports = reports.data?.reports.filter(item => reportFilter === "all" || (reportFilter === "open" ? item.status === PENDING_REPORT : item.status !== PENDING_REPORT)) ?? [];
     const selectedReport = visibleReports.find(item => item.id === selectedReportId) ?? visibleReports[0];
     const verdict = verdicts[selectedReport?.id] ?? emptyVerdict;
-    const visibleAccounts = accounts.data?.users.filter(item => `${item.username} ${item.fullName}`.toLowerCase().includes(accountQuery.trim().toLowerCase())) ?? [];
+    const visibleAccounts = accounts.data?.users.filter(item => `${item.username} ${item.fullName} ${item.email ?? ""}`.toLowerCase().includes(accountQuery.trim().toLowerCase())) ?? [];
+    const selectedAccount = visibleAccounts.find(item => item._id === selectedAccountId) ?? visibleAccounts[0];
+    const accountDraft = selectedAccount && (accountDrafts[selectedAccount._id] ?? storedAccount(selectedAccount));
     const pagination = content.data?.pagination;
     const currentTitle = sections.find(item => item.id === section)?.title;
 
@@ -369,22 +391,39 @@ export default function AdminDashboard() {
 
                 {section === "accounts" && <Card as="section" className="admin-panel">
                     <div className="admin-section-heading"><h2>Account management</h2>
-                        <Input className="admin-input" type="search" placeholder="Search accounts" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />
+                        <Input className="admin-input" type="search" placeholder="Email or username" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />
                     </div>
-                    {visibleAccounts.map(account => <div className="admin-list-row admin-account-row" key={account._id}>
-                        <Link className="admin-identity" to={`/profile/${account._id}`}>
-                            <Avatar className="h-10 w-10 shrink-0" avatarUrl={account.avatar} username={account.username} />
-                            <span><strong>{account.fullName || account.username}</strong><small>@{account.username}</small></span>
-                        </Link>
-                        <span className="admin-chip" data-state={account.disabled ? "hidden" : "active"}>{account.disabled ? "Disabled" : "Active"}</span>
-                        {account._id === user?._id ? <span className="admin-id">Your account · Admin</span> : <div className="admin-row-actions admin-account-actions">
-                            <SelectField label="Role" aria-label={`Role for ${account.username}`} value={account.role} options={roleOptions} disabled={Boolean(busy)}
-                                onChange={role => void update(account._id, `/admin/users/${account._id}`, { role }, "Account role updated.")} />
-                            <Button className={`admin-button ${account.disabled ? "" : "danger"}`} disabled={Boolean(busy)} onClick={() => void update(account._id, `/admin/users/${account._id}`, { disabled: !account.disabled }, account.disabled ? "Account enabled." : "Account disabled.")}>
-                                {account.disabled ? "Enable" : "Disable"}
-                            </Button>
-                        </div>}
-                    </div>)}
+                    {selectedAccount && <div className="admin-report-review">
+                        <table className="admin-report-list">
+                            <thead><tr><th scope="col">Account</th><th scope="col">Status</th></tr></thead>
+                            <tbody>{visibleAccounts.map(account => <tr key={account._id} data-selected={account._id === selectedAccount._id}>
+                                <td><button type="button" aria-pressed={account._id === selectedAccount._id} onClick={() => setSelectedAccountId(account._id)}>
+                                    <strong>{account.fullName || account.username}</strong><small>@{account.username}</small>
+                                </button></td>
+                                <td>{account.disabled ? "Disabled" : "Active"}</td>
+                            </tr>)}</tbody>
+                        </table>
+                        <section className="admin-report-detail" aria-label="Selected account">
+                            <h3>Selected account</h3>
+                            <Link className="admin-identity" to={`/profile/${selectedAccount._id}`}>
+                                <Avatar className="h-10 w-10 shrink-0" avatarUrl={selectedAccount.avatar} username={selectedAccount.username} />
+                                <span><strong>{selectedAccount.fullName || selectedAccount.username}</strong><small>{selectedAccount.email || `@${selectedAccount.username}`}</small></span>
+                            </Link>
+                            {selectedAccount._id === user?._id ? <p className="admin-id">Your account · Admin</p>
+                                : <form className="admin-report-form" onSubmit={event => { event.preventDefault(); saveAccount(selectedAccount); }}>
+                                    <SelectField label="Role" value={accountDraft.role} options={roleOptions} disabled={Boolean(busy)}
+                                        onChange={role => setAccountDrafts(previous => ({ ...previous, [selectedAccount._id]: { ...accountDraft, role } }))} />
+                                    <SelectField label="Status" value={accountDraft.status} disabled={Boolean(busy)}
+                                        options={[{ value: "active", label: "Active" }, { value: "disabled", label: "Disabled" }]}
+                                        onChange={status => setAccountDrafts(previous => ({ ...previous, [selectedAccount._id]: { ...accountDraft, status } }))} />
+                                    {decisionNote(selectedAccount._id, "Reason for change")}
+                                    <div className="admin-row-actions">
+                                        <Button className="admin-button" disabled={Boolean(busy)} onClick={() => clearDecision(selectedAccount._id)}>Cancel</Button>
+                                        <Button variant="primary" type="submit" className="admin-button" disabled={!accountChanges(selectedAccount) || !canDecide(selectedAccount._id)}>Save changes</Button>
+                                    </div>
+                                </form>}
+                        </section>
+                    </div>}
                     {!current.pending && !current.error && !visibleAccounts.length && <p className="admin-empty">No matching accounts.</p>}
                 </Card>}
 
@@ -395,7 +434,7 @@ export default function AdminDashboard() {
                         <h3>{showAction(action.action)}</h3>
                         <p className="admin-id">{action.admin?.username || action.adminId} · {action.targetUser?.username || action.targetUserId || action.details?.postId || action.reportId || "System"}</p>
                         {action.details?.decision && <span className="admin-chip">{showAction(action.details.decision)}</span>}
-                        {action.details?.resolution && <p className="admin-caption">{action.details.resolution}</p>}
+                        {(action.details?.resolution || action.details?.reason) && <p className="admin-caption">{action.details.resolution || action.details.reason}</p>}
                     </article>)}
                     {!current.pending && !current.error && !activity.data?.actions.length && <p className="admin-empty">No actions recorded yet.</p>}
                 </Card>}
