@@ -46,8 +46,8 @@ const Notification = define('Notification', 'notifications', { senderId: uuid(),
 const Interaction = define('Interaction', 'behavior_events', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
 // 3.5.2.11: photos and videos of a post, ordered by sortOrder.
 const MediaAttachment = sequelize.define('MediaAttachment', {
-    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
-    postId: uuid(),
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'attachment_id' },
+    postId: { ...uuid(), field: 'content_id' },
     url: { type: D.STRING(2048), allowNull: false },
     mediaType: { type: D.STRING(10), allowNull: false },
     sortOrder: { type: D.SMALLINT, allowNull: false },

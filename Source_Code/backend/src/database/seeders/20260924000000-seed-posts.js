@@ -132,9 +132,11 @@ module.exports = {
                 { transaction }
             );
             if (!postColumns.media_url) {
+                // Migration 20261217000500 renamed media_attachments.post_id to content_id.
+                const mediaKey = (await queryInterface.describeTable("media_attachments")).content_id ? "content_id" : "post_id";
                 await queryInterface.bulkInsert(
                     "media_attachments",
-                    demoPosts.map(post => ({ post_id: post.id, url: post.url, media_type: "PHOTO", sort_order: 0 })),
+                    demoPosts.map(post => ({ [mediaKey]: post.id, url: post.url, media_type: "PHOTO", sort_order: 0 })),
                     { transaction }
                 );
             }

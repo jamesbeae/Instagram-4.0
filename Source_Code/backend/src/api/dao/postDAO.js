@@ -12,7 +12,7 @@ const includes = exports.includes = [
     { model: MediaAttachment, as: 'attachments', attributes: ['id', 'url', 'mediaType', 'sortOrder'] },
 ];
 // Reels show Reels plus regular posts that contain a video attachment.
-const hasVideo = exports.hasVideo = literal(`EXISTS (SELECT 1 FROM media_attachments va WHERE va.post_id = "Post"."content_id" AND va.media_type = 'VIDEO')`);
+const hasVideo = exports.hasVideo = literal(`EXISTS (SELECT 1 FROM media_attachments va WHERE va.content_id = "Post"."content_id" AND va.media_type = 'VIDEO')`);
 exports.reelScope = { [Op.or]: [{ kind: 'REEL' }, { [Op.and]: [{ kind: 'POST' }, hasVideo] }] };
 exports.notDeleted = { status: { [Op.ne]: CONTENT_STATUS.DELETED } };
 
