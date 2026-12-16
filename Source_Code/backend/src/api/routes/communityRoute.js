@@ -15,6 +15,7 @@ const admin = [verifyJWT, requireRole('admin')];
 r.get('/groups', verifyJWT, relationship.list);
 r.get('/groups/eligible-members', verifyJWT, relationship.eligibleMembers);
 r.post('/groups', verifyJWT, relationship.create);
+r.put('/groups/:id', verifyJWT, relationship.save);
 r.patch('/groups/:id', verifyJWT, relationship.rename);
 r.post('/groups/:id/members', verifyJWT, relationship.addMember);
 r.delete('/groups/:id/members/:userId', verifyJWT, relationship.removeMember);
