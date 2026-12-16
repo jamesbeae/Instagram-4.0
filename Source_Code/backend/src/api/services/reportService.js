@@ -67,7 +67,7 @@ exports.resolveReport = async (admin, reportId, action, resolution) => {
         }
         if (action === 'disable-user') {
             if (!report.targetUserId || report.targetUserId === admin.id) throw s.error(400, 'Invalid target account');
-            const user = await userDAO.findById(report.targetUserId, { transaction });
+            const user = await userDAO.findById(report.targetUserId, { transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
             previousValue = user.status;
             newValue = USER_STATUS.LOCKED;
             await user.update({ status: USER_STATUS.LOCKED, tokenVersion: user.tokenVersion + 1, refreshToken: null }, { transaction });
