@@ -85,11 +85,10 @@ const ReportResolution = sequelize.define('ReportResolution', {
 Report.hasOne(ReportResolution, { foreignKey: 'reportId', as: 'resolution' });
 ReportResolution.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 ReportResolution.belongsTo(User, { foreignKey: 'reviewerId', as: 'reviewer' });
-const PasswordReset = define('PasswordReset', 'password_resets', { userId: uuid(), tokenHash: D.STRING(64), expiresAt: D.DATE });
 const AdminAction = define('AdminAction', 'admin_actions', { adminId: uuid(), targetUserId: D.UUID, reportId: D.UUID, action: { type: D.STRING(40), allowNull: false }, details: { type: D.JSONB, allowNull: false, defaultValue: {} } });
 AdminAction.belongsTo(User, { foreignKey: 'adminId', as: 'admin' });
 AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 Group.hasMany(GroupMember, { foreignKey: 'groupId', as: 'members' });
 GroupMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-module.exports = { MediaAttachment, Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, PasswordReset, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };
+module.exports = { MediaAttachment, Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };

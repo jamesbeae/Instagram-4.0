@@ -7,7 +7,7 @@ const s = require("../services/socialService");
 
 const changePasswordSchema = Joi.object({ currentPassword: Joi.string().required(), newPassword: Joi.string().min(8).max(128).required() });
 const forgotSchema = Joi.object({ email: Joi.string().email().required() });
-const resetSchema = Joi.object({ token: Joi.string().hex().length(64).required(), password: Joi.string().min(8).max(128).required() });
+const resetSchema = Joi.object({ token: Joi.string().pattern(/^[\w-]+\.[\w-]+\.[\w-]+$/).max(1024).required(), password: Joi.string().min(8).max(128).required() });
 
 exports.changePassword = handle(req => {
     const { currentPassword, newPassword } = s.parse(changePasswordSchema, req.body);
