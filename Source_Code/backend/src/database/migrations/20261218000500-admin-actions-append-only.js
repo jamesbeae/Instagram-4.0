@@ -11,9 +11,15 @@ module.exports = {
                     RAISE EXCEPTION 'Admin actions are append-only and cannot be deleted' USING ERRCODE = 'restrict_violation';
                 END IF;
                 IF (to_jsonb(NEW) - links) IS DISTINCT FROM (to_jsonb(OLD) - links)
-                   OR (NEW.content_id IS DISTINCT FROM OLD.content_id AND NEW.content_id IS NOT NULL)
-                   OR (NEW.report_id IS DISTINCT FROM OLD.report_id AND NEW.report_id IS NOT NULL)
-                   OR (NEW.target_user_id IS DISTINCT FROM OLD.target_user_id AND NEW.target_user_id IS NOT NULL) THEN
+                   OR (NEW.content_id IS DISTINCT FROM OLD.content_id AND (
+                       pg_trigger_depth() = 1 OR NEW.content_id IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM content WHERE content_id = OLD.content_id)))
+                   OR (NEW.report_id IS DISTINCT FROM OLD.report_id AND (
+                       pg_trigger_depth() = 1 OR NEW.report_id IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM violation_reports WHERE report_id = OLD.report_id)))
+                   OR (NEW.target_user_id IS DISTINCT FROM OLD.target_user_id AND (
+                       pg_trigger_depth() = 1 OR NEW.target_user_id IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM users WHERE user_id = OLD.target_user_id))) THEN
                     RAISE EXCEPTION 'Admin actions are append-only and cannot be edited' USING ERRCODE = 'restrict_violation';
                 END IF;
                 RETURN NEW;
