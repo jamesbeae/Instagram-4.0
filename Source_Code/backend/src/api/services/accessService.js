@@ -14,7 +14,6 @@ exports.visibleWhere = (userId) => {
     if (userId) {
         const uid = sequelize.escape(id(userId));
         scope.push({ userId });
-        scope.push({ [Op.and]: [{ visibility: 'followers' }, literal('EXISTS (SELECT 1 FROM follows f WHERE f.followed_user_id="Post"."author_id" AND f.follower_id=' + uid + ')')] });
         scope.push({ [Op.and]: [{ visibility: 'group' }, literal('EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id="Post"."group_id" AND gm.user_id=' + uid + ')')] });
     }
     // Disabled accounts must not leak content through public feeds, search, or recommendations.
@@ -34,10 +33,9 @@ exports.canView = async (post, userId) => {
         return true;
     }
     if (post.visibility === 'public') return true;
+    // UC-11: anything else is limited to a group; following the author does not grant access.
     if (!userId)
         return false;
-    if (post.visibility === 'followers')
-        return !!await followDAO.find(userId, post.userId);
     return !!await groupDAO.isMember(post.groupId, userId);
 };
 exports.assertView = async (post, userId) => {

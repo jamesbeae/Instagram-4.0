@@ -6,7 +6,7 @@ export type Post = {
     _id: string;
     isSaved?: boolean;
     kind?: "POST" | "STORY" | "REEL";
-    visibility?: "public" | "followers" | "group";
+    visibility?: "public" | "group";
     groupId?: string | null;
     caption: string;
     createdAt?: Date;

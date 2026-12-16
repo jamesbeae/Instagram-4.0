@@ -22,7 +22,7 @@ test('ALS export is clean JSON and excludes hidden and non-public likes', {timeo
         const user='22222222-2222-4222-8222-222222222222';
         const posts=['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3'];
         for(const post of posts)await client.query('INSERT INTO content_likes(user_id,content_id) VALUES($1,$2)',[user,post]);
-        await client.query("UPDATE content SET visibility='followers' WHERE content_id=$1",[posts[1]]);
+        await client.query("WITH g AS (INSERT INTO relationship_groups(owner_id,name) SELECT author_id,'Close friends' FROM content WHERE content_id=$1 RETURNING group_id) UPDATE content SET visibility='group',group_id=(SELECT group_id FROM g) WHERE content_id=$1",[posts[1]]);
         await client.query("UPDATE content SET status='restricted' WHERE content_id=$1",[posts[2]]);
         const output=runExport();assert.equal(output.status,0,output.stderr);
         assert.deepEqual(JSON.parse(output.stdout),[{userId:user,postId:posts[0]}]);

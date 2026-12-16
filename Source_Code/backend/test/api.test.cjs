@@ -83,8 +83,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const reader = readerSession.accessToken, authorToken = authorSession.accessToken;
             assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
             const published = [];
-            for (const visibility of ['public', 'followers']) {
-                const created = await request('POST', '/post/create-post', { content: 'Following ' + visibility, mediaUrl: 'https://example.test/photo.png', visibility }, authorToken);
+            for (const content of ['Following first', 'Following second']) {
+                const created = await request('POST', '/post/create-post', { content, mediaUrl: 'https://example.test/photo.png', visibility: 'public' }, authorToken);
                 assert.equal(created.status, 201); published.push(created.data.post._id);
             }
             const group = (await request('POST', '/groups', { name: 'Private following test' }, authorToken)).data.group;
