@@ -71,7 +71,8 @@ Comment.belongsTo(Comment, { foreignKey: 'parentCommentId', as: 'parentComment' 
 Like.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
-const Group = define('Group', 'relationship_groups', { ownerId: uuid(), name: D.STRING(100) });
+// 3.5.2.7: relation lists are keyed by group_id.
+const Group = define('Group', 'relationship_groups', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'group_id' }, ownerId: uuid(), name: D.STRING(100) });
 // 3.5.2.13: joined_at records when the account was added to the list.
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid(), createdAt: { type: D.DATE, field: 'joined_at' } });
 const Report = define('Report', 'violation_reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
