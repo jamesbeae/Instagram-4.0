@@ -5,6 +5,10 @@ module.exports = {
         const contentTable = await queryInterface.tableExists('content') ? 'content' : 'posts';
         const postColumns = await queryInterface.describeTable(contentTable);
         // 20261216000000 changed the status values to English; accept both spellings.
+        // 20261217000100 renamed content.id, user_id and content to content_id, author_id and text.
+        const postKey = postColumns.content_id ? 'content_id' : 'id';
+        const postAuthor = postColumns.author_id ? 'author_id' : 'user_id';
+        const postText = postColumns.text ? 'text' : 'content';
         const hiddenPost = postColumns.status ? "post.status NOT IN ('HOAT_DONG', 'active')" : 'post.hidden = true';
         // 20261216000500 renamed reports to violation_reports.
         const reportTable = await queryInterface.tableExists('violation_reports') ? 'violation_reports' : 'reports';
@@ -20,13 +24,13 @@ module.exports = {
                 )
                 SELECT
                     gen_random_uuid(),
-                    COALESCE(review.admin_id, post.user_id),
-                    post.user_id,
-                    post.id,
+                    COALESCE(review.admin_id, post.${postAuthor}),
+                    post.${postAuthor},
+                    post.${postKey},
                     'CONTENT_MODERATED',
                     'Your post'
-                        || CASE WHEN NULLIF(BTRIM(post.content), '') IS NULL THEN ''
-                                ELSE ' “' || LEFT(BTRIM(post.content), 120) || '”' END
+                        || CASE WHEN NULLIF(BTRIM(post.${postText}), '') IS NULL THEN ''
+                                ELSE ' “' || LEFT(BTRIM(post.${postText}), 120) || '”' END
                         || ' was hidden after review'
                         || CASE WHEN NULLIF(review.details->>'resolution', '') IS NULL THEN '.'
                                 ELSE ': ' || (review.details->>'resolution') END,
@@ -41,7 +45,7 @@ module.exports = {
                     WHERE ${hidePostReport} AND post_id IS NOT NULL
                     ORDER BY post_id, updated_at DESC, id DESC
                 ) AS report
-                JOIN ${contentTable} AS post ON post.id = report.post_id
+                JOIN ${contentTable} AS post ON post.${postKey} = report.post_id
                 LEFT JOIN LATERAL (
                     SELECT admin_id, details, created_at
                     FROM admin_actions
@@ -52,8 +56,8 @@ module.exports = {
                 WHERE ${hiddenPost}
                     AND NOT EXISTS (
                         SELECT 1 FROM notifications AS existing
-                        WHERE existing.receiver_id = post.user_id
-                            AND existing.post_id = post.id
+                        WHERE existing.receiver_id = post.${postAuthor}
+                            AND existing.post_id = post.${postKey}
                             AND existing.type = 'CONTENT_MODERATED'
                     )
             `, { transaction });

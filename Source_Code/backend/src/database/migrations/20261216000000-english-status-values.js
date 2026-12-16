@@ -13,7 +13,7 @@ const invert = map => Object.fromEntries(Object.entries(map).map(([a, b]) => [b,
 const caseOf = (column, map) => `CASE ${column} ${Object.entries(map).map(([from, to]) => `WHEN '${from}' THEN '${to}'`).join(' ')} ELSE ${column} END`;
 const list = values => values.map(v => `'${v}'`).join(', ');
 
-const schema = (m, user, post, report, t, r) => `
+const schema = (m, user, post, report, t, r, c) => `
     -- Fire the deferred triggers row by row: ALTER TABLE refuses to run while trigger events are pending.
     SET CONSTRAINTS ALL IMMEDIATE;
     ALTER TABLE users DROP CONSTRAINT users_status_check;
@@ -90,7 +90,7 @@ const schema = (m, user, post, report, t, r) => `
         ADD CONSTRAINT messages_delivery_status_check CHECK (delivery_status IN (${list(Object.values(m.delivery))}));
 
     CREATE INDEX users_active_admins ON users (role) WHERE role = 'ADMIN' AND status = '${user.ACTIVE}';
-    CREATE INDEX ${t}_status_feed ON ${t} (kind, created_at DESC, id DESC) WHERE status = '${post.ACTIVE}';
+    CREATE INDEX ${t}_status_feed ON ${t} (${c.type}, ${c.published} DESC, ${c.id} DESC) WHERE status = '${post.ACTIVE}';
     CREATE UNIQUE INDEX ${r}_one_open_post_report_per_reporter
         ON ${r} (reporter_id, post_id) WHERE status = '${report.PENDING}' AND post_id IS NOT NULL;
     CREATE UNIQUE INDEX ${r}_one_open_user_report_per_reporter
@@ -106,8 +106,14 @@ const back = Object.fromEntries(Object.entries(MAPS).map(([k, v]) => [k, invert(
 const run = (queryInterface, m, names) => queryInterface.sequelize.transaction(async transaction => {
     const [[{ renamed, reportsRenamed }]] = await queryInterface.sequelize.query(
         "SELECT to_regclass('public.content') IS NOT NULL AS renamed, to_regclass('public.violation_reports') IS NOT NULL AS \"reportsRenamed\"", { transaction });
-    await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, renamed ? 'content' : 'posts',
-        reportsRenamed ? 'violation_reports' : 'reports'), { transaction });
+    const t = renamed ? 'content' : 'posts';
+    // 20261217000100 renamed the content columns that the feed index covers.
+    const columns = await queryInterface.describeTable(t, { transaction });
+    const c = columns.content_id
+        ? { id: 'content_id', type: 'content_type', published: 'published_at' }
+        : { id: 'id', type: 'kind', published: 'created_at' };
+    await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, t,
+        reportsRenamed ? 'violation_reports' : 'reports', c), { transaction });
 });
 
 module.exports = {
