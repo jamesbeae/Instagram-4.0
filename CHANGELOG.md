@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.15 - 2026-12-16
+
+- Cá nhân hóa For You theo lịch sử LIKE, kể cả sau khi bỏ thích.
+- Tạo và lưu nhóm cùng thành viên, bảo toàn danh sách khi nhiều yêu cầu lưu đồng thời.
+- Bổ sung API xem và đổi quyền xem của tác giả bài viết.
+
 ## 0.1.14 - 2026-12-16
 
 - Bảo toàn liên kết nhật ký quản trị và giữ người duyệt chưa rõ trên report cũ.
