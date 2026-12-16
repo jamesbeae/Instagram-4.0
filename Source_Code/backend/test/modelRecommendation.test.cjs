@@ -74,7 +74,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         client = new Client({ connectionString: serverUrl.href });
         await client.connect();
         const user = async name => (await client.query(
-            `INSERT INTO users (username,email,full_name,created_at,updated_at) VALUES ($1,$2,$1,now(),now()) RETURNING id`,
+            `INSERT INTO users (username,email,full_name,created_at,updated_at) VALUES ($1,$2,$1,now(),now()) RETURNING user_id AS id`,
             [name, `${name}@example.com`],
         )).rows[0].id;
         const viewer = await user('feed-viewer'), liker = await user('known-liker'), author = await user('feed-author');
