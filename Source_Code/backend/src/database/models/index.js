@@ -47,7 +47,8 @@ const Message = define('Message', 'messages', { id: { type: D.UUID, defaultValue
 Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
 // 3.5.2.16: column names follow the report; the attributes keep the names the API already uses.
 const Notification = define('Notification', 'notifications', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'notification_id' }, senderId: { ...uuid(), field: 'related_user_id' }, receiverId: { ...uuid(), field: 'recipient_id' }, postId: { type: D.UUID, field: 'content_id' }, conversationId: { type: D.UUID }, type: { type: D.STRING(20), field: 'notification_type' }, content: { type: D.TEXT, field: 'text' }, read: { type: D.BOOLEAN, defaultValue: false }, deduplicationKey: D.STRING(160) });
-const Interaction = define('Interaction', 'behavior_events', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
+// 3.5.2.9: column names follow the report; the attributes keep the names the API already uses.
+const Interaction = define('Interaction', 'behavior_events', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'event_id' }, createdAt: { type: D.DATE, field: 'occurred_at' }, userId: { ...uuid(), field: 'actor_id' }, postId: { type: D.UUID, field: 'content_id' }, targetUserId: { type: D.UUID }, type: { type: D.STRING(20), field: 'event_type' }, requestId: requestId() });
 // 3.5.2.11: photos and videos of a post, ordered by sortOrder.
 const MediaAttachment = sequelize.define('MediaAttachment', {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'attachment_id' },
