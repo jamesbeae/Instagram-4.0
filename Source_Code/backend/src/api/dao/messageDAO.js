@@ -18,10 +18,10 @@ exports.markReadUpTo = (conversationId, readerId, createdAt) => Message.update({
 exports.history = (conversationId, { page = 1, limit = 50, before = null }) => sequelize.query(`
     SELECT * FROM messages
     WHERE conversation_id = $conversationId
-      AND ($before::uuid IS NULL OR (created_at, id) < (
-          SELECT created_at, id FROM messages WHERE id = $before AND conversation_id = $conversationId
+      AND ($before::uuid IS NULL OR (sent_at, message_id) < (
+          SELECT sent_at, message_id FROM messages WHERE message_id = $before AND conversation_id = $conversationId
       ))
-    ORDER BY created_at DESC, id DESC
+    ORDER BY sent_at DESC, message_id DESC
     LIMIT $limit OFFSET $offset
 `, {
     bind: { conversationId, before, limit, offset: before ? 0 : (page - 1) * limit },

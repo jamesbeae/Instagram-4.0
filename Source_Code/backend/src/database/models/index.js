@@ -40,7 +40,8 @@ const ConversationMember = sequelize.define('ConversationMember', {
 }, { tableName: 'conversation_members', underscored: true, timestamps: false });
 Conversation.hasMany(ConversationMember, { foreignKey: 'conversationId', as: 'members' });
 ConversationMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'sent' }, requestId: requestId() });
+// 3.5.2.17: column names follow the report; the attributes keep the names the API already uses.
+const Message = define('Message', 'messages', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'message_id' }, createdAt: { type: D.DATE, field: 'sent_at' }, conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false, field: 'text' }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'sent' }, requestId: requestId() });
 Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
 // 3.5.2.16: column names follow the report; the attributes keep the names the API already uses.
 const Notification = define('Notification', 'notifications', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'notification_id' }, senderId: { ...uuid(), field: 'related_user_id' }, receiverId: { ...uuid(), field: 'recipient_id' }, postId: { type: D.UUID, field: 'content_id' }, conversationId: { type: D.UUID }, type: { type: D.STRING(20), field: 'notification_type' }, content: { type: D.TEXT, field: 'text' }, read: { type: D.BOOLEAN, defaultValue: false }, deduplicationKey: D.STRING(160) });

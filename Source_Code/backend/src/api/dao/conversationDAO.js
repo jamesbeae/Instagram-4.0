@@ -39,10 +39,10 @@ exports.inboxOf = userId => sequelize.query(`
     JOIN conversation_members other ON other.conversation_id = mine.conversation_id AND other.user_id <> mine.user_id
     JOIN users u ON u.user_id = other.user_id
     JOIN LATERAL (
-        SELECT m.contents, m.sender_id, m.created_at
+        SELECT m.text AS contents, m.sender_id, m.sent_at AS created_at
         FROM messages m
         WHERE m.conversation_id = mine.conversation_id
-        ORDER BY m.created_at DESC, m.id DESC
+        ORDER BY m.sent_at DESC, m.message_id DESC
         LIMIT 1
     ) last_message ON true
     WHERE mine.user_id = $userId
