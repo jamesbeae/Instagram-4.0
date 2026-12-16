@@ -724,6 +724,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const reel = await request('POST', '/post/create-post', { kind: 'REEL', content: 'Analytics reel', photoVideoList: [{ type: 'VIDEO', url: 'https://example.test/reel.webm' }] }, v);
             const story = await request('POST', '/post/create-post', { kind: 'STORY', content: 'Analytics story', mediaUrl: 'https://example.test/story.png' }, v);
             assert.equal(reel.status, 201); assert.equal(story.status, 201);
+            // 3.6.7: the profile lists stories in their own tab; a guest, who cannot follow, sees none.
+            assert((await request('GET', '/user/get-profile?_id=' + viewerId, null, v)).data.profile.stories.some(item => item._id === story.data.post._id));
+            assert.deepEqual((await request('GET', '/user/get-profile?_id=' + viewerId)).data.profile.stories, []);
             assert.equal((await request('POST', '/post/' + reel.data.post._id + '/interaction', { type: 'VIEW' }, o)).status, 201);
             const reelAnalytics = await request('GET', '/creator/analytics?kind=REEL', null, v);
             assert.equal(reelAnalytics.status, 200);

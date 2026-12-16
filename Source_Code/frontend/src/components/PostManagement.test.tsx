@@ -20,16 +20,16 @@ const post: Post = {
     comments: [],
 };
 
-const mount = () => render(
+const mount = (item = post) => render(
     <Provider store={configureStore({
         reducer: {
             authSlice: () => ({ userInfo: { _id: 'owner-id' } }),
             postsListSlice: postsListSlice.reducer,
             postDetailModalSlice: postDetailModalSlice.reducer,
         },
-        preloadedState: { postsListSlice: [post] },
+        preloadedState: { postsListSlice: [item] },
     })}>
-        <PostManagement post={post} />
+        <PostManagement post={item} />
     </Provider>,
 );
 
@@ -96,5 +96,18 @@ describe('Post options', () => {
         await waitFor(() => expect(options).toHaveFocus());
         expect(http.patch).toHaveBeenCalledWith('/post/post-id', { content: 'Updated caption', visibility: 'public', groupId: null });
         expect(screen.queryByRole('textbox', { name: 'Edit caption' })).not.toBeInTheDocument();
+    });
+
+    it.each(['STORY', 'REEL'] as const)('changes the audience of a captionless %s without submitting text', async kind => {
+        const item: Post = { ...post, kind, caption: '', visibility: 'group', groupId: 'old-group' };
+        http.patch.mockResolvedValue({ data: { post: { ...item, visibility: 'public', groupId: null } } });
+        mount(item);
+        fireEvent.click(screen.getByRole('button', { name: 'Post options' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit post' }));
+        const save = screen.getByRole('button', { name: 'Save changes' });
+        expect(save).toBeDisabled();
+        fireEvent.change(screen.getByRole('combobox', { name: 'Who can see this post?' }), { target: { value: 'public' } });
+        fireEvent.click(save);
+        await waitFor(() => expect(http.patch).toHaveBeenCalledWith('/post/post-id', { visibility: 'public', groupId: null }));
     });
 });
