@@ -1,31 +1,30 @@
-// Report UC-11 / 3.5.3: content is either public or limited to one of the author's groups; there is no
-// "followers only" scope. So that no existing post becomes visible to more people, each author who still
-// has followers-only content gets a group named "Người theo dõi" holding their current followers, and that
-// content is limited to it. The down migration only allows the old value again; the content stays in the
-// group.
-const GROUP_NAME = 'Người theo dõi';
-
+// New content can be public or shared with a group. Keep legacy follower
+// audiences dynamic so following changes continue to affect access.
 module.exports = {
     async up(queryInterface) {
         await queryInterface.sequelize.transaction(transaction => queryInterface.sequelize.query(`
-            CREATE TEMP TABLE followers_groups ON COMMIT DROP AS
-                SELECT author_id, gen_random_uuid() AS group_id
-                  FROM content WHERE visibility = 'followers' GROUP BY author_id;
-            INSERT INTO relationship_groups (group_id, owner_id, name)
-                SELECT group_id, author_id, '${GROUP_NAME}' FROM followers_groups;
-            INSERT INTO group_members (group_id, user_id)
-                SELECT g.group_id, f.follower_id FROM followers_groups g JOIN follows f ON f.followed_user_id = g.author_id;
-            UPDATE content c SET visibility = 'group', group_id = g.group_id
-              FROM followers_groups g WHERE c.author_id = g.author_id AND c.visibility = 'followers';
-            ALTER TABLE content DROP CONSTRAINT content_visibility_check,
-                ADD CONSTRAINT content_visibility_check CHECK (visibility IN ('public', 'group'));
+            CREATE FUNCTION keep_followers_visibility_legacy() RETURNS trigger AS $$
+            BEGIN
+                IF TG_OP = 'INSERT' THEN
+                    RAISE EXCEPTION 'Followers visibility is only available on legacy content'
+                        USING ERRCODE = 'check_violation';
+                ELSIF OLD.visibility <> 'followers' OR OLD.author_id IS DISTINCT FROM NEW.author_id THEN
+                    RAISE EXCEPTION 'Followers visibility is only available on legacy content'
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END $$ LANGUAGE plpgsql;
+            CREATE TRIGGER content_followers_visibility_legacy
+                BEFORE INSERT OR UPDATE OF visibility, author_id ON content
+                FOR EACH ROW WHEN (NEW.visibility = 'followers')
+                EXECUTE FUNCTION keep_followers_visibility_legacy();
         `, { transaction }));
     },
 
     async down(queryInterface) {
-        await queryInterface.sequelize.query(`
-            ALTER TABLE content DROP CONSTRAINT content_visibility_check,
-                ADD CONSTRAINT content_visibility_check CHECK (visibility IN ('public', 'followers', 'group'));
-        `);
+        await queryInterface.sequelize.transaction(transaction => queryInterface.sequelize.query(`
+            DROP TRIGGER content_followers_visibility_legacy ON content;
+            DROP FUNCTION keep_followers_visibility_legacy();
+        `, { transaction }));
     },
 };
