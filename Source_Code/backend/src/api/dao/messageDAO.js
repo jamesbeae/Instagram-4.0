@@ -12,7 +12,7 @@ exports.findReceived = (id, readerId) => Message.findOne({
     include: [{ model: Conversation, as: 'conversation', required: true, attributes: ['id'],
         include: [{ model: ConversationMember, as: 'members', required: true, where: { userId: readerId }, attributes: [] }] }],
 });
-exports.markReadUpTo = (conversationId, readerId, createdAt) => Message.update({ readAt: new Date(), deliveryStatus: 'DA_XEM' }, {
+exports.markReadUpTo = (conversationId, readerId, createdAt) => Message.update({ readAt: new Date(), deliveryStatus: 'seen' }, {
     where: { conversationId, senderId: { [Op.ne]: readerId }, readAt: null, createdAt: { [Op.lte]: createdAt } },
 });
 exports.history = (conversationId, { page = 1, limit = 50, before = null }) => sequelize.query(`

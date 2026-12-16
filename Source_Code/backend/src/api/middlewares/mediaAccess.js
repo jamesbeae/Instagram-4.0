@@ -26,7 +26,7 @@ module.exports = async (req, res, next) => {
             }
             else if (req.cookies.jwt) {
                 const decoded = jwt.verify(req.cookies.jwt, process.env.REFRESH_TOKEN_CODE);
-                const user = await userDAO.findOne({ where: { id: decoded.userInfo.id, refreshToken: req.cookies.jwt, status: 'HOAT_DONG' } });
+                const user = await userDAO.findOne({ where: { id: decoded.userInfo.id, refreshToken: req.cookies.jwt, status: 'active' } });
                 if (user) {
                     userId = user.id;
                     isAdmin = user.role === ROLES.ADMIN;

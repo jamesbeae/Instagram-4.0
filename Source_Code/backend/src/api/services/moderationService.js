@@ -6,7 +6,7 @@ const auditDAO = require('../dao/adminAuditDAO');
 const s = require('./socialService');
 const { CONTENT_STATUS } = require('../helpers/statusHelper');
 
-// Content its author deleted (DA_XOA) is no longer moderated.
+// Content its author deleted (status 'deleted') is no longer moderated.
 exports.listContent = async ({ q, kind, status, page, limit }) => {
     const where = { ...postDAO.notDeleted };
     if (kind !== 'all') where.kind = kind;
