@@ -168,7 +168,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 // The retried comment and the concurrent-retry comment, each stored once.
                 assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 2);
                 assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
-                assert((await row('SELECT count(*)::int AS n FROM interactions WHERE post_id=$1')).n >= 2);
+                assert((await row('SELECT count(*)::int AS n FROM behavior_events WHERE post_id=$1')).n >= 2);
             } finally { await historyClient.end(); }
         }
         assert.equal((await request('POST', '/post/' + post._id + '/save', null, v)).status, 200);
