@@ -487,6 +487,25 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.likes.length, 0);
             assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.isSaved, false);
         });
+        // 3.3.5 / 3.5.4: the For you history is the LIKE events in behavior_events, including likes undone later.
+        // With three liked posts the feed asks the recommendation service, which is not running here, and so
+        // reports a fallback; with no history it would serve newest-public without trying the service.
+        await t.test('For you history keeps posts that were liked and then unliked', async () => {
+            const email = 'history_viewer@example.com';
+            assert.equal((await request('POST', '/auth/register', { email, fullName: 'History Viewer', username: 'history_viewer', password: 'History123', confirmPassword: 'History123' })).status, 201);
+            const reader = (await request('POST', '/auth/login', { email, password: 'History123' })).data.accessToken;
+            const fresh = await request('GET', '/post/recommended', null, reader);
+            assert.equal(fresh.data.algorithm, 'newest-public');
+            assert.equal(fresh.data.fallback, undefined);
+            for (let i = 0; i < 3; i++) {
+                const item = (await request('POST', '/post/create-post', { content: 'History post ' + i, mediaUrl: 'https://example.test/photo.png' }, o)).data.post;
+                assert.equal((await request('POST', '/like/create-like-post', { postId: item._id }, reader)).status, 201);
+                assert.equal((await request('DELETE', '/like/delete-like-post', { postId: item._id }, reader)).status, 200);
+            }
+            const feed = await request('GET', '/post/recommended', null, reader);
+            assert.equal(feed.status, 200);
+            assert.equal(feed.data.fallback, true);
+        });
         // 3.5.2.9: each event records the screen named in X-Event-Source; missing or unknown values become OTHER.
         await t.test('behaviour events record the screen they come from', async () => {
             const send = (method, source) => fetch(api + '/post/' + post._id + '/save', { method, headers: { Authorization: 'Bearer ' + v, ...(source ? { 'X-Event-Source': source } : {}) } });
