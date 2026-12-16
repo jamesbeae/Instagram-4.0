@@ -40,6 +40,9 @@ module.exports = {
             if (!userRole) throw new Error("User role is missing. Run the migrations first.");
             roleColumns = { role_id: userRole.id };
         }
+        // users.id and users.avatar became user_id and avatar_url in migration 20261217000000.
+        const userKey = userColumns.user_id ? "user_id" : "id";
+        const avatarKey = userColumns.avatar_url ? "avatar_url" : "avatar";
         // The table was named posts before migration 20261215000003.
         const contentTable = await queryInterface.tableExists("content") ? "content" : "posts";
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
@@ -56,7 +59,7 @@ module.exports = {
                 "users",
                 {
                     [Op.or]: [
-                        { id: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
+                        { [userKey]: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
                         {
                             username: {
                                 [Op.in]: DEMO_USERS.map(
@@ -76,8 +79,10 @@ module.exports = {
 
             await queryInterface.bulkInsert(
                 "users",
-                DEMO_USERS.map((user) => ({
+                DEMO_USERS.map(({ id, avatar, ...user }) => ({
                     ...user,
+                    [userKey]: id,
+                    [avatarKey]: avatar,
                     password_hash: passwordHash,
                     ...roleColumns,
                     created_at: now,
@@ -136,6 +141,7 @@ module.exports = {
     },
 
     async down(queryInterface) {
+        const userKey = (await queryInterface.describeTable("users")).user_id ? "user_id" : "id";
         const transaction = await queryInterface.sequelize.transaction();
         try {
             await queryInterface.bulkDelete(
@@ -145,7 +151,7 @@ module.exports = {
             );
             await queryInterface.bulkDelete(
                 "users",
-                { id: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
+                { [userKey]: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
                 { transaction }
             );
             await transaction.commit();

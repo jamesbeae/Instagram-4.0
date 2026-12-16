@@ -89,9 +89,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual([...new Set(seen)].sort(), [...published].sort());
             const dbClient = new Client({ connectionString: source.href }); await dbClient.connect();
             try {
-                await dbClient.query("UPDATE users SET status='locked' WHERE id=$1", [authorSession.userInfo._id]);
+                await dbClient.query("UPDATE users SET status='locked' WHERE user_id=$1", [authorSession.userInfo._id]);
                 assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
-            } finally { await dbClient.query("UPDATE users SET status='active' WHERE id=$1", [authorSession.userInfo._id]); await dbClient.end(); }
+            } finally { await dbClient.query("UPDATE users SET status='active' WHERE user_id=$1", [authorSession.userInfo._id]); await dbClient.end(); }
             assert.equal((await request('POST', '/user/delete-follow', { userId: authorSession.userInfo._id }, reader)).status, 200);
             assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
         });
@@ -278,13 +278,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('typing rejects revoked and disabled socket sessions', async () => {
             const dbClient = new Client({ connectionString: source.href });
             await dbClient.connect();
-            const { rows: [original] } = await dbClient.query("SELECT token_version, status <> 'active' AS disabled FROM users WHERE id=$1", [viewerId]);
+            const { rows: [original] } = await dbClient.query("SELECT token_version, status <> 'active' AS disabled FROM users WHERE user_id=$1", [viewerId]);
             try {
                 for (const [version, disabled] of [
                     [original.token_version + 1, false],
                     [original.token_version, true],
                 ]) {
-                    await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'locked' ELSE 'active' END WHERE id=$3", [version, disabled, viewerId]);
+                    await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'locked' ELSE 'active' END WHERE user_id=$3", [version, disabled, viewerId]);
                     const received = [];
                     const listener = event => received.push(event);
                     socket2.on('messageTyping', listener);
@@ -298,7 +298,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                     }
                 }
             } finally {
-                await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'locked' ELSE 'active' END WHERE id=$3", [original.token_version, original.disabled, viewerId]);
+                await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'locked' ELSE 'active' END WHERE user_id=$3", [original.token_version, original.disabled, viewerId]);
                 await dbClient.end();
             }
         });
@@ -660,7 +660,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/reports/' + report.data.report.id, { action: 'hide-post' }, v)).status, 403);
             const testClient = new Client({ connectionString: source.href });
             await testClient.connect();
-            await testClient.query("UPDATE users SET role='ADMIN' WHERE id=$1", [ownerId]);
+            await testClient.query("UPDATE users SET role='ADMIN' WHERE user_id=$1", [ownerId]);
             // 2.2.2 / 3.5.3: the database refuses to remove the last active administrator.
             const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND status='active'")).rows[0].n;
             const adminsBefore = await activeAdmins();
@@ -669,8 +669,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 await assert.rejects(testClient.query(change), /At least one active administrator/);
                 assert.equal(await activeAdmins(), adminsBefore);
             }
-            await assert.rejects(testClient.query("UPDATE users SET role='OWNER' WHERE id=$1", [ownerId]), /users_role_check/);
-            assert.equal((await testClient.query('SELECT role FROM users WHERE id=$1', [ownerId])).rows[0].role, 'ADMIN');
+            await assert.rejects(testClient.query("UPDATE users SET role='OWNER' WHERE user_id=$1", [ownerId]), /users_role_check/);
+            assert.equal((await testClient.query('SELECT role FROM users WHERE user_id=$1', [ownerId])).rows[0].role, 'ADMIN');
             await testClient.end();
             assert.equal((await request('GET', '/admin/reports', null, o)).status, 200);
             const disabledTarget = (await request('POST', '/auth/register', { email: 'disabled@example.com', fullName: 'Disabled User', username: 'disabled_user', password: 'Disabled123', confirmPassword: 'Disabled123' })).data.data;
