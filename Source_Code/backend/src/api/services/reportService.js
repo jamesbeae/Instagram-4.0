@@ -8,7 +8,7 @@ const s = require('./socialService');
 const notifications = require('./notificationService');
 const { USER_STATUS, CONTENT_STATUS, REPORT_STATUS, REPORT_DECISIONS } = require('../helpers/statusHelper');
 
-exports.createReport = async (reporterId, { postId, targetUserId, reason, requestId }) => {
+exports.createReport = async (reporterId, { postId, targetUserId, reason, description, requestId }) => {
     if (requestId) {
         const retried = await reportDAO.findByRequest(reporterId, requestId);
         if (retried) return { status: 200, duplicate: true, report: retried };
@@ -22,7 +22,7 @@ exports.createReport = async (reporterId, { postId, targetUserId, reason, reques
     if (existing) return { status: 200, duplicate: true, report: existing };
     try {
         const { report, notification } = await postDAO.transaction(async transaction => ({
-            report: await reportDAO.create({ postId, targetUserId, reason, requestId, reporterId }, transaction),
+            report: await reportDAO.create({ postId, targetUserId, reason, description: description || null, requestId, reporterId }, transaction),
             notification: await notifications.notifySystem({
                 senderId: reporterId, receiverId: reporterId, type: 'REPORT_SUBMITTED', postId: postId || null,
                 content: 'Your report was submitted and is awaiting review.',

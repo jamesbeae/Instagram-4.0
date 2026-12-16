@@ -22,7 +22,7 @@ it("opens reported content, pages through filtered results and retains filters a
             openReports: 1, resolvedReports: 0, follows: 2, likes: 5, comments: 4, saves: 1,
             behaviorEvents: 130,
         } };
-        if (endpoint === "/admin/reports") return { data: { reports: [{ id: "report-1", postId: post._id, status: "CHO_XU_LY", reason: "Reported for review", createdAt: "2026-11-25T00:00:00Z" }] } };
+        if (endpoint === "/admin/reports") return { data: { reports: [{ id: "report-1", postId: post._id, status: "CHO_XU_LY", reason: "KHAC", description: "Reported for review", createdAt: "2026-11-25T00:00:00Z" }] } };
         if (endpoint === "/admin/content") return { data: { postsList: [post], pagination: { page: params.page, totalPages: 2, total: 2 } } };
         throw new Error("Unexpected API call");
     });
@@ -66,7 +66,7 @@ it("shows the stored conclusion of a resolved report without decision buttons", 
     http.get.mockImplementation(async endpoint => {
         if (endpoint === "/admin/stats") return { data: { openReports: 0, resolvedReports: 1 } };
         if (endpoint === "/admin/reports") return { data: { reports: [{
-            id: "report-2", targetUserId: "someone", status: "DA_XU_LY", reason: "Spam account", createdAt: "2026-11-25T00:00:00Z",
+            id: "report-2", targetUserId: "someone", status: "DA_XU_LY", reason: "SPAM", description: "Spam account", createdAt: "2026-11-25T00:00:00Z",
             resolution: { decision: "KHONG_VI_PHAM", actionTaken: "KHONG", resolutionReason: "Checked: not spam.", resolvedAt: "2026-11-26T00:00:00Z", reviewer: { username: "moderator" } },
         }] } };
         throw new Error("Unexpected API call");
@@ -79,5 +79,50 @@ it("shows the stored conclusion of a resolved report without decision buttons", 
     expect(await screen.findByText("Spam account")).toBeVisible();
     expect(screen.getByText("No violation")).toBeVisible();
     expect(screen.getByText("moderator: Checked: not spam.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Dismiss report" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save result" })).not.toBeInTheDocument();
+});
+
+it("concludes the selected report with a conclusion, a matching action and a note", async () => {
+    const reports = [
+        { id: "report-3", postId: "post-3", status: "CHO_XU_LY", reason: "SPAM", createdAt: "2026-12-12T00:00:00Z", reporter: { username: "minh" }, post: { content: "Buy now", user: { username: "seller" } } },
+        { id: "report-4", targetUserId: "user-4", status: "CHO_XU_LY", reason: "MAO_DANH", description: "Uses my photos", createdAt: "2026-12-11T00:00:00Z", reporter: { username: "lan" }, targetUser: { username: "fake.lan" } },
+    ];
+    http.get.mockImplementation(async endpoint => endpoint === "/admin/reports" ? { data: { reports: [...reports] } } : { data: { openReports: 2 } });
+    http.patch.mockImplementation(async url => { reports.find(item => url.endsWith(item.id))!.status = "DA_XU_LY"; return { data: {} }; });
+    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: { _id: "admin", username: "admin" } }) } });
+    render(<Provider store={store}><MemoryRouter><AdminDashboard /></MemoryRouter></Provider>);
+    await screen.findByRole("region", { name: "Key metrics" });
+    fireEvent.click(screen.getByRole("button", { name: "Reports" }));
+    const details = () => within(screen.getByRole("region", { name: "Report details" }));
+    expect(await screen.findByText("seller: Buy now")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: /Impersonation/ }));
+    for (const value of ["lan", "fake.lan", "Uses my photos"]) expect(details().getByText(value)).toBeVisible();
+    const save = () => details().getByRole("button", { name: "Save result" });
+    const conclude = (value: string) => fireEvent.change(details().getByRole("combobox", { name: "Conclusion" }), { target: { value } });
+    const action = () => details().getByRole("combobox", { name: "Action" });
+    fireEvent.change(details().getByLabelText("Resolution note"), { target: { value: "Verified impersonation" } });
+    expect(action()).toBeDisabled();
+    conclude("violation");
+    expect(save()).toBeDisabled();
+    expect(within(action()).queryByRole("option", { name: "Hide content" })).not.toBeInTheDocument();
+    fireEvent.click(details().getByRole("button", { name: "Cancel" }));
+    expect(details().getByLabelText("Resolution note")).toHaveValue("");
+    expect(http.patch).not.toHaveBeenCalled();
+
+    conclude("violation");
+    fireEvent.change(action(), { target: { value: "disable-user" } });
+    fireEvent.change(details().getByLabelText("Resolution note"), { target: { value: "Verified impersonation" } });
+    fireEvent.click(save());
+    expect(await screen.findByText("Reported account disabled.")).toBeVisible();
+    expect(http.patch).toHaveBeenCalledWith("/admin/reports/report-4", { action: "disable-user", resolution: "Verified impersonation" });
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Impersonation/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(details().getByText("seller: Buy now")).toBeVisible());
+    conclude("none");
+    expect(action()).toHaveValue("dismiss");
+    fireEvent.change(details().getByLabelText("Resolution note"), { target: { value: "Not spam at all" } });
+    await waitFor(() => expect(save()).toBeEnabled());
+    fireEvent.click(save());
+    await waitFor(() => expect(http.patch).toHaveBeenLastCalledWith("/admin/reports/report-3", { action: "dismiss", resolution: "Not spam at all" }));
 });
