@@ -1,4 +1,5 @@
 import PostManagement from '../../../components/PostManagement';
+import { audienceLabels } from '../../../components/PostCard/PostHeader';
 import type { Post } from '../../../models/Post';
 import ProfilePost from './ProfilePost';
 
@@ -10,7 +11,7 @@ export default function ProfilePostGrid({ posts, emptyMessage, manage = false }:
                 <div key={post._id} className="profile-post-item">
                     <ProfilePost post={post} />
                     <div className="profile-post-manage">
-                        <span className="profile-post-audience">{post.visibility === 'group' ? 'Nhóm' : 'Công khai'}</span>
+                        <span className="profile-post-audience">{audienceLabels[post.visibility ?? 'public'].label}</span>
                         <PostManagement post={post} />
                     </div>
                 </div>
