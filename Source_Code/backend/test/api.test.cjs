@@ -487,6 +487,25 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.likes.length, 0);
             assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.isSaved, false);
         });
+        // 3.3.5 / 3.5.4: the For you history is the LIKE events in behavior_events, including likes undone later.
+        // With three liked posts the feed asks the recommendation service, which is not running here, and so
+        // reports a fallback; with no history it would serve newest-public without trying the service.
+        await t.test('For you history keeps posts that were liked and then unliked', async () => {
+            const email = 'history_viewer@example.com';
+            assert.equal((await request('POST', '/auth/register', { email, fullName: 'History Viewer', username: 'history_viewer', password: 'History123', confirmPassword: 'History123' })).status, 201);
+            const reader = (await request('POST', '/auth/login', { email, password: 'History123' })).data.accessToken;
+            const fresh = await request('GET', '/post/recommended', null, reader);
+            assert.equal(fresh.data.algorithm, 'newest-public');
+            assert.equal(fresh.data.fallback, undefined);
+            for (let i = 0; i < 3; i++) {
+                const item = (await request('POST', '/post/create-post', { content: 'History post ' + i, mediaUrl: 'https://example.test/photo.png' }, o)).data.post;
+                assert.equal((await request('POST', '/like/create-like-post', { postId: item._id }, reader)).status, 201);
+                assert.equal((await request('DELETE', '/like/delete-like-post', { postId: item._id }, reader)).status, 200);
+            }
+            const feed = await request('GET', '/post/recommended', null, reader);
+            assert.equal(feed.status, 200);
+            assert.equal(feed.data.fallback, true);
+        });
         // 3.5.2.9: each event records the screen named in X-Event-Source; missing or unknown values become OTHER.
         await t.test('behaviour events record the screen they come from', async () => {
             const send = (method, source) => fetch(api + '/post/' + post._id + '/save', { method, headers: { Authorization: 'Bearer ' + v, ...(source ? { 'X-Event-Source': source } : {}) } });
@@ -509,6 +528,22 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/recommended', null, v)).data.postsList.some(p => p._id === privatePost._id), false);
             assert.equal((await request('GET', '/user/get-profile?_id=' + ownerId, null, v)).data.profile.posts.some(p => p._id === privatePost._id), false);
             assert.equal((await request('POST', '/like/create-like-post', { postId: privatePost._id }, v)).status, 404);
+            // 3.3.8: VisibilityController shows the author the current audience and their groups, then saves a new one.
+            const audienceUrl = '/post/' + privatePost._id + '/visibility';
+            const options = (await request('GET', audienceUrl, null, o)).data;
+            assert.deepEqual([options.visibility, options.groupId, options.options], ['group', group.id, ['public', 'group']]);
+            assert(options.groups.some(item => item.id === group.id && item.name === 'Friends'));
+            assert.equal((await request('GET', audienceUrl, null, v)).status, 403);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'public' }, v)).status, 403);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'group' }, o)).status, 400);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'followers' }, o)).status, 400);
+            const viewersList = (await request('POST', '/groups', { name: 'Viewer list' }, v)).data.group;
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'group', groupId: viewersList.id }, o)).status, 403);
+            await request('DELETE', '/groups/' + viewersList.id, null, v);
+            assert.deepEqual((await request('PATCH', audienceUrl, { visibility: 'public' }, o)).data, { status: 200, visibility: 'public', groupId: null });
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 200);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'group', groupId: group.id }, o)).data.groupId, group.id);
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 404);
             await request('POST', '/user/create-follow', { userId: viewerId }, o);
             await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, o);
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 200);
@@ -840,6 +875,43 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, o)).status, 400);
             await request('DELETE', '/post/' + shared._id, null, o);
             await request('DELETE', '/groups/' + group.id, null, o);
+            // UC-17 / 3.6.10: a list is created with its members in one request; nothing is saved if one is not allowed.
+            const before = (await request('GET', '/groups', null, o)).data.groups.length;
+            assert.equal((await request('POST', '/groups', { name: 'Not followed', memberIds: [viewerId] }, o)).status, 400);
+            assert.equal((await request('GET', '/groups', null, o)).data.groups.length, before);
+            await request('POST', '/user/create-follow', { userId: viewerId }, o);
+            const created = await request('POST', '/groups', { name: 'Created with members', memberIds: [viewerId, viewerId] }, o);
+            assert.equal(created.status, 201);
+            assert.deepEqual(created.data.group.members.map(member => member.userId), [viewerId]);
+            // Saving the edit form: the name and the whole member list change together.
+            await request('POST', '/user/delete-follow', { userId: viewerId }, o);
+            const kept = await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [viewerId] }, o);
+            assert.equal(kept.status, 200);
+            assert.deepEqual([kept.data.group.name, kept.data.group.members.length], ['Renamed list', 1]);
+            const emptied = await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [] }, o);
+            assert.equal(emptied.data.group.members.length, 0);
+            assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [viewerId] }, o)).status, 400);
+            assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Forged', memberIds: [] }, v)).status, 404);
+            const secondMember = await request('POST', '/auth/register', {
+                email: 'group_concurrency@example.com', fullName: 'Group Concurrency', username: 'group_concurrency',
+                password: 'Concurrency123', confirmPassword: 'Concurrency123',
+            });
+            assert.equal(secondMember.status, 201);
+            const memberIds = [viewerId, secondMember.data.data._id];
+            for (const userId of memberIds) {
+                assert.equal((await request('POST', '/user/create-follow', { userId }, o)).status, 200);
+            }
+            const saves = await Promise.all(memberIds.map(userId => request('PUT', '/groups/' + created.data.group.id,
+                { name: 'Renamed list', memberIds: [userId] }, o)));
+            for (const [index, saved] of saves.entries()) {
+                assert.equal(saved.status, 200);
+                assert.deepEqual(saved.data.group.members.map(member => member.userId), [memberIds[index]]);
+            }
+            const savedGroup = (await request('GET', '/groups', null, o)).data.groups.find(g => g.id === created.data.group.id);
+            assert.equal(savedGroup.members.length, 1);
+            assert(memberIds.includes(savedGroup.members[0].userId));
+            for (const userId of memberIds) await request('POST', '/user/delete-follow', { userId }, o);
+            await request('DELETE', '/groups/' + created.data.group.id, null, o);
         });
 
         await t.test('date filters, concurrent duplicate reports and audited moderation work', async () => {
