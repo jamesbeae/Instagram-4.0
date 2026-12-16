@@ -17,4 +17,9 @@ describe('PostHeader', () => {
         render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="group" />);
         expect(screen.getByLabelText('Chỉ nhóm được xem')).toHaveTextContent('Nhóm');
     });
+
+    it('labels an older followers-only post', () => {
+        render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="followers" />);
+        expect(screen.getByLabelText('Chỉ người theo dõi được xem')).toHaveTextContent('Người theo dõi');
+    });
 });
