@@ -5,8 +5,9 @@ const userDAO = require('../dao/userDAO');
 const postDAO = require('../dao/postDAO');
 const s = require('./socialService');
 
-const ownedGroup = async (ownerId, groupId) => {
-    const group = await groupDAO.findById(s.id(groupId));
+const ownedGroup = async (ownerId, groupId, transaction) => {
+    const id = s.id(groupId);
+    const group = transaction ? await groupDAO.lockById(id, transaction) : await groupDAO.findById(id);
     if (!group || group.ownerId !== ownerId) throw s.error(404, 'List not found');
     return group;
 };
@@ -41,15 +42,17 @@ exports.create = async (ownerId, name, memberIds = []) => {
 // UC-17 2.1 / 3.6.10 "Lưu thay đổi": the name and the full member list are saved together. Members kept in
 // the list stay even if the owner no longer follows them; only members added now must be followed.
 exports.save = async (ownerId, groupId, name, memberIds) => {
-    const group = await ownedGroup(ownerId, groupId);
-    await postDAO.transaction(async transaction => {
+    const saved = await postDAO.transaction(async transaction => {
+        // Lock even when the name is unchanged and Sequelize skips its UPDATE.
+        const group = await ownedGroup(ownerId, groupId, transaction);
         await group.update({ name }, { transaction });
         const current = new Set(await groupDAO.memberIds(group.id, transaction));
         const wanted = new Set(unique(memberIds));
         for (const userId of current) if (!wanted.has(userId)) await groupDAO.removeMember(group.id, userId, transaction);
-        for (const userId of wanted) if (!current.has(userId)) await addNewMember(ownerId, group.id, userId, transaction);
+        for (const userId of [...wanted].sort()) if (!current.has(userId)) await addNewMember(ownerId, group.id, userId, transaction);
+        return groupDAO.findWithMembers(group.id, transaction);
     });
-    return { status: 200, group: await groupDAO.findWithMembers(group.id) };
+    return { status: 200, group: saved };
 };
 exports.rename = async (ownerId, groupId, name) => {
     const group = await ownedGroup(ownerId, groupId);
@@ -57,14 +60,18 @@ exports.rename = async (ownerId, groupId, name) => {
     return { status: 200, group };
 };
 exports.addMember = async (ownerId, groupId, userId) => {
-    const group = await ownedGroup(ownerId, groupId);
-    await postDAO.transaction(transaction => addNewMember(ownerId, group.id, userId, transaction));
+    await postDAO.transaction(async transaction => {
+        const group = await ownedGroup(ownerId, groupId, transaction);
+        await addNewMember(ownerId, group.id, userId, transaction);
+    });
     return { status: 200 };
 };
 // UC-17: removing a member is the owner's decision; unfollowing does not remove anyone.
 exports.removeMember = async (ownerId, groupId, userId) => {
-    const group = await ownedGroup(ownerId, groupId);
-    await groupDAO.removeMember(group.id, s.id(userId));
+    await postDAO.transaction(async transaction => {
+        const group = await ownedGroup(ownerId, groupId, transaction);
+        await groupDAO.removeMember(group.id, s.id(userId), transaction);
+    });
     return { status: 200 };
 };
 // A list still used by live content cannot be removed.
