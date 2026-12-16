@@ -9,7 +9,7 @@ const PostCard: React.FC<{
 }> = ({ postData }) => {
     return (<Card as="article" className="feed-card feed-post mb-5">
             {/* Post Header */}
-            <PostHeader userId={postData.userId._id} avatar={postData.userId.avatar} username={postData.userId.username || postData.userId.fullName} time={postData.createdAt}/>
+            <PostHeader userId={postData.userId._id} avatar={postData.userId.avatar} username={postData.userId.username || postData.userId.fullName} time={postData.createdAt} visibility={postData.visibility} />
             {/* Post Content */}
             <PostContent postData={postData}/>
 

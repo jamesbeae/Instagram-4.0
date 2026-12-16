@@ -8,7 +8,8 @@ const PostHeader: React.FC<{
     avatar: string | undefined | null;
     username: string;
     time: Date | undefined;
-}> = ({ userId, avatar, username, time }) => {
+    visibility?: "public" | "group";
+}> = ({ userId, avatar, username, time, visibility }) => {
     // calculate time:
     const timeAgo = calculateTimeAgo(time);
 
@@ -29,6 +30,11 @@ const PostHeader: React.FC<{
                 </span>
                 <span className="mx-[4px] text-textGray ">•</span>
                 <span className="text-textGray">{timeAgo}</span>
+                {/* 3.6.5: each post shows who may see it. */}
+                {visibility && <>
+                    <span className="mx-[4px] text-textGray ">•</span>
+                    <span className="text-textGray" aria-label={visibility === "group" ? "Chỉ nhóm được xem" : "Công khai"}>{visibility === "group" ? "Nhóm" : "Công khai"}</span>
+                </>}
             </div>
         </div>
     );
