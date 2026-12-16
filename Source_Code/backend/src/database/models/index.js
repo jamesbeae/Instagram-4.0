@@ -83,7 +83,12 @@ Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 // 3.5.2.7: relation lists are keyed by group_id.
 const Group = define('Group', 'relationship_groups', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'group_id' }, ownerId: uuid(), name: D.STRING(100) });
 // 3.5.2.13: joined_at records when the account was added to the list.
-const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid(), createdAt: { type: D.DATE, field: 'joined_at' } });
+// 3.5.2.13: a member appears once per group; (group_id, user_id) is the primary key.
+const GroupMember = sequelize.define('GroupMember', {
+    groupId: { ...uuid(), primaryKey: true },
+    userId: { ...uuid(), primaryKey: true },
+    createdAt: { type: D.DATE, field: 'joined_at' },
+}, { tableName: 'group_members', underscored: true, updatedAt: false });
 // 3.5.2.1: column names follow the report; the attributes keep the names the API already uses.
 const Report = define('Report', 'violation_reports', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'report_id' }, createdAt: { type: D.DATE, field: 'submitted_at' }, reporterId: uuid(), postId: { type: D.UUID, field: 'content_id' }, targetUserId: { type: D.UUID, field: 'reported_user_id' }, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
 Report.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
