@@ -49,7 +49,7 @@ it("opens reported content, pages through filtered results and retains filters a
     fireEvent.click(screen.getByRole("button", { name: "Reports" }));
     expect(await screen.findByText("Reported for review")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "View content" }));
-    expect(await screen.findByText("Reported item")).toBeVisible();
+    expect(within(await screen.findByRole("article", { name: "Selected content" })).getByText("Reported item")).toBeVisible();
     expect(screen.getByRole("searchbox")).toHaveValue("post-1");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(http.get).toHaveBeenLastCalledWith("/admin/content", expect.objectContaining({ params: { q: "post-1", page: 2, kind: "all", status: "all" } })));
@@ -62,6 +62,28 @@ it("opens reported content, pages through filtered results and retains filters a
     expect(http.get).toHaveBeenLastCalledWith("/admin/content", expect.objectContaining({ params: { q: "post-1", page: 2, kind: "all", status: "all" } }));
 });
 
+// 3.6.15: content is listed on the left; choosing an item shows its details and decision on the right.
+it("selects content from the moderation list to review it", async () => {
+    const posts = [
+        { _id: "post-a", caption: "First item", hidden: false, kind: "POST", userId: { username: "alice" }, photoVideo: [] },
+        { _id: "post-b", caption: "Second item", hidden: true, kind: "REEL", userId: { username: "bob" }, photoVideo: [] },
+    ];
+    http.get.mockImplementation(async endpoint => {
+        if (endpoint === "/admin/stats") return { data: { users: 0, activeUsers: 0, disabledUsers: 0, posts: 0, stories: 0, reels: 0, openReports: 0, resolvedReports: 0, follows: 0, likes: 0, comments: 0, saves: 0, behaviorEvents: 0 } };
+        if (endpoint === "/admin/content") return { data: { postsList: posts, pagination: { page: 1, totalPages: 1, total: 2 } } };
+        throw new Error("Unexpected API call");
+    });
+    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: { _id: "admin", username: "admin" } }) } });
+    render(<Provider store={store}><MemoryRouter><AdminDashboard /></MemoryRouter></Provider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Content" }));
+    const detail = await screen.findByRole("article", { name: "Selected content" });
+    expect(within(detail).getByRole("heading", { name: "alice" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /bob/ }));
+    const chosen = screen.getByRole("article", { name: "Selected content" });
+    expect(within(chosen).getByRole("heading", { name: "bob" })).toBeVisible();
+    expect(within(chosen).getByRole("button", { name: "Restore visibility" })).toBeVisible();
+    expect(within(chosen).getByRole("button", { name: "Cancel" })).toBeVisible();
+});
 it("shows the stored conclusion of a resolved report without decision buttons", async () => {
     http.get.mockImplementation(async endpoint => {
         if (endpoint === "/admin/stats") return { data: { openReports: 0, resolvedReports: 1 } };

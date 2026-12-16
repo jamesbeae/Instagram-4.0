@@ -160,6 +160,7 @@ export default function AdminDashboard() {
     const [notes, setNotes] = useState<Record<string, string>>({});
     const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
     const [selectedReportId, setSelectedReportId] = useState("");
+    const [selectedContentId, setSelectedContentId] = useState("");
     const [accountDrafts, setAccountDrafts] = useState<Record<string, AccountDraft | undefined>>({});
     const [selectedAccountId, setSelectedAccountId] = useState("");
     const [busy, setBusy] = useState("");
@@ -267,6 +268,9 @@ export default function AdminDashboard() {
     const selectedAccount = visibleAccounts.find(item => item._id === selectedAccountId) ?? visibleAccounts[0];
     const accountDraft = selectedAccount && (accountDrafts[selectedAccount._id] ?? storedAccount(selectedAccount));
     const pagination = content.data?.pagination;
+    // 3.6.15: the list on the left selects the item whose details and decision are shown on the right.
+    const contentList = content.data?.postsList ?? [];
+    const selectedContent = contentList.find(item => item._id === selectedContentId) ?? contentList[0];
     const currentTitle = sections.find(item => item.id === section)?.title;
 
     return (
@@ -359,28 +363,43 @@ export default function AdminDashboard() {
                         <SelectField label="Status" value={contentDraft.status} options={visibilityOptions} onChange={status => setContentDraft({ ...contentDraft, status })} />
                         <Button variant="primary" className="admin-button" type="submit">Search</Button>
                     </>)}
-                    {content.data?.postsList.map(post => <article className="admin-list-row admin-content-row" key={post._id}>
-                        <div className="admin-media">
-                            {post.photoVideo?.map((media, index) => media.type === "VIDEO"
-                                ? <video key={media._id || index} src={media.url} controls preload="none" />
-                                : <img key={media._id || index} src={media.url} loading="lazy" alt={`Media ${index + 1} under review`} />)}
-                        </div>
-                        <div className="admin-content-detail">
-                            <div className="admin-row-meta"><span className="admin-chip" data-state={post.hidden ? "hidden" : "active"}>{post.hidden ? "Hidden" : "Visible"}</span><span>{post.kind}</span></div>
-                            <h3>{post.userId?.username || "Unknown account"}</h3>
-                            {post.caption && <p className="admin-caption">{post.caption}</p>}
-                            <p className="admin-id">{post._id}</p>
-                            {decisionNote(post._id, "Decision note")}
-                            <Button className={`admin-button ${post.hidden ? "" : "danger"}`} disabled={!canDecide(post._id)}
-                                onClick={() => decision(post._id, post.hidden ? "keep" : "hide", `/admin/content/${post._id}/moderate`, post.hidden ? "Content restored." : "Content hidden.")}>
-                                {post.hidden ? "Restore visibility" : "Hide content"}
-                            </Button>
-                            {!post.hidden && <Button className="admin-button" disabled={!canDecide(post._id)}
-                                onClick={() => decision(post._id, "keep", `/admin/content/${post._id}/moderate`, "Decision recorded. Content stays visible.")}>
-                                Keep visible
-                            </Button>}
-                        </div>
-                    </article>)}
+                    {selectedContent && <div className="admin-report-review admin-content-review">
+                        <table className="admin-report-list">
+                            <thead><tr><th scope="col">Content</th><th scope="col">Status</th></tr></thead>
+                            <tbody>{contentList.map(item => <tr key={item._id} data-selected={item._id === selectedContent._id}>
+                                <td><button type="button" aria-pressed={item._id === selectedContent._id} onClick={() => setSelectedContentId(item._id)}>
+                                    <strong>{item.userId?.username || "Unknown account"}</strong>
+                                    <span>{item.caption?.trim() || item.kind}</span>
+                                </button></td>
+                                <td><span className="admin-chip" data-state={item.hidden ? "hidden" : "active"}>{item.hidden ? "Hidden" : "Visible"}</span></td>
+                            </tr>)}</tbody>
+                        </table>
+                        <article className="admin-list-row admin-content-row" key={selectedContent._id} aria-label="Selected content">
+                            <div className="admin-media">
+                                {selectedContent.photoVideo?.map((media, index) => media.type === "VIDEO"
+                                    ? <video key={media._id || index} src={media.url} controls preload="none" />
+                                    : <img key={media._id || index} src={media.url} loading="lazy" alt={`Media ${index + 1} under review`} />)}
+                            </div>
+                            <div className="admin-content-detail">
+                                <div className="admin-row-meta"><span className="admin-chip" data-state={selectedContent.hidden ? "hidden" : "active"}>{selectedContent.hidden ? "Hidden" : "Visible"}</span><span>{selectedContent.kind}</span></div>
+                                <h3>{selectedContent.userId?.username || "Unknown account"}</h3>
+                                {selectedContent.caption && <p className="admin-caption">{selectedContent.caption}</p>}
+                                <p className="admin-id">{selectedContent._id}</p>
+                                {decisionNote(selectedContent._id, "Decision note")}
+                                <div className="admin-row-actions">
+                                    <Button className="admin-button" disabled={Boolean(busy)} onClick={() => clearDecision(selectedContent._id)}>Cancel</Button>
+                                    <Button className={`admin-button ${selectedContent.hidden ? "" : "danger"}`} disabled={!canDecide(selectedContent._id)}
+                                        onClick={() => decision(selectedContent._id, selectedContent.hidden ? "keep" : "hide", `/admin/content/${selectedContent._id}/moderate`, selectedContent.hidden ? "Content restored." : "Content hidden.")}>
+                                        {selectedContent.hidden ? "Restore visibility" : "Hide content"}
+                                    </Button>
+                                    {!selectedContent.hidden && <Button className="admin-button" disabled={!canDecide(selectedContent._id)}
+                                        onClick={() => decision(selectedContent._id, "keep", `/admin/content/${selectedContent._id}/moderate`, "Decision recorded. Content stays visible.")}>
+                                        Keep visible
+                                    </Button>}
+                                </div>
+                            </div>
+                        </article>
+                    </div>}
                     {!current.pending && !current.error && !content.data?.postsList.length && <p className="admin-empty">No content matches these filters.</p>}
                     {pagination && (contentFilters.page > 1 || pagination.totalPages > 1) && <div className="admin-pager">
                         <Button className="admin-button" disabled={current.pending || contentFilters.page <= 1} onClick={() => setContentFilters(previous => ({ ...previous, page: previous.page - 1 }))}>Previous</Button>
