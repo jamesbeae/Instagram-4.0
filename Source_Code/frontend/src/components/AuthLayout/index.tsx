@@ -12,9 +12,10 @@ type AuthLayoutProps = {
     className?: string;
     icon?: ReactNode;
     description?: string;
+    brandTitle?: string;
 };
 
-export default function AuthLayout({ title, prompt, link, children, className, icon, description }: AuthLayoutProps) {
+export default function AuthLayout({ title, prompt, link, children, className, icon, description, brandTitle }: AuthLayoutProps) {
     useEffect(() => {
         const previousTitle = document.title;
         document.title = `${title} · Zocial`;
@@ -28,7 +29,7 @@ export default function AuthLayout({ title, prompt, link, children, className, i
                     <div className="auth-brand"><LogoText size="small" /></div>
                     <div className="auth-brand-message">
                         <span className="auth-brand-orbit" aria-hidden="true" />
-                        <h2>{className?.includes("admin-auth") ? "Keep Zocial safe" : "Welcome back"}</h2>
+                        <h2>{brandTitle ?? (className?.includes("admin-auth") ? "Keep Zocial safe" : "Welcome back")}</h2>
                         <p>{className?.includes("admin-auth") ? "Tools for a thoughtful community" : "Connect your way"}</p>
                     </div>
                 </aside>
