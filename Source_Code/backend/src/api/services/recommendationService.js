@@ -47,7 +47,7 @@ exports.health = async () => {
 };
 
 function viewerLikePredicate(userId) {
-    return 'EXISTS (SELECT 1 FROM likes l WHERE l.post_id="Post"."id" AND l.user_id=' + sequelize.escape(userId) + ')';
+    return 'EXISTS (SELECT 1 FROM content_likes l WHERE l.post_id="Post"."id" AND l.user_id=' + sequelize.escape(userId) + ')';
 }
 
 async function viewerLikes(userId) {
@@ -55,7 +55,7 @@ async function viewerLikes(userId) {
     return Post.findAll({
         where: { kind: 'POST', [Op.and]: [access.visibleWhere(userId), literal(viewerLikePredicate(userId))] },
         attributes: postFields,
-        order: [[literal('(SELECT max(l.created_at) FROM likes l WHERE l.post_id="Post"."id" AND l.user_id=' + user + ')'), 'DESC'], ['id', 'DESC']],
+        order: [[literal('(SELECT max(l.created_at) FROM content_likes l WHERE l.post_id="Post"."id" AND l.user_id=' + user + ')'), 'DESC'], ['id', 'DESC']],
         limit: 20,
         raw: true,
     });
@@ -85,7 +85,7 @@ async function modelInput(userId, history, info) {
     if (info.als_ready && candidates.length) {
         const rows = await Like.findAll({
             where: { postId: { [Op.in]: [...candidates, ...history].map(post => post.id) } },
-            include: [{ model: User, as: 'user', attributes: [], required: true, where: { status: 'HOAT_DONG' } }],
+            include: [{ model: User, as: 'user', attributes: [], required: true, where: { status: 'active' } }],
             attributes: ['userId', 'postId'],
             raw: true,
         });
@@ -101,9 +101,9 @@ async function modelInput(userId, history, info) {
                 FROM (
                     SELECT l.user_id, l.post_id,
                            row_number() OVER (PARTITION BY l.user_id ORDER BY l.created_at DESC, l.post_id DESC) AS position
-                    FROM likes l JOIN content p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
+                    FROM content_likes l JOIN content p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
                     WHERE l.user_id = ANY($likers::uuid[]) AND p.kind='POST' AND p.visibility='public'
-                      AND p.status='HOAT_DONG' AND author.status='HOAT_DONG' AND (p.expires_at IS NULL OR p.expires_at > now())
+                      AND p.status='active' AND author.status='active' AND (p.expires_at IS NULL OR p.expires_at > now())
                 ) history WHERE position <= 20
             `, { bind: { likers: [...likers] }, type: QueryTypes.SELECT });
             for (const { userId: liker, postId } of rows) (histories[liker] ??= []).push(postId);

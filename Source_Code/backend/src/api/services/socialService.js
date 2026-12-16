@@ -49,6 +49,13 @@ exports.findPost = async (postId, currentUserId) => {
     await require('./accessService').assertView(post, currentUserId);
     return post;
 };
+// Likes, saves and comments apply to posts and reels only (report 3.5.3, Table 2.16).
+exports.findInteractivePost = async (postId, currentUserId) => {
+    const post = await exports.findPost(postId, currentUserId);
+    if (post.kind === 'STORY')
+        throw error(400, 'Stories cannot be liked, saved or commented on');
+    return post;
+};
 
 // Compatibility for callers written before the services were split out.
 const moved = {

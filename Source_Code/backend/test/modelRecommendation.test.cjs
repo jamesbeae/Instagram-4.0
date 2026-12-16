@@ -86,7 +86,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
              ) SELECT id FROM created`,
             [author, text, new Date(Date.now() - age * 60000), visibility],
         )).rows[0].id;
-        const like = (userId, postId) => client.query('INSERT INTO likes (user_id,post_id) VALUES ($1,$2)', [userId, postId]);
+        const like = (userId, postId) => client.query('INSERT INTO content_likes (user_id,post_id) VALUES ($1,$2)', [userId, postId]);
         const history = [];
         for (let index = 0; index < 3; index++) history.push(await post(`Photography of the ocean and sea ${index}`, 80 + index));
         const warm = await post('Ocean photography guide', 70);
@@ -161,7 +161,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(als(await readFeed())?.alsAvailable, false);
 
         const hidden = before.second.postsList[0]._id;
-        await client.query("UPDATE content SET status='HAN_CHE' WHERE id=$1", [hidden]);
+        await client.query("UPDATE content SET status='restricted' WHERE id=$1", [hidden]);
         const secondAgain = await get(2, before.first.pagination.feedId);
         assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.slice(1).map(post => post._id));
         const foreign = await request('/post/recommended?page=2&feedId=' + before.first.pagination.feedId, liker);
