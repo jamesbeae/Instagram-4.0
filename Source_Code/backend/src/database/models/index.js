@@ -76,7 +76,8 @@ Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 const Group = define('Group', 'relationship_groups', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'group_id' }, ownerId: uuid(), name: D.STRING(100) });
 // 3.5.2.13: joined_at records when the account was added to the list.
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid(), createdAt: { type: D.DATE, field: 'joined_at' } });
-const Report = define('Report', 'violation_reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
+// 3.5.2.1: column names follow the report; the attributes keep the names the API already uses.
+const Report = define('Report', 'violation_reports', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'report_id' }, createdAt: { type: D.DATE, field: 'submitted_at' }, reporterId: uuid(), postId: { type: D.UUID, field: 'content_id' }, targetUserId: { type: D.UUID, field: 'reported_user_id' }, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
 Report.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
 Report.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 Report.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
