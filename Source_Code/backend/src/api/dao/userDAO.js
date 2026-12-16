@@ -34,7 +34,7 @@ exports.suggestionsFor = (userId, limit) => sequelize.query(`
     SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
         2 * (SELECT count(*) FROM likes mine JOIN likes theirs ON theirs.post_id = mine.post_id
               WHERE mine.user_id = $userId AND theirs.user_id = u.id AND mine.post_id IS NOT NULL)
-      + 3 * (SELECT count(*) FROM likes l JOIN posts p ON p.id = l.post_id
+      + 3 * (SELECT count(*) FROM likes l JOIN content p ON p.id = l.post_id
               WHERE l.user_id = $userId AND p.user_id = u.id AND p.status = 'HOAT_DONG')
       +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.following_id
               WHERE mine.follower_id = $userId AND theirs.following_id = u.id)

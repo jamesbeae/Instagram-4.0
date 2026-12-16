@@ -1,7 +1,9 @@
 module.exports = {
     async up(queryInterface) {
         // posts.hidden became posts.status in 20261209000001; this data migration may be re-run after it.
-        const postColumns = await queryInterface.describeTable('posts');
+        // 20261215000003 renamed posts to content.
+        const contentTable = await queryInterface.tableExists('content') ? 'content' : 'posts';
+        const postColumns = await queryInterface.describeTable(contentTable);
         const hiddenPost = postColumns.status ? "post.status <> 'HOAT_DONG'" : 'post.hidden = true';
         // 20261209000003 moved report conclusions into report_resolutions.
         const [[{ resolutions }]] = await queryInterface.sequelize.query("SELECT to_regclass('public.report_resolutions') IS NOT NULL AS resolutions");
@@ -36,7 +38,7 @@ module.exports = {
                     WHERE ${hidePostReport} AND post_id IS NOT NULL
                     ORDER BY post_id, updated_at DESC, id DESC
                 ) AS report
-                JOIN posts AS post ON post.id = report.post_id
+                JOIN ${contentTable} AS post ON post.id = report.post_id
                 LEFT JOIN LATERAL (
                     SELECT admin_id, details, created_at
                     FROM admin_actions

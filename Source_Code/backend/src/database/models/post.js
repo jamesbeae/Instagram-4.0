@@ -33,4 +33,4 @@ module.exports = (sequelize) => sequelize.define("Post", {
         allowNull: false,
         defaultValue: "",
     },
-}, { tableName: "posts", underscored: true });
+}, { tableName: "content", underscored: true });

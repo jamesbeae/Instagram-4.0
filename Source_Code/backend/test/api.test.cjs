@@ -164,7 +164,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await historyClient.connect();
             try {
                 const row = async sql => (await historyClient.query(sql, [deletedId])).rows[0];
-                assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'DA_XOA');
+                assert.equal((await row('SELECT status FROM content WHERE id=$1')).status, 'DA_XOA');
                 // The retried comment and the concurrent-retry comment, each stored once.
                 assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 2);
                 assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
@@ -205,13 +205,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 assert.deepEqual(rows, [{ url: 'https://example.com/b.webm', media_type: 'VIDEO', sort_order: 0 }]);
                 await assert.rejects(mediaClient.query("INSERT INTO media_attachments(post_id,url,media_type,sort_order) VALUES($1,'https://example.com/x.png','PHOTO',0)", [post._id]), /duplicate key/);
                 const bare = randomUUID();
-                await assert.rejects(mediaClient.query("INSERT INTO posts(id,user_id,content,created_at,updated_at) VALUES($1,$2,'   ',now(),now())", [bare, ownerId]), /needs text or at least one photo or video/);
+                await assert.rejects(mediaClient.query("INSERT INTO content(id,user_id,content,created_at,updated_at) VALUES($1,$2,'   ',now(),now())", [bare, ownerId]), /needs text or at least one photo or video/);
                 const textOnly = randomUUID();
-                await mediaClient.query("INSERT INTO posts(id,user_id,content,created_at,updated_at) VALUES($1,$2,'Text keeps the post valid',now(),now())", [textOnly, ownerId]);
-                await mediaClient.query('DELETE FROM posts WHERE id=$1', [textOnly]);
-                await mediaClient.query("UPDATE posts SET content='' WHERE id=$1", [post._id]);
+                await mediaClient.query("INSERT INTO content(id,user_id,content,created_at,updated_at) VALUES($1,$2,'Text keeps the post valid',now(),now())", [textOnly, ownerId]);
+                await mediaClient.query('DELETE FROM content WHERE id=$1', [textOnly]);
+                await mediaClient.query("UPDATE content SET content='' WHERE id=$1", [post._id]);
                 await assert.rejects(mediaClient.query('DELETE FROM media_attachments WHERE post_id=$1', [post._id]), /needs text or at least one photo or video/);
-                await mediaClient.query("UPDATE posts SET content='Updated caption' WHERE id=$1", [post._id]);
+                await mediaClient.query("UPDATE content SET content='Updated caption' WHERE id=$1", [post._id]);
             } finally { await mediaClient.end(); }
         });
         await t.test('merged avatar upload validates, persists and serves a public profile image', async () => {
@@ -525,7 +525,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/feed', null, v)).data.postsList.some(p => p._id === story._id), false);
             const testClient = new Client({ connectionString: source.href });
             await testClient.connect();
-            await testClient.query('UPDATE posts SET expires_at=now()-$2::interval WHERE id=$1', [story._id, '1 hour']);
+            await testClient.query('UPDATE content SET expires_at=now()-$2::interval WHERE id=$1', [story._id, '1 hour']);
             await testClient.end();
             assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), false);
             assert.equal((await request('GET', '/post/' + story._id, null, v)).status, 404);
@@ -861,8 +861,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('password recovery is single-use and revokes existing sessions', async () => {
             assert.equal((await request('POST', '/auth/forgot-password', { email: viewer.userInfo.email })).status, 200);
             assert.equal(mailbox.length, 1);
-            const token = mailbox[0].text.match(/token=([a-f0-9]{64})/)[1];
-            assert.equal((await request('POST', '/auth/reset-password', { token, password: 'NewTestPass123' })).status, 200);
+            const token = mailbox[0].text.match(/token=([\w.-]+)/)[1];
+            const [header, , signature] = token.split('.');
+            const forged = [header, Buffer.from(JSON.stringify({ sub: ownerId, exp: 4102444800 })).toString('base64url'), signature].join('.');
+            for (const invalid of [forged, v])
+                assert.equal((await request('POST', '/auth/reset-password', { token: invalid, password: 'NewTestPass123' })).status, 400);
+            // Two simultaneous uses of one link: only one may change the password.
+            const uses = await Promise.all([1, 2].map(() => request('POST', '/auth/reset-password', { token, password: 'NewTestPass123' })));
+            assert.deepEqual(uses.map(r => r.status).sort(), [200, 400]);
             assert.equal((await request('POST', '/auth/reset-password', { token, password: 'OtherTestPass123' })).status, 400);
             assert.equal((await request('GET', '/auth/me', null, v)).status, 401);
             assert.equal((await request('POST', '/auth/login', { email: 'viewer@example.com', password: '12345678' })).status, 401);

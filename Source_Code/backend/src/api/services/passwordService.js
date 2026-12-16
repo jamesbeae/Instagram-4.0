@@ -1,20 +1,17 @@
 // Password recovery and change for AuthService (report 3.2.1.2). Each change signs out existing sessions.
 const bcrypt = require('bcryptjs');
-const { randomBytes, createHash } = require('crypto');
+const Joi = require('joi');
 const userDAO = require('../dao/userDAO');
-const resetDAO = require('../dao/passwordResetDAO');
 const postDAO = require('../dao/postDAO');
 const s = require('./socialService');
-
-const hashToken = token => createHash('sha256').update(token).digest('hex');
+const { generatePasswordResetToken, passwordResetSubject, isPasswordResetToken } = require('../helpers/authHelper');
 
 exports.requestReset = async email => {
     if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM)
         throw s.error(503, 'Password recovery email is not configured. Contact the administrator.');
     const user = await userDAO.findActiveByEmail(email);
     if (user) {
-        const token = randomBytes(32).toString('hex');
-        const reset = await resetDAO.create({ userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 3600000) });
+        const token = generatePasswordResetToken(user);
         try {
             const link = (process.env.PASSWORD_RESET_URL || 'http://localhost:5173/reset-password') + '?token=' + token;
             const endpoint = process.env.NODE_ENV === 'test' && process.env.TEST_MAIL_ENDPOINT ? process.env.TEST_MAIL_ENDPOINT : 'https://api.resend.com/emails';
@@ -26,7 +23,6 @@ exports.requestReset = async email => {
             if (!response.ok) throw new Error('Delivery failed');
         }
         catch {
-            await reset.destroy();
             console.error('Password recovery email delivery failed');
         }
     }
@@ -36,12 +32,12 @@ exports.requestReset = async email => {
 exports.resetPassword = async (token, password) => {
     let userId;
     await postDAO.transaction(async transaction => {
-        const reset = await resetDAO.lockValid(hashToken(token), transaction);
-        if (!reset) throw s.error(400, 'Recovery link is invalid or expired');
-        const user = await userDAO.findById(reset.userId, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!user || user.disabled) throw s.error(400, 'Recovery link is invalid or expired');
+        const subject = passwordResetSubject(token);
+        const validId = !Joi.string().uuid().required().validate(subject).error;
+        // The row lock makes a second request with the same link see the new password hash and fail.
+        const user = validId && await userDAO.findById(subject, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!user || user.disabled || !isPasswordResetToken(token, user)) throw s.error(400, 'Recovery link is invalid or expired');
         await user.update({ passwordHash: await bcrypt.hash(password, 12), refreshToken: null, tokenVersion: user.tokenVersion + 1 }, { transaction });
-        await resetDAO.removeForUser(user.id, transaction);
         userId = user.id;
     });
     s.disconnectUser(userId);

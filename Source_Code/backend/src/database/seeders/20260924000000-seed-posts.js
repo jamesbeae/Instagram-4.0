@@ -40,13 +40,15 @@ module.exports = {
             if (!userRole) throw new Error("User role is missing. Run the migrations first.");
             roleColumns = { role_id: userRole.id };
         }
+        // The table was named posts before migration 20261215000003.
+        const contentTable = await queryInterface.tableExists("content") ? "content" : "posts";
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
         const now = new Date();
         const transaction = await queryInterface.sequelize.transaction();
 
         try {
             await queryInterface.bulkDelete(
-                "posts",
+                contentTable,
                 { id: { [Op.in]: DEMO_POST_IDS } },
                 { transaction }
             );
@@ -108,9 +110,9 @@ module.exports = {
                 },
             ];
             // Before 20261209000005 the image URL lived in posts.media_url; afterwards in media_attachments.
-            const postColumns = await queryInterface.describeTable("posts");
+            const postColumns = await queryInterface.describeTable(contentTable);
             await queryInterface.bulkInsert(
-                "posts",
+                contentTable,
                 demoPosts.map(({ url, ...post }) => ({
                     ...post,
                     ...(postColumns.media_url ? { media_url: url } : {}),
@@ -137,7 +139,7 @@ module.exports = {
         const transaction = await queryInterface.sequelize.transaction();
         try {
             await queryInterface.bulkDelete(
-                "posts",
+                "content",
                 { id: { [Op.in]: DEMO_POST_IDS } },
                 { transaction }
             );
