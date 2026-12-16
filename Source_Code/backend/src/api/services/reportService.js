@@ -52,23 +52,31 @@ exports.resolveReport = async (admin, reportId, action, resolution) => {
         if (!report) throw s.error(404, 'Report not found');
         if (report.status !== REPORT_STATUS.PENDING) throw s.error(409, 'This report has already been resolved');
         let hiddenPost;
+        // 3.5.2.14: the status of the content or account the decision changed, before and after.
+        let previousValue = null, newValue = null;
         if (action === 'hide-post') {
             if (!report.postId) throw s.error(400, 'Report has no post');
             hiddenPost = await postDAO.lockById(report.postId, transaction);
             if (!hiddenPost) throw s.error(404, 'Reported post not found');
             // A post its author already deleted stays deleted; the report is still concluded.
-            if (hiddenPost.status !== CONTENT_STATUS.DELETED)
+            previousValue = newValue = hiddenPost.status;
+            if (hiddenPost.status !== CONTENT_STATUS.DELETED) {
                 await hiddenPost.update({ status: CONTENT_STATUS.RESTRICTED }, { transaction });
+                newValue = CONTENT_STATUS.RESTRICTED;
+            }
         }
         if (action === 'disable-user') {
             if (!report.targetUserId || report.targetUserId === admin.id) throw s.error(400, 'Invalid target account');
-            const user = await userDAO.findById(report.targetUserId, { transaction });
+            const user = await userDAO.findById(report.targetUserId, { transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
+            previousValue = user.status;
+            newValue = USER_STATUS.LOCKED;
             await user.update({ status: USER_STATUS.LOCKED, tokenVersion: user.tokenVersion + 1, refreshToken: null }, { transaction });
             disconnectTargetUserId = user.id;
         }
         await reportDAO.saveResult({ reportId: report.id, reviewerId: admin.id, ...REPORT_DECISIONS[action], resolutionReason: resolution }, transaction);
         await reportDAO.updateStatus(report, REPORT_STATUS.RESOLVED, transaction);
-        await auditDAO.save({ adminId: admin.id, reportId: report.id, targetUserId: report.targetUserId, action: 'RESOLVE_REPORT', details: { decision: action, resolution, postId: report.postId } }, transaction);
+        await auditDAO.save({ adminId: admin.id, reportId: report.id, targetUserId: report.targetUserId, action: 'RESOLVE_REPORT', details: { decision: action, resolution, postId: report.postId },
+            contentId: report.postId, previousValue, newValue, reason: resolution }, transaction);
         sent.push(await notifications.notifySystem({ senderId: admin.id, receiverId: report.reporterId, type: 'REPORT_RESOLVED', postId: report.postId, content: `Your report was reviewed: ${resolution}` }, transaction, admin));
         if (hiddenPost) {
             const excerpt = (hiddenPost.content || '').trim().slice(0, 120);

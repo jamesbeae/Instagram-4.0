@@ -33,7 +33,7 @@ exports.getUserProfile = async (profileId, currentUserId) => {
     } };
 };
 
-exports.createFollow = async (userId, followingId) => {
+exports.createFollow = async (userId, followingId, source) => {
     s.id(followingId);
     if (userId === followingId)
         throw s.error(400, 'You cannot follow yourself');
@@ -41,14 +41,14 @@ exports.createFollow = async (userId, followingId) => {
         throw s.error(404, 'User not found');
     const { created, notification } = await postDAO.transaction(async transaction => {
         const [, created] = await followDAO.create(userId, followingId, transaction);
-        if (created) await behavior.record(userId, 'FOLLOW', null, followingId, transaction);
+        if (created) await behavior.record(userId, 'FOLLOW', null, followingId, transaction, undefined, source);
         const notification = created ? await notifications.notify(userId, followingId, 'FOLLOW', null, transaction) : null;
         return { created, notification };
     });
     if (created) notifications.emit(followingId, notification);
     return { status: 200, following: true };
 };
-exports.deleteFollow = async (userId, followingId) => {
+exports.deleteFollow = async (userId, followingId, source) => {
     s.id(followingId);
     if (!await userDAO.findActiveById(followingId))
         throw s.error(404, 'User not found');
@@ -56,7 +56,7 @@ exports.deleteFollow = async (userId, followingId) => {
         // UC-17 / 2.2.2: unfollowing does not change relation lists. The account stays a member
         // until the list owner removes it; only new members must be accounts the owner follows.
         if (await followDAO.remove(userId, followingId, transaction))
-            await behavior.record(userId, 'UNFOLLOW', null, followingId, transaction);
+            await behavior.record(userId, 'UNFOLLOW', null, followingId, transaction, undefined, source);
     });
     return { status: 200, following: false };
 };

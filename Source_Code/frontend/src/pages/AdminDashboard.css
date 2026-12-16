@@ -157,9 +157,9 @@
 .admin-report-list button { display: grid; width: 100%; gap: 3px; padding: 10px 12px; text-align: start; }
 .admin-report-list button:hover { background: var(--admin-hover); }
 .admin-report-list button strong { font-weight: 650; overflow-wrap: anywhere; }
-.admin-report-list time { color: var(--admin-muted); font-size: .8125rem; }
+.admin-report-list :is(time, small) { color: var(--admin-muted); font-size: .8125rem; }
 .admin-report-list tr[data-selected="true"] { background: var(--admin-selected); color: var(--admin-selected-ink); }
-.admin-report-list tr[data-selected="true"] time { color: inherit; }
+.admin-report-list tr[data-selected="true"] :is(time, small) { color: inherit; }
 .admin-report-detail, .admin-report-form, .admin-report-result { display: grid; min-width: 0; gap: 14px; }
 .admin-report-detail h3 { font-weight: 700; }
 .admin-report-detail dl { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--admin-border); border-radius: 11px; }

@@ -9,10 +9,10 @@ const { sequelize } = require('../../database/models');
 const files = ['als.npz', 'id_maps.npz', 'anchors.npy'];
 
 exports.loadTrainingLikes = () => sequelize.query(`
-    SELECT l.user_id AS "userId", l.post_id AS "postId"
-    FROM content_likes l JOIN content p ON p.id=l.post_id
-    JOIN users viewer ON viewer.id=l.user_id JOIN users author ON author.id=p.user_id
-    WHERE p.kind='POST' AND p.visibility='public' AND p.status='active'
+    SELECT l.user_id AS "userId", l.content_id AS "postId"
+    FROM content_likes l JOIN content p ON p.content_id=l.content_id
+    JOIN users viewer ON viewer.user_id=l.user_id JOIN users author ON author.user_id=p.author_id
+    WHERE p.content_type='POST' AND p.visibility='public' AND p.status='active'
       AND viewer.status='active' AND author.status='active'
       AND (p.expires_at IS NULL OR p.expires_at > now())
 `, { type: QueryTypes.SELECT });

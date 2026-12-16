@@ -47,7 +47,7 @@ exports.health = async () => {
 };
 
 function viewerLikePredicate(userId) {
-    return 'EXISTS (SELECT 1 FROM content_likes l WHERE l.post_id="Post"."id" AND l.user_id=' + sequelize.escape(userId) + ')';
+    return 'EXISTS (SELECT 1 FROM content_likes l WHERE l.content_id="Post"."content_id" AND l.user_id=' + sequelize.escape(userId) + ')';
 }
 
 async function viewerLikes(userId) {
@@ -55,7 +55,7 @@ async function viewerLikes(userId) {
     return Post.findAll({
         where: { kind: 'POST', [Op.and]: [access.visibleWhere(userId), literal(viewerLikePredicate(userId))] },
         attributes: postFields,
-        order: [[literal('(SELECT max(l.created_at) FROM content_likes l WHERE l.post_id="Post"."id" AND l.user_id=' + user + ')'), 'DESC'], ['id', 'DESC']],
+        order: [[literal('(SELECT max(l.liked_at) FROM content_likes l WHERE l.content_id="Post"."content_id" AND l.user_id=' + user + ')'), 'DESC'], ['id', 'DESC']],
         limit: 20,
         raw: true,
     });
@@ -99,10 +99,10 @@ async function modelInput(userId, history, info) {
             const rows = await sequelize.query(`
                 SELECT user_id AS "userId", post_id AS "postId"
                 FROM (
-                    SELECT l.user_id, l.post_id,
-                           row_number() OVER (PARTITION BY l.user_id ORDER BY l.created_at DESC, l.post_id DESC) AS position
-                    FROM content_likes l JOIN content p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
-                    WHERE l.user_id = ANY($likers::uuid[]) AND p.kind='POST' AND p.visibility='public'
+                    SELECT l.user_id, l.content_id AS post_id,
+                           row_number() OVER (PARTITION BY l.user_id ORDER BY l.liked_at DESC, l.content_id DESC) AS position
+                    FROM content_likes l JOIN content p ON p.content_id=l.content_id JOIN users author ON author.user_id=p.author_id
+                    WHERE l.user_id = ANY($likers::uuid[]) AND p.content_type='POST' AND p.visibility='public'
                       AND p.status='active' AND author.status='active' AND (p.expires_at IS NULL OR p.expires_at > now())
                 ) history WHERE position <= 20
             `, { bind: { likers: [...likers] }, type: QueryTypes.SELECT });

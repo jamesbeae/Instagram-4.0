@@ -5,7 +5,11 @@ const adminUserService = require('../services/adminUserService');
 const s = require('../services/socialService');
 const { ROLE_NAMES } = require('../helpers/roleHelper');
 
-const updateSchema = Joi.object({ disabled: Joi.boolean(), role: Joi.string().valid(...ROLE_NAMES) }).min(1);
+// 3.6.14: a role or status change always carries the administrator's reason.
+const updateSchema = Joi.object({
+    disabled: Joi.boolean(), role: Joi.string().valid(...ROLE_NAMES),
+    reason: Joi.string().trim().min(5).max(1000).required(),
+}).or('disabled', 'role');
 
 exports.listUsers = handle(() => adminUserService.listUsers());
 exports.listActions = handle(() => adminUserService.listActions());

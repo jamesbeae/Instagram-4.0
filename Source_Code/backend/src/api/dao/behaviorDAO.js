@@ -4,7 +4,7 @@ const { Interaction } = require('../../database/models');
 
 // requestId is optional: server-generated events get a fresh request_id from the column default.
 exports.save = (event, transaction) => Interaction.create(
-    { userId: event.userId, type: event.type, postId: event.postId, targetUserId: event.targetUserId, ...(event.requestId && { requestId: event.requestId }) },
+    { userId: event.userId, type: event.type, postId: event.postId, targetUserId: event.targetUserId, source: event.source, ...(event.requestId && { requestId: event.requestId }) },
     { transaction },
 );
 exports.findByRequest = (userId, requestId) => Interaction.findOne({ where: { userId, requestId } });

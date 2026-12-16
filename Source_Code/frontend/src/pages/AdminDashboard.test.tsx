@@ -126,3 +126,36 @@ it("concludes the selected report with a conclusion, a matching action and a not
     fireEvent.click(save());
     await waitFor(() => expect(http.patch).toHaveBeenLastCalledWith("/admin/reports/report-3", { action: "dismiss", resolution: "Not spam at all" }));
 });
+
+it("changes an account only with a reason and sends just the changed fields", async () => {
+    const users = [
+        { _id: "admin", username: "admin", fullName: "Admin", email: "admin@example.com", role: "admin", disabled: false },
+        { _id: "user-1", username: "minh", fullName: "Minh", email: "minh@example.com", role: "user", disabled: false },
+    ];
+    http.get.mockImplementation(async endpoint => endpoint === "/admin/users" ? { data: { users: users.map(user => ({ ...user })) } } : { data: { users: 2 } });
+    http.patch.mockImplementation(async () => { users[1].disabled = true; return { data: {} }; });
+    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: { _id: "admin", username: "admin" } }) } });
+    render(<Provider store={store}><MemoryRouter><AdminDashboard /></MemoryRouter></Provider>);
+    await screen.findByRole("region", { name: "Key metrics" });
+    fireEvent.click(screen.getByRole("button", { name: "Accounts" }));
+    const details = () => within(screen.getByRole("region", { name: "Selected account" }));
+    expect(await screen.findByText("Your account · Admin")).toBeVisible();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search accounts" }), { target: { value: "minh@example" } });
+    await waitFor(() => expect(details().getByText("minh@example.com")).toBeVisible());
+    const save = () => details().getByRole("button", { name: "Save changes" });
+    fireEvent.change(details().getByLabelText("Reason for change"), { target: { value: "Repeated spam" } });
+    expect(save()).toBeDisabled();
+    fireEvent.change(details().getByRole("combobox", { name: "Status" }), { target: { value: "disabled" } });
+    expect(save()).toBeEnabled();
+    fireEvent.click(details().getByRole("button", { name: "Cancel" }));
+    expect(details().getByRole("combobox", { name: "Status" })).toHaveValue("active");
+
+    fireEvent.change(details().getByRole("combobox", { name: "Status" }), { target: { value: "disabled" } });
+    expect(save()).toBeDisabled();
+    fireEvent.change(details().getByLabelText("Reason for change"), { target: { value: " Repeated spam " } });
+    fireEvent.click(save());
+    expect(await screen.findByText("Account updated.")).toBeVisible();
+    expect(http.patch).toHaveBeenCalledWith("/admin/users/user-1", { disabled: true, reason: "Repeated spam" });
+    await waitFor(() => expect(details().getByRole("combobox", { name: "Status" })).toHaveValue("disabled"));
+});

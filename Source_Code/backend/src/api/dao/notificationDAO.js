@@ -10,9 +10,9 @@ exports.findByReceiver = (receiverId, limit = 100) => Notification.findAll({
 exports.lockById = (receiverId, id, transaction) => Notification.findOne({ where: { id, receiverId }, transaction, lock: transaction.LOCK.UPDATE });
 exports.findSlotById = (receiverId, id, transaction) => Notification.findOne({ where: { id, receiverId }, attributes: ['id', 'deduplicationKey'], transaction });
 exports.lockUnreadSlot = require('../helpers/notificationLock').lockUnreadSlot;
-exports.markOthersReadByKey = (receiverId, deduplicationKey, exceptId, transaction) => Notification.update({ read: true }, {
-    where: { receiverId, deduplicationKey, read: false, id: { [Op.ne]: exceptId } }, transaction,
+exports.markOthersReadByKey = (receiverId, deduplicationKey, exceptId, transaction) => Notification.update({ readAt: new Date() }, {
+    where: { receiverId, deduplicationKey, readAt: null, id: { [Op.ne]: exceptId } }, transaction,
 });
-exports.markAllRead = receiverId => Notification.update({ read: true }, { where: { receiverId, read: false } });
+exports.markAllRead = receiverId => Notification.update({ readAt: new Date() }, { where: { receiverId, readAt: null } });
 exports.remove = (receiverId, id) => Notification.destroy({ where: { id, receiverId } });
-exports.removeUnreadByKey = (receiverId, deduplicationKey, transaction) => Notification.destroy({ where: { receiverId, deduplicationKey, read: false }, transaction });
+exports.removeUnreadByKey = (receiverId, deduplicationKey, transaction) => Notification.destroy({ where: { receiverId, deduplicationKey, readAt: null }, transaction });

@@ -40,8 +40,15 @@ module.exports = {
             if (!userRole) throw new Error("User role is missing. Run the migrations first.");
             roleColumns = { role_id: userRole.id };
         }
+        // users.id and users.avatar became user_id and avatar_url in migration 20261217000000.
+        const userKey = userColumns.user_id ? "user_id" : "id";
+        const avatarKey = userColumns.avatar_url ? "avatar_url" : "avatar";
         // The table was named posts before migration 20261215000003.
         const contentTable = await queryInterface.tableExists("content") ? "content" : "posts";
+        // Migration 20261217000100 renamed id, user_id, content and created_at of content.
+        const postColumns = await queryInterface.describeTable(contentTable);
+        const renamed = Boolean(postColumns.content_id);
+        const contentKey = renamed ? "content_id" : "id";
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
         const now = new Date();
         const transaction = await queryInterface.sequelize.transaction();
@@ -49,14 +56,14 @@ module.exports = {
         try {
             await queryInterface.bulkDelete(
                 contentTable,
-                { id: { [Op.in]: DEMO_POST_IDS } },
+                { [contentKey]: { [Op.in]: DEMO_POST_IDS } },
                 { transaction }
             );
             await queryInterface.bulkDelete(
                 "users",
                 {
                     [Op.or]: [
-                        { id: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
+                        { [userKey]: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
                         {
                             username: {
                                 [Op.in]: DEMO_USERS.map(
@@ -76,8 +83,10 @@ module.exports = {
 
             await queryInterface.bulkInsert(
                 "users",
-                DEMO_USERS.map((user) => ({
+                DEMO_USERS.map(({ id, avatar, ...user }) => ({
                     ...user,
+                    [userKey]: id,
+                    [avatarKey]: avatar,
                     password_hash: passwordHash,
                     ...roleColumns,
                     created_at: now,
@@ -110,20 +119,24 @@ module.exports = {
                 },
             ];
             // Before 20261209000005 the image URL lived in posts.media_url; afterwards in media_attachments.
-            const postColumns = await queryInterface.describeTable(contentTable);
             await queryInterface.bulkInsert(
                 contentTable,
-                demoPosts.map(({ url, ...post }) => ({
-                    ...post,
+                demoPosts.map(({ url, id, user_id, content, created_at }) => ({
+                    [contentKey]: id,
+                    [renamed ? "author_id" : "user_id"]: user_id,
+                    [renamed ? "text" : "content"]: content,
+                    [renamed ? "published_at" : "created_at"]: created_at,
                     ...(postColumns.media_url ? { media_url: url } : {}),
-                    updated_at: post.created_at,
+                    updated_at: created_at,
                 })),
                 { transaction }
             );
             if (!postColumns.media_url) {
+                // Migration 20261217000500 renamed media_attachments.post_id to content_id.
+                const mediaKey = (await queryInterface.describeTable("media_attachments")).content_id ? "content_id" : "post_id";
                 await queryInterface.bulkInsert(
                     "media_attachments",
-                    demoPosts.map(post => ({ post_id: post.id, url: post.url, media_type: "PHOTO", sort_order: 0 })),
+                    demoPosts.map(post => ({ [mediaKey]: post.id, url: post.url, media_type: "PHOTO", sort_order: 0 })),
                     { transaction }
                 );
             }
@@ -136,16 +149,18 @@ module.exports = {
     },
 
     async down(queryInterface) {
+        const userKey = (await queryInterface.describeTable("users")).user_id ? "user_id" : "id";
+        const contentKey = (await queryInterface.describeTable("content")).content_id ? "content_id" : "id";
         const transaction = await queryInterface.sequelize.transaction();
         try {
             await queryInterface.bulkDelete(
                 "content",
-                { id: { [Op.in]: DEMO_POST_IDS } },
+                { [contentKey]: { [Op.in]: DEMO_POST_IDS } },
                 { transaction }
             );
             await queryInterface.bulkDelete(
                 "users",
-                { id: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
+                { [userKey]: { [Op.in]: DEMO_USERS.map((user) => user.id) } },
                 { transaction }
             );
             await transaction.commit();

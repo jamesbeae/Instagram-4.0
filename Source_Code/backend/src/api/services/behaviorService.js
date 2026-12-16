@@ -4,18 +4,19 @@ const s = require('./socialService');
 
 const VIEW_WINDOW_MS = 10 * 60 * 1000;
 
-exports.record = (userId, type, postId, targetUserId, transaction, requestId) =>
-    behaviorDAO.save({ userId, type, postId, targetUserId, requestId }, transaction);
+// source: the screen the event came from (3.5.2.9), OTHER when the client did not say.
+exports.record = (userId, type, postId, targetUserId, transaction, requestId, source = 'OTHER') =>
+    behaviorDAO.save({ userId, type, postId, targetUserId, requestId, source }, transaction);
 
 // VIEW and SHARE reported by the client. A retried request (same actor and request_id) is recorded
 // once (3.5.3), and reloads or scrolling do not inflate views within ten minutes.
-exports.recordPostEvent = async (userId, postId, type, requestId) => {
+exports.recordPostEvent = async (userId, postId, type, requestId, source) => {
     await s.findPost(postId, userId);
     if (requestId && await behaviorDAO.findByRequest(userId, requestId))
         return { status: 200, duplicate: true };
     if (type !== 'VIEW' || !await behaviorDAO.findRecent(userId, postId, type, new Date(Date.now() - VIEW_WINDOW_MS))) {
         try {
-            await exports.record(userId, type, postId, null, undefined, requestId);
+            await exports.record(userId, type, postId, null, undefined, requestId, source);
         }
         catch (e) {
             // A concurrent retry with the same request_id was recorded first.

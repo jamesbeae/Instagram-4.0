@@ -29,7 +29,8 @@ exports.moderate = async (adminId, postId, action, resolution) => {
         const nextStatus = hide ? CONTENT_STATUS.RESTRICTED : CONTENT_STATUS.ACTIVE;
         const changed = previousStatus !== nextStatus;
         if (changed) await post.update({ status: nextStatus }, { transaction });
-        await auditDAO.save({ adminId, targetUserId: post.userId, action: 'MODERATE_CONTENT', details: { decision: action, resolution, postId: post.id, kind: post.kind, previousStatus, status: nextStatus, changed } }, transaction);
+        await auditDAO.save({ adminId, targetUserId: post.userId, action: 'MODERATE_CONTENT', details: { decision: action, resolution, postId: post.id, kind: post.kind, previousStatus, status: nextStatus, changed },
+            contentId: post.id, previousValue: previousStatus, newValue: nextStatus, reason: resolution }, transaction);
         return changed;
     });
     return { status: 200, changed };

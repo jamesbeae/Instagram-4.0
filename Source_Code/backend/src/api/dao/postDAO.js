@@ -12,7 +12,7 @@ const includes = exports.includes = [
     { model: MediaAttachment, as: 'attachments', attributes: ['id', 'url', 'mediaType', 'sortOrder'] },
 ];
 // Reels show Reels plus regular posts that contain a video attachment.
-const hasVideo = exports.hasVideo = literal(`EXISTS (SELECT 1 FROM media_attachments va WHERE va.post_id = "Post"."id" AND va.media_type = 'VIDEO')`);
+const hasVideo = exports.hasVideo = literal(`EXISTS (SELECT 1 FROM media_attachments va WHERE va.content_id = "Post"."content_id" AND va.media_type = 'VIDEO')`);
 exports.reelScope = { [Op.or]: [{ kind: 'REEL' }, { [Op.and]: [{ kind: 'POST' }, hasVideo] }] };
 exports.notDeleted = { status: { [Op.ne]: CONTENT_STATUS.DELETED } };
 
@@ -42,7 +42,7 @@ exports.findAttachmentsByFile = filename => MediaAttachment.findAll({
 exports.transaction = callback => sequelize.transaction(callback);
 // Posts whose caption contains q (literal, case-insensitive) within the given visibility scope.
 exports.searchByContent = (q, scope, { page, limit }) => Post.findAndCountAll({
-    where: { kind: 'POST', [Op.and]: [scope, sequelize.where(sequelize.fn('strpos', sequelize.fn('lower', sequelize.col('Post.content')), q.toLowerCase()), { [Op.gt]: 0 })] },
+    where: { kind: 'POST', [Op.and]: [scope, sequelize.where(sequelize.fn('strpos', sequelize.fn('lower', sequelize.col('Post.text')), q.toLowerCase()), { [Op.gt]: 0 })] },
     include: includes.map(item => item.as === 'user' ? { ...item, required: true, where: { status: 'active' } } : item),
     distinct: true, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset: (page - 1) * limit,
 });

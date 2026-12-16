@@ -13,9 +13,11 @@ module.exports = (sequelize) =>
             followingId: {
                 type: DataTypes.UUID,
                 allowNull: false,
-                field: "following_id",
+                field: "followed_user_id",
                 primaryKey: true,
             },
+            // 3.5.2.15: the time the follow started.
+            createdAt: { type: DataTypes.DATE, field: "followed_at" },
         },
         { tableName: "follows", underscored: true }
     );

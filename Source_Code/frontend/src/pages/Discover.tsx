@@ -11,6 +11,7 @@ import { shortContentActions } from '../lib/redux/shortContentSlice';
 import type { Post } from '../models/Post';
 import ExploreGrid from './ExploreGrid';
 import ReelsFeed from './ReelsFeed';
+import useEventSource from "../hooks/useEventSource";
 
 type Mode = 'explore' | 'reels';
 type FeedPage = { postsList: Post[]; users?: { _id: string; username: string; fullName?: string; avatar?: string }[]; pagination: { totalPages: number } };
@@ -25,6 +26,7 @@ export default function Discover() {
 }
 
 function DiscoverFeed({ mode, viewerId }: { mode: Mode; viewerId: string | null }) {
+    useEventSource(mode === 'reels' ? 'REELS' : 'EXPLORE');
     const privateHttp = usePrivateHttp();
     const http = viewerId ? privateHttp : publicHttp;
     const dispatch = useAppDispatch();

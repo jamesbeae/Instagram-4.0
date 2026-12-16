@@ -24,26 +24,28 @@ exports.listActiveByIdsSorted = ids => User.findAll({ where: { id: { [Op.in]: id
 exports.findOtherByLower = (field, value, excludeId) => User.findOne({
     where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col(field)), value.toLowerCase()), { id: { [Op.ne]: excludeId } }] },
 });
-exports.lockActiveAdmins = transaction => User.findAll({ where: { role: ROLES.ADMIN, ...active }, attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+exports.lockAdminAccessChanges = transaction =>
+    sequelize.query("SELECT pg_advisory_xact_lock(hashtext('admin-access-changes'))", { transaction });
+exports.lockActiveAdmins = transaction => User.findAll({ where: { role: ROLES.ADMIN, ...active }, attributes: ['id'], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
 exports.setRole = (id, role) => User.update({ role }, { where: { id } });
 exports.count = where => User.count({ where });
 // Accounts the user does not follow, scored by shared interest: posts both liked (x2), the candidate's
 // posts the user liked (x3), accounts the user follows that follow the candidate (x1), and whether the
 // candidate already follows the user (x2).
 exports.suggestionsFor = (userId, limit) => sequelize.query(`
-    SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
-        2 * (SELECT count(*) FROM content_likes mine JOIN content_likes theirs ON theirs.post_id = mine.post_id
-              WHERE mine.user_id = $userId AND theirs.user_id = u.id AND mine.post_id IS NOT NULL)
-      + 3 * (SELECT count(*) FROM content_likes l JOIN content p ON p.id = l.post_id
-              WHERE l.user_id = $userId AND p.user_id = u.id AND p.status = 'active')
-      +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.following_id
-              WHERE mine.follower_id = $userId AND theirs.following_id = u.id)
-      + 2 * (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.following_id = $userId))::int
+    SELECT u.user_id AS id, u.username, u.full_name AS "fullName", u.bio, u.avatar_url AS avatar,
+        2 * (SELECT count(*) FROM content_likes mine JOIN content_likes theirs ON theirs.content_id = mine.content_id
+              WHERE mine.user_id = $userId AND theirs.user_id = u.user_id AND mine.content_id IS NOT NULL)
+      + 3 * (SELECT count(*) FROM content_likes l JOIN content p ON p.content_id = l.content_id
+              WHERE l.user_id = $userId AND p.author_id = u.user_id AND p.status = 'active')
+      +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.followed_user_id
+              WHERE mine.follower_id = $userId AND theirs.followed_user_id = u.user_id)
+      + 2 * (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.user_id AND f.followed_user_id = $userId))::int
         AS score
       FROM users u
-     WHERE u.id <> $userId AND u.status = 'active'
-       AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.following_id = u.id)
-     ORDER BY score DESC, u.created_at DESC, u.id
+     WHERE u.user_id <> $userId AND u.status = 'active'
+       AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.followed_user_id = u.user_id)
+     ORDER BY score DESC, u.created_at DESC, u.user_id
      LIMIT $limit
 `, { bind: { userId, limit }, type: QueryTypes.SELECT });
 // Case-insensitive literal match on username or full name (strpos treats the query literally).

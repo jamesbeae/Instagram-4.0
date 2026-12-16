@@ -16,7 +16,7 @@ vi.mock('./PostDetailModal/PostDescription/PostActions/PostReact', () => ({ defa
 vi.mock('./PostManagement', () => ({ default: () => null }));
 const author = { _id: 'owner', username: 'owner', fullName: 'Owner', email: 'owner@example.com', avatar: null, bio: null };
 const post: Post = { _id: 'post', caption: 'Example caption', userId: author, photoVideo: [], likes: [], comments: [] };
-const comment = { _id: 'comment', content: 'New comment', userId: author, postId: post, likes: [], createdAt: new Date() };
+const comment = { _id: 'comment', content: 'New comment', userId: author, postId: post, createdAt: new Date() };
 const mount = (feed = false, currentUser = author, postData = post) => {
     const store = configureStore({ reducer: { authSlice: () => ({ userInfo: currentUser }), postsListSlice: postsListSlice.reducer }, preloadedState: { postsListSlice: [postData] } });
     render(<Provider store={store}><MemoryRouter>{feed ? <FeedComment postId={postData._id} /> : <PostDescription postData={postData} />}</MemoryRouter></Provider>);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.13 - 2026-12-16
+
+- Đổi tên cột và cập nhật khóa chính của saved_posts và content_likes.
+- Lưu thời điểm đọc thông báo, chi tiết nhật ký quản trị và nguồn sự kiện.
+- Bỏ lượt thích bình luận. Sửa test recommendation và ghi đúng nhật ký khi cập nhật tài khoản đồng thời.
+
 ## 0.1.12 - 2026-12-16
 
 - Đổi tên likes, saves, groups, interactions và reports thành content_likes, saved_posts, relationship_groups, behavior_events và violation_reports; giữ nguyên dữ liệu và cập nhật model/truy vấn liên quan.
