@@ -28,7 +28,7 @@ exports.inboxOf = userId => sequelize.query(`
     SELECT u.id, u.username, u.full_name AS "fullName", u.bio, u.avatar,
         (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.id)
             AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.id AND f2.following_id=$userId)
-            AND u.status='HOAT_DONG') AS "canMessage",
+            AND u.status='active') AS "canMessage",
         (SELECT COUNT(*)::int FROM messages m
             WHERE m.conversation_id = mine.conversation_id AND m.sender_id = u.id AND m.read_at IS NULL
         ) AS "unreadCount",
