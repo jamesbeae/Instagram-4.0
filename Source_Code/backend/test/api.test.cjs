@@ -528,6 +528,22 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/recommended', null, v)).data.postsList.some(p => p._id === privatePost._id), false);
             assert.equal((await request('GET', '/user/get-profile?_id=' + ownerId, null, v)).data.profile.posts.some(p => p._id === privatePost._id), false);
             assert.equal((await request('POST', '/like/create-like-post', { postId: privatePost._id }, v)).status, 404);
+            // 3.3.8: VisibilityController shows the author the current audience and their groups, then saves a new one.
+            const audienceUrl = '/post/' + privatePost._id + '/visibility';
+            const options = (await request('GET', audienceUrl, null, o)).data;
+            assert.deepEqual([options.visibility, options.groupId, options.options], ['group', group.id, ['public', 'group']]);
+            assert(options.groups.some(item => item.id === group.id && item.name === 'Friends'));
+            assert.equal((await request('GET', audienceUrl, null, v)).status, 403);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'public' }, v)).status, 403);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'group' }, o)).status, 400);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'followers' }, o)).status, 400);
+            const viewersList = (await request('POST', '/groups', { name: 'Viewer list' }, v)).data.group;
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'group', groupId: viewersList.id }, o)).status, 403);
+            await request('DELETE', '/groups/' + viewersList.id, null, v);
+            assert.deepEqual((await request('PATCH', audienceUrl, { visibility: 'public' }, o)).data, { status: 200, visibility: 'public', groupId: null });
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 200);
+            assert.equal((await request('PATCH', audienceUrl, { visibility: 'group', groupId: group.id }, o)).data.groupId, group.id);
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 404);
             await request('POST', '/user/create-follow', { userId: viewerId }, o);
             await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, o);
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 200);
