@@ -17,10 +17,14 @@ module.exports = {
         const hidePostReport = resolutions
             ? `EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = ${reportTable}.id AND rr.action_taken IN ('AN_NOI_DUNG', 'hide_content'))`
             : "status = 'hide-post'";
+        // 20261217000600 renamed the notifications columns.
+        const n = (await queryInterface.describeTable('notifications')).notification_id
+            ? { id: 'notification_id', sender: 'related_user_id', receiver: 'recipient_id', post: 'content_id', type: 'notification_type', content: 'text' }
+            : { id: 'id', sender: 'sender_id', receiver: 'receiver_id', post: 'post_id', type: 'type', content: 'content' };
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`
                 INSERT INTO notifications (
-                    id, sender_id, receiver_id, post_id, type, content, read, created_at, updated_at
+                    ${n.id}, ${n.sender}, ${n.receiver}, ${n.post}, ${n.type}, ${n.content}, read, created_at, updated_at
                 )
                 SELECT
                     gen_random_uuid(),
@@ -56,9 +60,9 @@ module.exports = {
                 WHERE ${hiddenPost}
                     AND NOT EXISTS (
                         SELECT 1 FROM notifications AS existing
-                        WHERE existing.receiver_id = post.${postAuthor}
-                            AND existing.post_id = post.${postKey}
-                            AND existing.type = 'CONTENT_MODERATED'
+                        WHERE existing.${n.receiver} = post.${postAuthor}
+                            AND existing.${n.post} = post.${postKey}
+                            AND existing.${n.type} = 'CONTENT_MODERATED'
                     )
             `, { transaction });
         });

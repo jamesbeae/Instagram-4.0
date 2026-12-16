@@ -52,7 +52,9 @@ test('moderation notification backfill deduplicates historic reports and preserv
         const before = (await client.query('SELECT * FROM notifications WHERE id=$1', [existingId])).rows[0];
         const upgrade = spawnSync(process.execPath, ['node_modules/sequelize-cli/lib/sequelize', 'db:migrate'], { env, encoding: 'utf8' });
         assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
-        const notices = () => client.query("SELECT * FROM notifications WHERE type='CONTENT_MODERATED' ORDER BY id");
+        // Migration 20261217000600 renamed the notification columns; read them under the names used before the upgrade.
+        const legacyNotifications = 'SELECT notification_id AS id, related_user_id AS sender_id, recipient_id AS receiver_id, content_id AS post_id, notification_type AS type, text AS content, read, created_at, updated_at FROM notifications';
+        const notices = () => client.query(legacyNotifications + " WHERE notification_type='CONTENT_MODERATED' ORDER BY notification_id");
         await t.test('multiple reports produce one notice with the latest resolution', async () => {
             const matches = (await notices()).rows.filter(n => n.post_id === hiddenPost);
             assert.equal(matches.length, 1);
@@ -65,7 +67,7 @@ test('moderation notification backfill deduplicates historic reports and preserv
         await t.test('existing notice stays unchanged and visible/open-only posts are excluded', async () => {
             assert.equal((await notices()).rows.length, 2);
             // Later migrations add columns; the columns that existed before the upgrade must be unchanged.
-            const after = (await client.query('SELECT * FROM notifications WHERE id=$1', [existingId])).rows[0];
+            const after = (await client.query(legacyNotifications + ' WHERE notification_id=$1', [existingId])).rows[0];
             assert.deepEqual(Object.fromEntries(Object.keys(before).map(key => [key, after[key]])), before);
         });
         sequelize = new Sequelize(source.href, { logging: false });
@@ -78,7 +80,7 @@ test('moderation notification backfill deduplicates historic reports and preserv
         });
         await t.test('a rerun after the English status values still finds hidden posts', async () => {
             assert.equal((await client.query('SELECT status FROM content WHERE content_id=$1', [hiddenPost])).rows[0].status, 'restricted');
-            await client.query("DELETE FROM notifications WHERE type='CONTENT_MODERATED' AND post_id=$1", [hiddenPost]);
+            await client.query("DELETE FROM notifications WHERE notification_type='CONTENT_MODERATED' AND content_id=$1", [hiddenPost]);
             await migration.up(sequelize.getQueryInterface());
             const actual = (await notices()).rows;
             assert.equal(actual.length, 2); // Excludes visible content and the open-only report.
@@ -95,7 +97,7 @@ test('moderation notification backfill deduplicates historic reports and preserv
             const statuses = require('../src/database/migrations/20261216000000-english-status-values');
             await statuses.down(sequelize.getQueryInterface());
             assert.equal((await client.query('SELECT status FROM content WHERE content_id=$1', [hiddenPost])).rows[0].status, 'HAN_CHE');
-            await client.query("DELETE FROM notifications WHERE type='CONTENT_MODERATED' AND post_id=$1", [hiddenPost]);
+            await client.query("DELETE FROM notifications WHERE notification_type='CONTENT_MODERATED' AND content_id=$1", [hiddenPost]);
             await migration.up(sequelize.getQueryInterface());
             const actual = (await notices()).rows;
             assert.equal(actual.length, 2);
