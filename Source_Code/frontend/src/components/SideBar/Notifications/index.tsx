@@ -4,6 +4,7 @@ import SidebarPanel from "../SidebarPanel";
 import NotificationsTag from "./NotificationsTag";
 import { Link, useNavigate } from "react-router-dom";
 import { sideBarActions } from "../../../lib/redux/sideBarSlice";
+import useEventSource from "../../../hooks/useEventSource";
 
 export default function NotificationsModal({ notifications, onDismiss, onSetRead }: {
     notifications: Notification[];
@@ -11,6 +12,7 @@ export default function NotificationsModal({ notifications, onDismiss, onSetRead
     onSetRead: (id: string, read: boolean) => Promise<boolean>;
 }) {
     const isOpen = useAppSelector(state => state.sideBarSlice.openedModal === "notifications");
+    useEventSource(isOpen ? "NOTIFICATIONS" : null);
     const user = useAppSelector(state => state.authSlice.userInfo);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();

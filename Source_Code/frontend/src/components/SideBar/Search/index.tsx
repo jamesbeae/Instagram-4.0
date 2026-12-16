@@ -11,6 +11,7 @@ import { postDetailModalActions } from "../../../lib/redux/postDetailModalSlice"
 import type { User } from "../../../models/User";
 import type { Post } from "../../../models/Post";
 import "./Search.css";
+import useEventSource from "../../../hooks/useEventSource";
 
 const searchScopes = [
     { value: "all", label: "All" },
@@ -28,6 +29,7 @@ const SearchModal = () => {
     const { pathname } = useLocation();
     const http = usePrivateHttp();
     const isOpen = openedModal === "search";
+    useEventSource(isOpen ? "SEARCH" : null);
     const [search, setSearch] = useState("");
     const [scope, setScope] = useState<Scope>("all");
     const [{ users, posts, pages, total }, setResults] = useState(emptyResults);

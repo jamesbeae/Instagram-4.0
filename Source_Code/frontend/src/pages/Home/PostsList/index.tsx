@@ -11,6 +11,7 @@ import usePrivateHttp from "../../../hooks/usePrivateHttp";
 import { useAppDispatch, useAppSelector } from "../../../hooks/useStore";
 import { postsListActions } from "../../../lib/redux/postsListSlice";
 import type { Post } from "../../../models/Post";
+import useEventSource from "../../../hooks/useEventSource";
 
 const feedOptions = [{ id: "recommended", label: "For you" }, { id: "recent", label: "Follow" }] as const;
 type FeedMode = typeof feedOptions[number]["id"];
@@ -24,6 +25,7 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const posts = useAppSelector(state => state.postsListSlice);
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [mode, setMode] = useState<FeedMode>("recommended");
+    useEventSource(mode === "recommended" ? "FOR_YOU" : "FOLLOWING");
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);
     const [error, setError] = useState("");
