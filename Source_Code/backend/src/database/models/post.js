@@ -4,13 +4,14 @@ module.exports = (sequelize) => sequelize.define("Post", {
         type: DataTypes.UUID,
         defaultValue: DataTypes.UUIDV4,
         primaryKey: true,
+        field: "content_id",
     },
     userId: {
         type: DataTypes.UUID,
         allowNull: false,
-        field: "user_id",
+        field: "author_id",
     },
-    kind: { type: DataTypes.STRING, defaultValue: "POST" },
+    kind: { type: DataTypes.STRING, defaultValue: "POST", field: "content_type" },
     expiresAt: DataTypes.DATE,
     visibility: { type: DataTypes.STRING, defaultValue: "public" },
     groupId: DataTypes.UUID,
@@ -32,5 +33,8 @@ module.exports = (sequelize) => sequelize.define("Post", {
         type: DataTypes.TEXT,
         allowNull: false,
         defaultValue: "",
+        field: "text",
     },
+    // 3.5.2.8: the publication time is stored in published_at.
+    createdAt: { type: DataTypes.DATE, field: "published_at" },
 }, { tableName: "content", underscored: true });

@@ -80,7 +80,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         const viewer = await user('feed-viewer'), liker = await user('known-liker'), author = await user('feed-author');
         const post = async (text, age, visibility = 'public') => (await client.query(
             `WITH created AS (
-                INSERT INTO content (user_id,content,created_at,updated_at,visibility) VALUES ($1,$2,$3,$3,$4) RETURNING id
+                INSERT INTO content (author_id,text,published_at,updated_at,visibility) VALUES ($1,$2,$3,$3,$4) RETURNING content_id AS id
              ), attachment AS (
                 INSERT INTO media_attachments (post_id,url,media_type,sort_order) SELECT id,'https://example.com/test.jpg','PHOTO',0 FROM created
              ) SELECT id FROM created`,
@@ -161,7 +161,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(als(await readFeed())?.alsAvailable, false);
 
         const hidden = before.second.postsList[0]._id;
-        await client.query("UPDATE content SET status='restricted' WHERE id=$1", [hidden]);
+        await client.query("UPDATE content SET status='restricted' WHERE content_id=$1", [hidden]);
         const secondAgain = await get(2, before.first.pagination.feedId);
         assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.slice(1).map(post => post._id));
         const foreign = await request('/post/recommended?page=2&feedId=' + before.first.pagination.feedId, liker);
