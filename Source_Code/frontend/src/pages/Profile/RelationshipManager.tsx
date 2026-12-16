@@ -6,7 +6,7 @@ import { useAppSelector } from '../../hooks/useStore';
 import type { Profile } from '../../models/Profile';
 import type { User } from '../../models/User';
 
-type GroupMember = { id: string; userId: string; user?: User };
+type GroupMember = { groupId: string; userId: string; user?: User };
 type RelationGroup = { id: string; name: string; members: GroupMember[] };
 type RelationProfile = Profile & { followers?: User[]; followings?: User[] };
 
@@ -89,7 +89,7 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
                         <option value="">Thêm thành viên</option>
                         {users.filter(user => user._id !== userId && !group.members.some(member => member.userId === user._id)).map(user => <option key={user._id} value={user._id}>{user.username || user.fullName}</option>)}
                     </select>
-                    {group.members.map(member => <span key={member.id} className="inline-flex items-center gap-2 rounded-full bg-lightDark px-3 py-1 text-sm">{member.user?.username || 'Tài khoản'}<button type="button" aria-label={`Xóa ${member.user?.username || 'thành viên'} khỏi ${group.name}`} disabled={busy} onClick={() => void run(() => http.delete(`/groups/${group.id}/members/${member.userId}`))}>×</button></span>)}
+                    {group.members.map(member => <span key={member.userId} className="inline-flex items-center gap-2 rounded-full bg-lightDark px-3 py-1 text-sm">{member.user?.username || 'Tài khoản'}<button type="button" aria-label={`Xóa ${member.user?.username || 'thành viên'} khỏi ${group.name}`} disabled={busy} onClick={() => void run(() => http.delete(`/groups/${group.id}/members/${member.userId}`))}>×</button></span>)}
                 </div>
             </article>)}</div>
         </div>}

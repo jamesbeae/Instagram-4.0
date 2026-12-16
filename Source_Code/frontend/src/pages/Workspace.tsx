@@ -47,7 +47,7 @@ export default function Workspace() {
             </form>
             {groups.map(group => <section key={group.id} className="border border-lightDark rounded p-4 space-y-3">
                 <h2 className="font-semibold">{group.name}</h2>
-                <div>{group.members.map((member: any) => <div key={member.id} className="flex gap-4">{member.user?.username}<button onClick={() => void run(() => http.delete(`/groups/${group.id}/members/${member.userId}`))}>Remove</button></div>)}</div>
+                <div>{group.members.map((member: any) => <div key={member.userId} className="flex gap-4">{member.user?.username}<button onClick={() => void run(() => http.delete(`/groups/${group.id}/members/${member.userId}`))}>Remove</button></div>)}</div>
                 <select aria-label={`Add member to ${group.name}`} className="bg-dark border p-2" value="" onChange={e => { if (e.target.value) void run(() => http.post(`/groups/${group.id}/members`, { userId: e.target.value })); }}>
                     <option value="">Add a followed account</option>
                     {users.filter(user => !group.members.some((member: any) => member.userId === user._id)).map(user => <option key={user._id} value={user._id}>{user.username}</option>)}
