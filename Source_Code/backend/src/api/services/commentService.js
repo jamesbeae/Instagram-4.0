@@ -7,7 +7,7 @@ const notifications = require('./notificationService');
 
 const validText = content => typeof content === 'string' && content.trim() && content.length <= 2200;
 
-exports.comment = async (userId, postId, content, parentCommentId, requestId) => {
+exports.comment = async (userId, postId, content, parentCommentId, requestId, source) => {
     const post = await s.findInteractivePost(postId, userId);
     // Same author and request_id: the earlier submission was stored, return it instead of a copy.
     const retried = async () => {
@@ -31,7 +31,7 @@ exports.comment = async (userId, postId, content, parentCommentId, requestId) =>
     try {
         saved = await postDAO.transaction(async transaction => {
             const created = await commentDAO.create({ userId, postId, parentCommentId: parent?.id || null, content: content.trim(), requestId }, transaction);
-            await behavior.record(userId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, parent?.userId || null, transaction, requestId);
+            await behavior.record(userId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, parent?.userId || null, transaction, requestId, source);
             const notification = await notifications.notify(userId, receiverId, parent ? 'COMMENT_REPLY' : 'COMMENT', postId, transaction, parent ? ' replied to your comment' : undefined);
             return { comment: await commentDAO.findWithAuthor(created.id, transaction), notification };
         });
@@ -46,7 +46,7 @@ exports.comment = async (userId, postId, content, parentCommentId, requestId) =>
     notifications.emit(receiverId, notification);
     return { status: 201, comment: s.commentJSON(comment) };
 };
-exports.createComment = (postId, userId, content, parentCommentId, requestId) => exports.comment(userId, postId, content, parentCommentId, requestId);
+exports.createComment = (postId, userId, content, parentCommentId, requestId, source) => exports.comment(userId, postId, content, parentCommentId, requestId, source);
 
 exports.getComments = async (postId, currentUserId) => {
     await s.findPost(postId, currentUserId);
