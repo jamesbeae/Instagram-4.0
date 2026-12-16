@@ -474,6 +474,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.likes.length, 0);
             assert.equal((await request('GET', '/post/' + post._id, null, v)).data.post.isSaved, false);
         });
+        // 3.5.2.9: each event records the screen named in X-Event-Source; missing or unknown values become OTHER.
+        await t.test('behaviour events record the screen they come from', async () => {
+            const send = (method, source) => fetch(api + '/post/' + post._id + '/save', { method, headers: { Authorization: 'Bearer ' + v, ...(source ? { 'X-Event-Source': source } : {}) } });
+            assert.equal((await send('POST', 'for_you')).status, 200);
+            assert.equal((await send('DELETE', 'not-a-screen')).status, 200);
+            const activity = (await request('GET', '/user/activity', null, v)).data.activity;
+            assert.equal(activity.find(e => e.type === 'SAVE').source, 'FOR_YOU');
+            assert.equal(activity.find(e => e.type === 'UNSAVE').source, 'OTHER');
+        });
         await t.test('relation lists and all private-post endpoints enforce membership', async () => {
             const group = (await request('POST', '/groups', { name: 'Friends' }, o)).data.group;
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, v)).status, 404);

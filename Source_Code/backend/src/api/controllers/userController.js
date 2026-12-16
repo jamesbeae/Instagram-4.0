@@ -1,5 +1,6 @@
 // UserController (report 3.2.1.2): profiles, follows and the creator role.
 const Joi = require('joi');
+const eventSource = require('../helpers/eventSource');
 const { handle } = require('./respond');
 const userService = require('../services/userService');
 const s = require('../services/socialService');
@@ -17,8 +18,8 @@ exports.getUserProfile = handle((req, res) => {
     noStore(res);
     return userService.getUserProfile(req.query._id, req.currentUser?.id);
 });
-exports.createFollow = handle(req => userService.createFollow(req.currentUser.id, req.body.userId));
-exports.deleteFollow = handle(req => userService.deleteFollow(req.currentUser.id, req.body.userId));
+exports.createFollow = handle(req => userService.createFollow(req.currentUser.id, req.body.userId, eventSource.fromRequest(req)));
+exports.deleteFollow = handle(req => userService.deleteFollow(req.currentUser.id, req.body.userId, eventSource.fromRequest(req)));
 // PATCH /user/profile (body validated by the route) and PATCH /user/me.
 exports.updateProfile = handle((req, res) => {
     noStore(res);
