@@ -26,8 +26,8 @@ const schema = (m, user, post, report, t, r, c, rc) => `
     ALTER TABLE messages DROP CONSTRAINT messages_delivery_status_check;
     DROP INDEX IF EXISTS users_active_admins;
     DROP INDEX IF EXISTS ${t}_status_feed;
-    DROP INDEX IF EXISTS ${r}_one_open_post_report_per_reporter;
-    DROP INDEX IF EXISTS ${r}_one_open_user_report_per_reporter;
+    DROP INDEX IF EXISTS ${rc.openPost};
+    DROP INDEX IF EXISTS ${rc.openUser};
 
     -- Replace the functions before the updates below fire their deferred triggers.
     CREATE OR REPLACE FUNCTION keep_last_active_admin() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -91,9 +91,9 @@ const schema = (m, user, post, report, t, r, c, rc) => `
 
     CREATE INDEX users_active_admins ON users (role) WHERE role = 'ADMIN' AND status = '${user.ACTIVE}';
     CREATE INDEX ${t}_status_feed ON ${t} (${c.type}, ${c.published} DESC, ${c.id} DESC) WHERE status = '${post.ACTIVE}';
-    CREATE UNIQUE INDEX ${r}_one_open_post_report_per_reporter
+    CREATE UNIQUE INDEX ${rc.openPost}
         ON ${r} (reporter_id, ${rc.post}) WHERE status = '${report.PENDING}' AND ${rc.post} IS NOT NULL;
-    CREATE UNIQUE INDEX ${r}_one_open_user_report_per_reporter
+    CREATE UNIQUE INDEX ${rc.openUser}
         ON ${r} (reporter_id, ${rc.target}) WHERE status = '${report.PENDING}' AND ${rc.target} IS NOT NULL;
 `;
 
@@ -117,6 +117,12 @@ const run = (queryInterface, m, names) => queryInterface.sequelize.transaction(a
     const rc = (await queryInterface.describeTable(r, { transaction })).report_id
         ? { id: 'report_id', post: 'content_id', target: 'reported_user_id' }
         : { id: 'id', post: 'post_id', target: 'target_user_id' };
+    // 20261218001200 renamed the open-report indexes to uq_pending_content_report and uq_pending_user_report.
+    const [[{ indexesRenamed }]] = await queryInterface.sequelize.query(
+        "SELECT to_regclass('public.uq_pending_content_report') IS NOT NULL AS \"indexesRenamed\"", { transaction });
+    Object.assign(rc, indexesRenamed
+        ? { openPost: 'uq_pending_content_report', openUser: 'uq_pending_user_report' }
+        : { openPost: r + '_one_open_post_report_per_reporter', openUser: r + '_one_open_user_report_per_reporter' });
     // Report resolutions are append-only once 20261218001000 has run; this rewrite of stored values is allowed.
     await queryInterface.sequelize.query("SET LOCAL app.rewrite_history = 'on'", { transaction });
     await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, t, r, c, rc), { transaction });
