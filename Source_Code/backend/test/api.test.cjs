@@ -319,7 +319,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const conversationClient = new Client({ connectionString: source.href });
             await conversationClient.connect();
             try {
-                const { rows: [stored] } = await conversationClient.query('SELECT conversation_id FROM messages WHERE id=$1', [sent.message._id]);
+                const { rows: [stored] } = await conversationClient.query('SELECT conversation_id FROM messages WHERE message_id=$1', [sent.message._id]);
                 assert.equal(sent.message.conversationId, stored.conversation_id);
                 const { rows: members } = await conversationClient.query('SELECT user_id FROM conversation_members WHERE conversation_id=$1 ORDER BY user_id', [stored.conversation_id]);
                 assert.deepEqual(members.map(m => m.user_id), [ownerId, viewerId].sort());
@@ -340,12 +340,12 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 await assert.rejects(inTransaction([
                     ['INSERT INTO conversations(id) VALUES($1)', [duplicate]],
                     ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [duplicate, ownerId, viewerId]],
-                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'dup',now(),now())", [duplicate, ownerId]],
+                    ["INSERT INTO messages(conversation_id,sender_id,text,sent_at,updated_at) VALUES($1,$2,'dup',now(),now())", [duplicate, ownerId]],
                 ]), /already have a conversation/);
                 // A third member is rejected, and a non-member cannot be a sender.
                 const outsider = (await request('POST', '/auth/register', { email: 'outsider@example.com', fullName: 'Outside User', username: 'outsider_user', password: 'Outsider123', confirmPassword: 'Outsider123' })).data.data._id;
                 await assert.rejects(inTransaction([['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)', [stored.conversation_id, outsider]]]), /exactly two members/);
-                await assert.rejects(inTransaction([["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'x',now(),now())", [stored.conversation_id, outsider]]]), /messages_sender_is_member/);
+                await assert.rejects(inTransaction([["INSERT INTO messages(conversation_id,sender_id,text,sent_at,updated_at) VALUES($1,$2,'x',now(),now())", [stored.conversation_id, outsider]]]), /messages_sender_is_member/);
                 // Removing or moving a member, or deleting every message, may not leave an invalid conversation.
                 await assert.rejects(inTransaction([['DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId]]]), /exactly two members/);
                 await assert.rejects(inTransaction([['UPDATE conversation_members SET user_id=$3 WHERE conversation_id=$1 AND user_id=$2', [stored.conversation_id, ownerId, outsider]]]), /Conversation members cannot be changed/);
@@ -356,7 +356,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 await inTransaction([
                     ['INSERT INTO conversations(id) VALUES($1)', [disposable]],
                     ['INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)', [disposable, ownerId, outsider]],
-                    ["INSERT INTO messages(conversation_id,sender_id,contents,created_at,updated_at) VALUES($1,$2,'temp',now(),now())", [disposable, ownerId]],
+                    ["INSERT INTO messages(conversation_id,sender_id,text,sent_at,updated_at) VALUES($1,$2,'temp',now(),now())", [disposable, ownerId]],
                 ]);
                 await inTransaction([['DELETE FROM conversations WHERE id=$1', [disposable]]]);
                 assert.equal((await conversationClient.query('SELECT count(*)::int AS n FROM conversation_members WHERE conversation_id=$1', [disposable])).rows[0].n, 0);
