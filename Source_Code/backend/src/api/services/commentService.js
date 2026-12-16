@@ -8,7 +8,7 @@ const notifications = require('./notificationService');
 const validText = content => typeof content === 'string' && content.trim() && content.length <= 2200;
 
 exports.comment = async (userId, postId, content, parentCommentId, requestId) => {
-    const post = await s.findPost(postId, userId);
+    const post = await s.findInteractivePost(postId, userId);
     // Same author and request_id: the earlier submission was stored, return it instead of a copy.
     const retried = async () => {
         const stored = await commentDAO.findByRequest(userId, requestId);

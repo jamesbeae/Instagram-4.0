@@ -515,6 +515,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), false);
             await request('POST', '/user/create-follow', { userId: ownerId }, v);
             assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), true);
+            // 3.5.3: likes, saves and comments apply to posts and reels, not stories.
+            assert.equal((await request('POST', '/like/create-like-post', { postId: story._id }, v)).status, 400);
+            assert.equal((await request('POST', '/post/' + story._id + '/save', null, v)).status, 400);
+            assert.equal((await request('POST', '/comment/create-comment', { postId: story._id, content: 'Nice story' }, v)).status, 400);
+            assert.equal((await request('GET', '/post/' + story._id, null, v)).data.post.isSaved, false);
             await request('POST', '/user/delete-follow', { userId: ownerId }, v);
             assert.equal((await request('GET', '/post/stories', null, v)).data.postsList.some(p => p._id === story._id), false);
             assert.equal((await request('GET', '/post/feed', null, v)).data.postsList.some(p => p._id === story._id), false);
