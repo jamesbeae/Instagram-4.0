@@ -747,8 +747,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 await assert.rejects(auditClient.query("UPDATE admin_actions SET reason='Changed later' WHERE action_id=$1", [reportAction.id]), /cannot be edited/);
                 await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=$2 WHERE action_id=$1', [reportAction.id, post._id]), /cannot be edited/);
                 await assert.rejects(auditClient.query('DELETE FROM admin_actions WHERE action_id=$1', [reportAction.id]), /cannot be deleted/);
+                await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id]), /cannot be edited/);
                 await auditClient.query('BEGIN');
-                assert.equal((await auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id])).rowCount, 1);
+                await auditClient.query('DELETE FROM content WHERE content_id=$1', [flagged._id]);
+                assert.deepEqual((await auditClient.query('SELECT content_id,report_id FROM admin_actions WHERE action_id=$1', [reportAction.id])).rows,
+                    [{ content_id: null, report_id: null }]);
                 await auditClient.query('ROLLBACK');
             } finally { await auditClient.end(); }
             const [reviewerNotifications, authorNotifications] = await Promise.all([
@@ -877,11 +880,12 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 // 3.5.3: resolutions and behaviour history are append-only.
                 await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /report_resolutions is append-only and cannot be deleted/);
                 await assert.rejects(reportClient.query("UPDATE report_resolutions SET resolution_reason='Changed later' WHERE report_id=$1", [id]), /cannot be edited/);
-                // 3.5.2.4: every resolution names its reviewer.
-                assert.equal((await reportClient.query("SELECT is_nullable FROM information_schema.columns WHERE table_name='report_resolutions' AND column_name='reviewer_id'")).rows[0].is_nullable, 'NO');
                 await assert.rejects(reportClient.query('DELETE FROM behavior_events WHERE actor_id=$1', [viewerId]), /behavior_events is append-only and cannot be deleted/);
                 await assert.rejects(reportClient.query("UPDATE behavior_events SET event_type='VIEW' WHERE actor_id=$1", [viewerId]), /cannot be edited/);
                 const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
+                await assert.rejects(reportClient.query(`INSERT INTO report_resolutions
+                    (report_id, decision, action_taken, resolution_reason)
+                    VALUES ($1, 'no_violation', 'none', 'Missing reviewer')`, [pending.id]), /require a reviewer/);
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE report_id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
             } finally { await reportClient.end(); }
