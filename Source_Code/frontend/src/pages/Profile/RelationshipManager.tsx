@@ -65,7 +65,7 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
 
     if (!isOwner) return null;
     // Rendered into document.body so the backdrop covers the whole window, not just the profile column.
-    return createPortal(<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    return createPortal(<div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(0_0_0/0.65)] p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="relationship-manager-title" className="flex max-h-[min(88vh,760px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-lightDark bg-dark text-foreground shadow-2xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-lightDark px-5 py-4 sm:px-6">
             <div><h2 id="relationship-manager-title" className="text-lg font-semibold">Manage Groups</h2><p className="mt-1 text-sm text-textSecondGray">Organize your groups and manage your connections.</p></div>
