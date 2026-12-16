@@ -26,7 +26,8 @@ const requestId = () => ({ type: D.UUID, allowNull: false, defaultValue: D.UUIDV
 const define = (name, tableName, fields) => sequelize.define(name, {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true }, ...fields
 }, { tableName, underscored: true });
-const Like = define('Like', 'content_likes', { userId: uuid(), postId: { type: D.UUID }, commentId: { type: D.UUID } });
+// 3.5.2.6: column names follow the report; the attributes keep the names the API already uses.
+const Like = define('Like', 'content_likes', { userId: uuid(), postId: { type: D.UUID, field: 'content_id' }, commentId: { type: D.UUID }, createdAt: { type: D.DATE, field: 'liked_at' } });
 // 3.5.2.2: comments are keyed by comment_id and store their content and text in content_id and text.
 const Comment = define('Comment', 'comments', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'comment_id' }, userId: uuid(), postId: { ...uuid(), field: 'content_id' }, parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false, field: 'text' }, requestId: requestId() });
 const Save = define('Save', 'saved_posts', { userId: uuid(), postId: uuid() });
