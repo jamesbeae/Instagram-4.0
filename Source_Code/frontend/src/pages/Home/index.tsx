@@ -1,10 +1,23 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import OptionGroup from "../../components/UI/OptionGroup";
 import PostsList from "./PostsList";
 import RightSide from "./RightSide";
 import StoryList from "./StoryList";
 
+// 3.6.5: tabs above the feed switch between posts, stories and reels.
+const contentTabs = [{ id: "posts", label: "Bài viết" }, { id: "stories", label: "Story" }, { id: "reels", label: "Reels" }] as const;
+type ContentTab = typeof contentTabs[number]["id"];
+
 const Home = () => {
     const feedRoot = useRef<HTMLDivElement>(null);
+    const navigate = useNavigate();
+    const [tab, setTab] = useState<ContentTab>("posts");
+    const choose = (next: ContentTab) => {
+        // Reels have their own viewer (3.6.19).
+        if (next === "reels") navigate("/reels");
+        else setTab(next);
+    };
 
     return (
         <div ref={feedRoot} className="home-layout home-dashboard flex-1 min-w-0 overflow-auto scrollbar-hide">
@@ -14,10 +27,13 @@ const Home = () => {
                         <span className="home-page-eyebrow">ZOCIAL / HOME</span>
                         <h1>Your feed</h1>
                     </div>
+                    <OptionGroup label="Loại nội dung" options={contentTabs} value={tab} onChange={choose} />
                 </header>
                 <main className="home-feed-column">
                     <StoryList />
-                    <PostsList rootRef={feedRoot} />
+                    {tab === "posts"
+                        ? <PostsList rootRef={feedRoot} />
+                        : <p className="home-tab-note">Chọn một story ở trên để xem. Story hết hạn sau 24 giờ.</p>}
                 </main>
             </div>
             <RightSide />
