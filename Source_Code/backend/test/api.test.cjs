@@ -679,6 +679,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true, reason: 'Repeated spam accounts' }, o)).status, 200);
             const accountAction = (await request('GET', '/admin/actions', null, o)).data.actions.find(action => action.action === 'UPDATE_USER' && action.targetUserId === disabledTarget._id);
             assert.deepEqual(accountAction.details, { disabled: true, reason: 'Repeated spam accounts' });
+            // 3.5.2.14: the log keeps the reason and the access before and after the change.
+            assert.equal(accountAction.reason, 'Repeated spam accounts');
+            assert.equal(JSON.parse(accountAction.previousValue).status, 'active');
+            assert.equal(JSON.parse(accountAction.newValue).status, 'locked');
             assert.equal((await request('GET', '/admin/users', null, o)).data.users.find(user => user._id === disabledTarget._id).email, 'disabled@example.com');
             assert.equal((await request('POST', '/user/create-follow', { userId: disabledTarget._id }, v)).status, 404);
             assert.equal((await request('POST', '/user/delete-follow', { userId: disabledTarget._id }, v)).status, 404);
@@ -690,6 +694,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
             const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'NHAY_CAM' }, o)).data.report;
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
+            const reportAction = (await request('GET', '/admin/actions', null, o)).data.actions.find(action => action.action === 'RESOLVE_REPORT' && action.reportId === flag.id);
+            assert.deepEqual([reportAction.contentId, reportAction.previousValue, reportAction.newValue, reportAction.reason], [flagged._id, 'active', 'restricted', 'Reviewed and hid the reported post.']);
             const [reviewerNotifications, authorNotifications] = await Promise.all([
                 request('GET', '/notification/get-all', null, o),
                 request('GET', '/notification/get-all', null, v),

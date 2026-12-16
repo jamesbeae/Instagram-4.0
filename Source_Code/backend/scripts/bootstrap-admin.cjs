@@ -64,6 +64,7 @@ async function main() {
         }, { transaction });
         await AdminAction.create({
             adminId: user.id, targetUserId: user.id, action: 'BOOTSTRAP_ADMIN', details: { source: 'operator_cli' },
+            newValue: JSON.stringify({ role: 'ADMIN', status: 'active' }), reason: 'First administrator created by the operator.',
         }, { transaction });
     });
     console.log('Admin account created. Sign in with the email and password you supplied.');

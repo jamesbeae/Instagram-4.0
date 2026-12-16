@@ -16,6 +16,10 @@ exports.updateUser = async (adminId, userId, data) => {
     const update = { tokenVersion: user.tokenVersion + 1, refreshToken: null };
     if (data.disabled !== undefined) update.status = data.disabled ? USER_STATUS.LOCKED : USER_STATUS.ACTIVE;
     if (data.role) update.role = roleFromName(data.role);
+    // 3.5.2.14: the log keeps the access before and after the change and the administrator's reason.
+    const access = (role, status) => JSON.stringify({ role: roleName(role), status });
+    const previousValue = access(user.role, user.status);
+    const newValue = access(update.role ?? user.role, update.status ?? user.status);
     await postDAO.transaction(async transaction => {
         // 2.2.2: a change may not leave the system without an active administrator.
         const losesAdmin = user.role === ROLES.ADMIN && !user.disabled
@@ -23,7 +27,7 @@ exports.updateUser = async (adminId, userId, data) => {
         if (losesAdmin && !(await userDAO.lockActiveAdmins(transaction)).some(admin => admin.id !== user.id))
             throw s.error(409, 'At least one active administrator must remain');
         await user.update(update, { transaction });
-        await auditDAO.save({ adminId, targetUserId: user.id, action: 'UPDATE_USER', details: data }, transaction);
+        await auditDAO.save({ adminId, targetUserId: user.id, action: 'UPDATE_USER', details: data, previousValue, newValue, reason: data.reason }, transaction);
     });
     s.disconnectUser(user.id);
     return { status: 200 };
