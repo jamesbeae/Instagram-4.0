@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAppSelector } from "../../hooks/useStore";
 import type { Profile as ProfileType } from "../../models/Profile";
+import type { Post } from "../../models/Post";
 import { getUserProfile } from "../../services/userService";
 import usePrivateHttp from "../../hooks/usePrivateHttp";
 import TopInformation from "./TopInformation";
@@ -51,8 +52,21 @@ const Profile = () => {
         return () => { active = false; };
     }, [_id, privateHttp]);
     useEffect(() => {
-        const remove = (e: Event) => setProfile(p => p ? { ...p, posts: p.posts.filter(post => post._id !== (e as CustomEvent<string>).detail), reels: (p.reels || []).filter(post => post._id !== (e as CustomEvent<string>).detail), saved: (p.saved || []).filter(post => post._id !== (e as CustomEvent<string>).detail) } : p);
-        const update = (e: Event) => setProfile(p => p ? { ...p, posts: p.posts.map(post => post._id === (e as CustomEvent).detail._id ? (e as CustomEvent).detail : post), reels: (p.reels || []).map(post => post._id === (e as CustomEvent).detail._id ? (e as CustomEvent).detail : post), saved: (p.saved || []).map(post => post._id === (e as CustomEvent).detail._id ? (e as CustomEvent).detail : post) } : p);
+        const updateCollections = (transform: (items: Post[]) => Post[]) => setProfile(current => current ? {
+            ...current,
+            posts: transform(current.posts),
+            stories: transform(current.stories ?? []),
+            reels: transform(current.reels ?? []),
+            saved: transform(current.saved ?? []),
+        } : current);
+        const remove = (event: Event) => {
+            const postId = (event as CustomEvent<string>).detail;
+            updateCollections(items => items.filter(post => post._id !== postId));
+        };
+        const update = (event: Event) => {
+            const post = (event as CustomEvent<Post>).detail;
+            updateCollections(items => items.map(item => item._id === post._id ? post : item));
+        };
         window.addEventListener('post-deleted', remove);
         window.addEventListener('post-updated', update);
         return () => { window.removeEventListener('post-deleted', remove); window.removeEventListener('post-updated', update); };
