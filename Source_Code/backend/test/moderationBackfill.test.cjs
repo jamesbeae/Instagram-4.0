@@ -76,6 +76,11 @@ test('moderation notification backfill deduplicates historic reports and preserv
             await migration.down(sequelize.getQueryInterface());
             assert.deepEqual((await notices()).rows, beforeRerun);
         });
+        await t.test('a rerun after the English status values still finds hidden posts', async () => {
+            await client.query("DELETE FROM notifications WHERE type='CONTENT_MODERATED' AND post_id=$1", [hiddenPost]);
+            await migration.up(sequelize.getQueryInterface());
+            assert.equal((await notices()).rows.filter(n => n.post_id === hiddenPost).length, 1);
+        });
     } finally {
         if (sequelize) await sequelize.close();
         if (client) await client.end();
