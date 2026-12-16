@@ -864,6 +864,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert(rank(shared.id) >= 0 && rank(unrelated.id) >= 0);
             assert(rank(shared.id) < rank(unrelated.id), 'the account with a shared liked post ranks first');
             assert(suggestions.find(user => user._id === shared.id).score > 0);
+            // 2.1.1: the owner account is an administrator by now and is not suggested.
+            assert.equal(rank(ownerId), -1);
             await request('DELETE', '/post/' + topic._id, null, o);
         });
 
