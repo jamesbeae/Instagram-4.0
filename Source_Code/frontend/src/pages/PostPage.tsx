@@ -9,8 +9,10 @@ import { Post } from '../models/Post';
 import type { PhotoVideo } from '../models/PhotoVideo';
 import usePrivateHttp from '../hooks/usePrivateHttp';
 import '../components/PostDetailModal/PostDetailModal.css';
+import useEventSource from "../hooks/useEventSource";
 
 export default function PostPage() {
+    useEventSource("POST_DETAIL");
     const { postId } = useParams();
     const http = usePrivateHttp();
     const navigate = useNavigate();

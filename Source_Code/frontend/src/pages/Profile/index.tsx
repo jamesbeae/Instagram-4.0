@@ -9,7 +9,9 @@ import TopInformation from "./TopInformation";
 import PostList from "./PostList";
 import "./Profile.css";
 import RelationshipManager from "./RelationshipManager";
+import useEventSource from "../../hooks/useEventSource";
 const Profile = () => {
+    useEventSource("PROFILE");
     const { _id } = useParams<{
         _id: string;
     }>();

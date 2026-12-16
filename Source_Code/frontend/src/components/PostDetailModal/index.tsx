@@ -11,6 +11,7 @@ import "./PostDetailModal.css";
 import StoryViewer from "../StoryViewer";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import type { PhotoVideo } from "../../models/PhotoVideo";
+import useEventSource from "../../hooks/useEventSource";
 const PostDetailModal: React.FC<{
     postData?: Post;
 }> = ({ postData }) => {
@@ -50,6 +51,7 @@ const PostDetailModal: React.FC<{
         confirmDiscard(() => dispatch(postDetailModalActions.closePostDetailModal()), draftScope);
     };
     const isStory = postDataState?.kind === "STORY";
+    useEventSource(isStory ? "STORIES" : "POST_DETAIL");
     return (<DraftScope.Provider value={draftScope}>{isStory ? <StoryViewer
             storyGroups={postDetailSlice.storyGroups || [[postDataState!]]}
             initialGroupIndex={postDetailSlice.storyGroupIndex}
