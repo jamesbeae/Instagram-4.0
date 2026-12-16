@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.15 - 2026-12-16
+
+- Cá nhân hóa For You theo lịch sử LIKE, kể cả sau khi bỏ thích.
+- Tạo và lưu nhóm cùng thành viên, bảo toàn danh sách khi nhiều yêu cầu lưu đồng thời.
+- Bổ sung API xem và đổi quyền xem của tác giả bài viết.
+
+## 0.1.14 - 2026-12-16
+
+- Bảo toàn liên kết nhật ký quản trị và giữ người duyệt chưa rõ trên report cũ.
+- Giữ quyền xem động cho bài follower cũ và dùng Công khai hoặc Nhóm cho bài mới.
+- Bổ sung ràng buộc trên tài khoản, lượt follow, nhóm và các chỉ mục PostgreSQL.
+
+## 0.1.13 - 2026-12-16
+
+- Đổi tên cột và cập nhật khóa chính của saved_posts và content_likes.
+- Lưu thời điểm đọc thông báo, chi tiết nhật ký quản trị và nguồn sự kiện.
+- Bỏ lượt thích bình luận. Sửa test recommendation và ghi đúng nhật ký khi cập nhật tài khoản đồng thời.
+
 ## 0.1.12 - 2026-12-16
 
 - Đổi tên likes, saves, groups, interactions và reports thành content_likes, saved_posts, relationship_groups, behavior_events và violation_reports; giữ nguyên dữ liệu và cập nhật model/truy vấn liên quan.
