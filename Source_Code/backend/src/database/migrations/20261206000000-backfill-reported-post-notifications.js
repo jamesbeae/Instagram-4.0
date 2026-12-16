@@ -6,10 +6,12 @@ module.exports = {
         const postColumns = await queryInterface.describeTable(contentTable);
         // 20261216000000 changed the status values to English; accept both spellings.
         const hiddenPost = postColumns.status ? "post.status NOT IN ('HOAT_DONG', 'active')" : 'post.hidden = true';
+        // 20261216000500 renamed reports to violation_reports.
+        const reportTable = await queryInterface.tableExists('violation_reports') ? 'violation_reports' : 'reports';
         // 20261209000003 moved report conclusions into report_resolutions.
         const [[{ resolutions }]] = await queryInterface.sequelize.query("SELECT to_regclass('public.report_resolutions') IS NOT NULL AS resolutions");
         const hidePostReport = resolutions
-            ? "EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = reports.id AND rr.action_taken IN ('AN_NOI_DUNG', 'hide_content'))"
+            ? `EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = ${reportTable}.id AND rr.action_taken IN ('AN_NOI_DUNG', 'hide_content'))`
             : "status = 'hide-post'";
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`
@@ -35,7 +37,7 @@ module.exports = {
                     -- NOT EXISTS cannot deduplicate rows produced by the same INSERT.
                     -- Use the most recently resolved hide-post report for each post.
                     SELECT DISTINCT ON (post_id) id, post_id, updated_at
-                    FROM reports
+                    FROM ${reportTable}
                     WHERE ${hidePostReport} AND post_id IS NOT NULL
                     ORDER BY post_id, updated_at DESC, id DESC
                 ) AS report

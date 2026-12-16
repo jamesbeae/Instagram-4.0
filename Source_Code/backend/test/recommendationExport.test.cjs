@@ -21,7 +21,7 @@ test('ALS export is clean JSON and excludes hidden and non-public likes', {timeo
         client=new Client({connectionString:url.href});await client.connect();
         const user='22222222-2222-4222-8222-222222222222';
         const posts=['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3'];
-        for(const post of posts)await client.query('INSERT INTO likes(user_id,post_id) VALUES($1,$2)',[user,post]);
+        for(const post of posts)await client.query('INSERT INTO content_likes(user_id,post_id) VALUES($1,$2)',[user,post]);
         await client.query("UPDATE content SET visibility='followers' WHERE id=$1",[posts[1]]);
         await client.query("UPDATE content SET status='restricted' WHERE id=$1",[posts[2]]);
         const output=runExport();assert.equal(output.status,0,output.stderr);
