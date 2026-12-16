@@ -3,12 +3,19 @@ import Avatar from "../UI/Avatar/Avatar";
 import calculateTimeAgo from "../../utils/calculateTimeAgo";
 import useRedirect from "../../hooks/useRedirect";
 
+// 3.6.5: who may see the post. Older posts may still be limited to the author's followers.
+export const audienceLabels = {
+    public: { label: "Công khai", description: "Công khai" },
+    group: { label: "Nhóm", description: "Chỉ nhóm được xem" },
+    followers: { label: "Người theo dõi", description: "Chỉ người theo dõi được xem" },
+} as const;
+
 const PostHeader: React.FC<{
     userId: string;
     avatar: string | undefined | null;
     username: string;
     time: Date | undefined;
-    visibility?: "public" | "group";
+    visibility?: "public" | "followers" | "group";
 }> = ({ userId, avatar, username, time, visibility }) => {
     // calculate time:
     const timeAgo = calculateTimeAgo(time);
@@ -33,7 +40,7 @@ const PostHeader: React.FC<{
                 {/* 3.6.5: each post shows who may see it. */}
                 {visibility && <>
                     <span className="mx-[4px] text-textGray ">•</span>
-                    <span className="text-textGray" aria-label={visibility === "group" ? "Chỉ nhóm được xem" : "Công khai"}>{visibility === "group" ? "Nhóm" : "Công khai"}</span>
+                    <span className="text-textGray" aria-label={audienceLabels[visibility].description}>{audienceLabels[visibility].label}</span>
                 </>}
             </div>
         </div>
