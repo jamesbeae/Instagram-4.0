@@ -68,7 +68,7 @@ Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 const Group = define('Group', 'relationship_groups', { ownerId: uuid(), name: D.STRING(100) });
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid() });
-const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
+const Report = define('Report', 'violation_reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
 Report.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
 Report.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 Report.belongsTo(Post, { foreignKey: 'postId', as: 'post' });

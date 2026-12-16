@@ -13,21 +13,21 @@ const invert = map => Object.fromEntries(Object.entries(map).map(([a, b]) => [b,
 const caseOf = (column, map) => `CASE ${column} ${Object.entries(map).map(([from, to]) => `WHEN '${from}' THEN '${to}'`).join(' ')} ELSE ${column} END`;
 const list = values => values.map(v => `'${v}'`).join(', ');
 
-const schema = (m, user, post, report, t) => `
+const schema = (m, user, post, report, t, r) => `
     -- Fire the deferred triggers row by row: ALTER TABLE refuses to run while trigger events are pending.
     SET CONSTRAINTS ALL IMMEDIATE;
     ALTER TABLE users DROP CONSTRAINT users_status_check;
     ALTER TABLE ${t} DROP CONSTRAINT ${t}_status_check;
     ALTER TABLE ${t} DROP CONSTRAINT post_group_scope;
-    ALTER TABLE reports DROP CONSTRAINT reports_status_check;
+    ALTER TABLE ${r} DROP CONSTRAINT ${r}_status_check;
     ALTER TABLE report_resolutions DROP CONSTRAINT report_resolutions_check;
     ALTER TABLE report_resolutions DROP CONSTRAINT report_resolutions_decision_check;
     ALTER TABLE report_resolutions DROP CONSTRAINT report_resolutions_action_taken_check;
     ALTER TABLE messages DROP CONSTRAINT messages_delivery_status_check;
     DROP INDEX IF EXISTS users_active_admins;
     DROP INDEX IF EXISTS ${t}_status_feed;
-    DROP INDEX IF EXISTS reports_one_open_post_report_per_reporter;
-    DROP INDEX IF EXISTS reports_one_open_user_report_per_reporter;
+    DROP INDEX IF EXISTS ${r}_one_open_post_report_per_reporter;
+    DROP INDEX IF EXISTS ${r}_one_open_user_report_per_reporter;
 
     -- Replace the functions before the updates below fire their deferred triggers.
     CREATE OR REPLACE FUNCTION keep_last_active_admin() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -49,14 +49,14 @@ const schema = (m, user, post, report, t) => `
         current_status VARCHAR(20);
         resolved BOOLEAN;
     BEGIN
-        IF TG_TABLE_NAME = 'reports' THEN
+        IF TG_TABLE_NAME = '${r}' THEN
             target := NEW.id;
         ELSIF TG_OP = 'DELETE' THEN
             target := OLD.report_id;
         ELSE
             target := NEW.report_id;
         END IF;
-        SELECT status INTO current_status FROM reports WHERE id = target;
+        SELECT status INTO current_status FROM ${r} WHERE id = target;
         IF NOT FOUND THEN RETURN NULL; END IF;
         resolved := EXISTS (SELECT 1 FROM report_resolutions WHERE report_id = target);
         IF (current_status = '${report.RESOLVED}') <> resolved THEN
@@ -69,7 +69,7 @@ const schema = (m, user, post, report, t) => `
 
     UPDATE users SET status = ${caseOf('status', m.users)};
     UPDATE ${t} SET status = ${caseOf('status', m.posts)};
-    UPDATE reports SET status = ${caseOf('status', m.reports)};
+    UPDATE ${r} SET status = ${caseOf('status', m.reports)};
     UPDATE report_resolutions SET decision = ${caseOf('decision', m.decision)}, action_taken = ${caseOf('action_taken', m.actionTaken)};
     UPDATE messages SET delivery_status = ${caseOf('delivery_status', m.delivery)};
 
@@ -80,8 +80,8 @@ const schema = (m, user, post, report, t) => `
         ADD CONSTRAINT post_group_scope CHECK (
             (visibility = 'group' AND (group_id IS NOT NULL OR status = '${post.DELETED}'))
             OR (visibility <> 'group' AND group_id IS NULL));
-    ALTER TABLE reports ALTER COLUMN status SET DEFAULT '${report.PENDING}',
-        ADD CONSTRAINT reports_status_check CHECK (status IN (${list(Object.values(m.reports))}));
+    ALTER TABLE ${r} ALTER COLUMN status SET DEFAULT '${report.PENDING}',
+        ADD CONSTRAINT ${r}_status_check CHECK (status IN (${list(Object.values(m.reports))}));
     ALTER TABLE report_resolutions
         ADD CONSTRAINT report_resolutions_decision_check CHECK (decision IN (${list(Object.values(m.decision))})),
         ADD CONSTRAINT report_resolutions_action_taken_check CHECK (action_taken IN (${list(Object.values(m.actionTaken))})),
@@ -91,20 +91,23 @@ const schema = (m, user, post, report, t) => `
 
     CREATE INDEX users_active_admins ON users (role) WHERE role = 'ADMIN' AND status = '${user.ACTIVE}';
     CREATE INDEX ${t}_status_feed ON ${t} (kind, created_at DESC, id DESC) WHERE status = '${post.ACTIVE}';
-    CREATE UNIQUE INDEX reports_one_open_post_report_per_reporter
-        ON reports (reporter_id, post_id) WHERE status = '${report.PENDING}' AND post_id IS NOT NULL;
-    CREATE UNIQUE INDEX reports_one_open_user_report_per_reporter
-        ON reports (reporter_id, target_user_id) WHERE status = '${report.PENDING}' AND target_user_id IS NOT NULL;
+    CREATE UNIQUE INDEX ${r}_one_open_post_report_per_reporter
+        ON ${r} (reporter_id, post_id) WHERE status = '${report.PENDING}' AND post_id IS NOT NULL;
+    CREATE UNIQUE INDEX ${r}_one_open_user_report_per_reporter
+        ON ${r} (reporter_id, target_user_id) WHERE status = '${report.PENDING}' AND target_user_id IS NOT NULL;
 `;
 
 const english = { user: { ACTIVE: 'active' }, post: { ACTIVE: 'active', DELETED: 'deleted' }, report: { PENDING: 'pending', RESOLVED: 'resolved' } };
 const vietnamese = { user: { ACTIVE: 'HOAT_DONG' }, post: { ACTIVE: 'HOAT_DONG', DELETED: 'DA_XOA' }, report: { PENDING: 'CHO_XU_LY', RESOLVED: 'DA_XU_LY' } };
 const back = Object.fromEntries(Object.entries(MAPS).map(([k, v]) => [k, invert(v)]));
 
-// The content table is named posts until the rename-posts-to-content migration has run.
+// The content table is named posts until the rename-posts-to-content migration has run,
+// and the report table is named reports until the rename-reports-to-violation-reports migration has run.
 const run = (queryInterface, m, names) => queryInterface.sequelize.transaction(async transaction => {
-    const [[{ renamed }]] = await queryInterface.sequelize.query("SELECT to_regclass('public.content') IS NOT NULL AS renamed", { transaction });
-    await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, renamed ? 'content' : 'posts'), { transaction });
+    const [[{ renamed, reportsRenamed }]] = await queryInterface.sequelize.query(
+        "SELECT to_regclass('public.content') IS NOT NULL AS renamed, to_regclass('public.violation_reports') IS NOT NULL AS \"reportsRenamed\"", { transaction });
+    await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, renamed ? 'content' : 'posts',
+        reportsRenamed ? 'violation_reports' : 'reports'), { transaction });
 });
 
 module.exports = {
