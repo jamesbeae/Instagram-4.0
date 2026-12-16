@@ -167,7 +167,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 assert.equal((await row('SELECT status FROM content WHERE content_id=$1')).status, 'deleted');
                 // The retried comment and the concurrent-retry comment, each stored once.
                 assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE content_id=$1')).n, 2);
-                assert.equal((await row('SELECT count(*)::int AS n FROM violation_reports WHERE post_id=$1')).n, 1);
+                assert.equal((await row('SELECT count(*)::int AS n FROM violation_reports WHERE content_id=$1')).n, 1);
                 assert((await row('SELECT count(*)::int AS n FROM behavior_events WHERE content_id=$1')).n >= 2);
             } finally { await historyClient.end(); }
         }
@@ -807,10 +807,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await reportClient.connect();
             try {
                 // The deferred trigger keeps reports.status and report_resolutions in step.
-                await assert.rejects(reportClient.query("UPDATE violation_reports SET status='pending' WHERE id=$1", [id]), /does not match its resolution/);
+                await assert.rejects(reportClient.query("UPDATE violation_reports SET status='pending' WHERE report_id=$1", [id]), /does not match its resolution/);
                 await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
                 const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
-                await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE id=$1", [pending.id]), /does not match its resolution/);
+                await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE report_id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
             } finally { await reportClient.end(); }
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;

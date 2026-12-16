@@ -13,7 +13,7 @@ const invert = map => Object.fromEntries(Object.entries(map).map(([a, b]) => [b,
 const caseOf = (column, map) => `CASE ${column} ${Object.entries(map).map(([from, to]) => `WHEN '${from}' THEN '${to}'`).join(' ')} ELSE ${column} END`;
 const list = values => values.map(v => `'${v}'`).join(', ');
 
-const schema = (m, user, post, report, t, r, c) => `
+const schema = (m, user, post, report, t, r, c, rc) => `
     -- Fire the deferred triggers row by row: ALTER TABLE refuses to run while trigger events are pending.
     SET CONSTRAINTS ALL IMMEDIATE;
     ALTER TABLE users DROP CONSTRAINT users_status_check;
@@ -50,13 +50,13 @@ const schema = (m, user, post, report, t, r, c) => `
         resolved BOOLEAN;
     BEGIN
         IF TG_TABLE_NAME = '${r}' THEN
-            target := NEW.id;
+            target := NEW.${rc.id};
         ELSIF TG_OP = 'DELETE' THEN
             target := OLD.report_id;
         ELSE
             target := NEW.report_id;
         END IF;
-        SELECT status INTO current_status FROM ${r} WHERE id = target;
+        SELECT status INTO current_status FROM ${r} WHERE ${rc.id} = target;
         IF NOT FOUND THEN RETURN NULL; END IF;
         resolved := EXISTS (SELECT 1 FROM report_resolutions WHERE report_id = target);
         IF (current_status = '${report.RESOLVED}') <> resolved THEN
@@ -92,9 +92,9 @@ const schema = (m, user, post, report, t, r, c) => `
     CREATE INDEX users_active_admins ON users (role) WHERE role = 'ADMIN' AND status = '${user.ACTIVE}';
     CREATE INDEX ${t}_status_feed ON ${t} (${c.type}, ${c.published} DESC, ${c.id} DESC) WHERE status = '${post.ACTIVE}';
     CREATE UNIQUE INDEX ${r}_one_open_post_report_per_reporter
-        ON ${r} (reporter_id, post_id) WHERE status = '${report.PENDING}' AND post_id IS NOT NULL;
+        ON ${r} (reporter_id, ${rc.post}) WHERE status = '${report.PENDING}' AND ${rc.post} IS NOT NULL;
     CREATE UNIQUE INDEX ${r}_one_open_user_report_per_reporter
-        ON ${r} (reporter_id, target_user_id) WHERE status = '${report.PENDING}' AND target_user_id IS NOT NULL;
+        ON ${r} (reporter_id, ${rc.target}) WHERE status = '${report.PENDING}' AND ${rc.target} IS NOT NULL;
 `;
 
 const english = { user: { ACTIVE: 'active' }, post: { ACTIVE: 'active', DELETED: 'deleted' }, report: { PENDING: 'pending', RESOLVED: 'resolved' } };
@@ -112,8 +112,12 @@ const run = (queryInterface, m, names) => queryInterface.sequelize.transaction(a
     const c = columns.content_id
         ? { id: 'content_id', type: 'content_type', published: 'published_at' }
         : { id: 'id', type: 'kind', published: 'created_at' };
-    await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, t,
-        reportsRenamed ? 'violation_reports' : 'reports', c), { transaction });
+    const r = reportsRenamed ? 'violation_reports' : 'reports';
+    // 20261217001500 renamed the report key and target columns.
+    const rc = (await queryInterface.describeTable(r, { transaction })).report_id
+        ? { id: 'report_id', post: 'content_id', target: 'reported_user_id' }
+        : { id: 'id', post: 'post_id', target: 'target_user_id' };
+    await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, t, r, c, rc), { transaction });
 });
 
 module.exports = {
