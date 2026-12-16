@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12 - 2026-12-16
+
+- Đổi tên likes, saves, groups, interactions và reports thành content_likes, saved_posts, relationship_groups, behavior_events và violation_reports; giữ nguyên dữ liệu và cập nhật model/truy vấn liên quan.
+- Đổi tên ràng buộc/chỉ mục cùng bảng và cập nhật trigger kết luận report; giữ migration trạng thái và backfill thông báo tương thích cả tên bảng cũ/mới.
+- Xác minh nâng cấp, rollback và nâng cấp lại trên dữ liệu mẫu; cần triển khai Web và Recommendation Service đồng bộ với schema mới.
+
 ## 0.1.11 - 2026-12-16
 
 - Chặn tạo like, save và comment trên Story; vẫn cho phép gỡ save cũ.
