@@ -1,24 +1,16 @@
 import SystemGlyph from "../../../UI/Icons/SystemGlyph";
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Avatar from '../../../UI/Avatar/Avatar';
 import { Comment as CommentModel } from '../../../../models/Comment';
 import calculateTimeAgo from '../../../../utils/calculateTimeAgo';
-import split1000 from '../../../../utils/split1000';
-import LikeIcon from '../../../UI/Icons/LikeIcon';
-import LikedIcon from '../../../UI/Icons/LikedIcon';
 import usePrivateHttp from '../../../../hooks/usePrivateHttp';
 import { useAppSelector } from '../../../../hooks/useStore';
-import LoginPromptModal from '../../../LoginPromptModal';
 import { faEllipsis, faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
 import './Comment.css';
 
 const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onReply: () => void; onDelete: () => void; onUpdate: (comment: CommentModel) => void }> = ({ commentData, postAuthorId, onReply, onDelete, onUpdate }) => {
     const http = usePrivateHttp();
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
-    const [likes, setLikes] = useState(commentData.likes || []);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const [loginPrompt, setLoginPrompt] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState('');
     const [menuOpen, setMenuOpen] = useState(false);
@@ -26,26 +18,8 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
     const [editContent, setEditContent] = useState(commentData.content);
     const [savingEdit, setSavingEdit] = useState(false);
     const [editError, setEditError] = useState('');
-    const liked = !!userId && likes.some(like => like.userId === userId);
     const mayDelete = !!userId && (commentData.userId._id === userId || postAuthorId === userId);
     const mayEdit = !!userId && commentData.userId._id === userId;
-
-    useEffect(() => setLikes(commentData.likes || []), [commentData.likes]);
-
-    async function toggleLike() {
-        if (!userId) { setLoginPrompt(true); return; }
-        if (busy) return;
-        setBusy(true); setError('');
-        const previous = likes;
-        setLikes(liked ? previous.filter(like => like.userId !== userId) : [...previous, { _id: `pending-${commentData._id}`, userId, commentId: commentData._id }]);
-        try {
-            if (liked) await http.delete(`/comment/${commentData._id}/like`);
-            else await http.post(`/comment/${commentData._id}/like`);
-        } catch (reason: any) {
-            setLikes(previous);
-            setError(reason?.response?.data?.message || 'Unable to update comment like. Please try again.');
-        } finally { setBusy(false); }
-    }
 
     async function deleteComment() {
         if (!mayDelete || deleting || !window.confirm('Delete this comment and its replies?')) return;
@@ -88,15 +62,10 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
                 </div>}
                 <div className="mt-1 flex items-center gap-3 text-xs text-textSecondGray">
                     <span>{calculateTimeAgo(commentData.createdAt)}</span>
-                    {likes.length > 0 && <span className="font-semibold">{split1000(likes.length)} likes</span>}
                     <button type="button" onClick={onReply} className="font-semibold hover:text-foreground">Reply</button>
                 </div>
-                {error && <p role="alert" className="mt-1 text-xs text-errorText">{error}</p>}
             </div>
             <div className="comment-actions">
-                <button type="button" aria-label={liked ? 'Unlike comment' : 'Like comment'} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="comment-like-trigger disabled:opacity-50">
-                    {liked ? <LikedIcon height={14} width={14} /> : <LikeIcon height={14} width={14} />}
-                </button>
                 {(mayEdit || mayDelete) && <div className="comment-menu-wrap">
                 <button type="button" aria-label="Comment options" aria-expanded={menuOpen} title="Comment options" onClick={() => setMenuOpen(open => !open)} className="comment-menu-trigger">
                     <SystemGlyph icon={faEllipsis} />
@@ -109,7 +78,6 @@ const Comment: React.FC<{ commentData: CommentModel; postAuthorId: string; onRep
             </div>
         </div>
         {deleteError && <p role="alert" className="ml-11 mt-1 text-xs text-errorText">{deleteError}</p>}
-        {loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}
     </>;
 };
 

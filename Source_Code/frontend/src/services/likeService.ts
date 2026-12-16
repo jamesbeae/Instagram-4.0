@@ -4,7 +4,6 @@ import { z } from "zod";
 // Like validation:
 const likeDataSchema = z.object({
     postId: z.string().optional(),
-    commentId: z.string().optional(),
 });
 
 export const validateLikeData = (data: LikeData) => {
