@@ -725,8 +725,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 await assert.rejects(auditClient.query("UPDATE admin_actions SET reason='Changed later' WHERE action_id=$1", [reportAction.id]), /cannot be edited/);
                 await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=$2 WHERE action_id=$1', [reportAction.id, post._id]), /cannot be edited/);
                 await assert.rejects(auditClient.query('DELETE FROM admin_actions WHERE action_id=$1', [reportAction.id]), /cannot be deleted/);
+                await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id]), /cannot be edited/);
                 await auditClient.query('BEGIN');
-                assert.equal((await auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id])).rowCount, 1);
+                await auditClient.query('DELETE FROM content WHERE content_id=$1', [flagged._id]);
+                assert.deepEqual((await auditClient.query('SELECT content_id,report_id FROM admin_actions WHERE action_id=$1', [reportAction.id])).rows,
+                    [{ content_id: null, report_id: null }]);
                 await auditClient.query('ROLLBACK');
             } finally { await auditClient.end(); }
             const [reviewerNotifications, authorNotifications] = await Promise.all([
