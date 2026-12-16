@@ -98,7 +98,7 @@ Report.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 const ReportResolution = sequelize.define('ReportResolution', {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'resolution_id' },
     reportId: uuid(),
-    reviewerId: D.UUID,
+    reviewerId: uuid(),
     decision: { type: D.STRING(50), allowNull: false },
     actionTaken: { type: D.STRING(255), allowNull: false },
     resolutionReason: { type: D.TEXT, allowNull: false },
