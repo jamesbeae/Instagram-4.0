@@ -99,7 +99,7 @@ export default function TopInformation({ profile, onProfileUpdated, onManageRela
             </Card>
             {editing && <EditProfileModal user={profile} onUpdated={onProfileUpdated} onClose={() => setEditing(false)} />}
             {loginPrompt && <LoginPromptModal onClose={() => setLoginPrompt(false)} />}
-            {reportOpen && <ReportPostDialog targetUserId={profile._id} onClose={() => setReportOpen(false)} onSubmitted={duplicate => setReportNotice(duplicate ? "Báo cáo tài khoản này đang chờ xử lý." : "Đã gửi báo cáo tài khoản, đang chờ xử lý.")} />}
+            {reportOpen && <ReportPostDialog targetUserId={profile._id} subject={profile.username ? `@${profile.username}` : name} onClose={() => setReportOpen(false)} onSubmitted={duplicate => setReportNotice(duplicate ? "Báo cáo tài khoản này đang chờ xử lý." : "Đã gửi báo cáo tài khoản, đang chờ xử lý.")} />}
             {relationshipList && <RelationshipListModal type={relationshipList} users={relationshipList === 'followers' ? profile.followers || [] : profile.followings || []} onClose={() => setRelationshipList(null)} />}
         </>
     );

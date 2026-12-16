@@ -28,7 +28,7 @@ flowchart LR
     Web --> PostgreSQL
     Web --> Cloudinary
     Web -->|HTTP với bearer token| Recommendation
-    Recommendation -->|Đọc lượt thích và lưu checkpoint| PostgreSQL
+    Recommendation -->|Đọc lượt thích để huấn luyện ALS| PostgreSQL
 ```
 
 | Cài đặt model | Giá trị |
@@ -43,7 +43,7 @@ Nếu chạy model dạng Web Service, dùng URL HTTPS của model cho `RECOMMEN
 
 ## Checkpoint ALS và bộ nhớ
 
-Recommendation Service đọc checkpoint UUID từ cùng PostgreSQL trước khi khởi động Python. Nếu chưa có checkpoint, dịch vụ dùng E5. Khi đã có lượt thích bài công khai, bật `RECOMMENDATION_FIT_ON_START=true` trên **Recommendation Service** và redeploy để fit checkpoint đầu tiên. Bước fit có giới hạn hai phút, chạy trước khi nạp E5 và không chạy khi có checkpoint sẵn. PostgreSQL lưu checkpoint qua các lần redeploy. Kết quả hiện tại không tự fit lại khi có thêm lượt thích. Khởi động lại web không khởi động model hoặc fit.
+Recommendation Service lưu checkpoint UUID dạng file tại `RECOMMENDATION_ALS_DIR`, không lưu trong PostgreSQL. Khi khởi động, dịch vụ dùng lại file có sẵn. Nếu chưa có file, dịch vụ đọc lượt thích bài công khai từ PostgreSQL và fit checkpoint mới (`RECOMMENDATION_FIT_ON_START=true`, mặc định trong image). Bước fit có giới hạn hai phút và chạy trước khi nạp E5. Nếu chưa có lượt thích hoặc fit lỗi, dịch vụ dùng E5. Ổ đĩa mặc định của Render không giữ file qua các lần deploy nên mỗi lần deploy sẽ fit lại. Gắn Persistent Disk và trỏ `RECOMMENDATION_ALS_DIR` vào một thư mục con chưa tồn tại trên ổ đó nếu muốn giữ checkpoint. Trong lúc chạy, dịch vụ không tự fit lại khi có thêm lượt thích. Khởi động lại web không khởi động model hoặc fit.
 
 Image model mặc định dùng 1 luồng, lô suy luận nhỏ và giới hạn 60 ứng viên. Khi kiểm thử live, thích 3 bài công khai, mở For you và theo dõi đỉnh Memory trong Render lúc suy luận. Nếu cần đo fit, dùng database thử hoặc tạo checkpoint trong lần triển khai đã được lên lịch và theo dõi Memory trước khi nạp E5. Hai service có quota RAM riêng. Nếu model sát 512 MiB hoặc bị restart, giữ web trên Free và để bảng tin dùng fallback trong lúc đánh giá cấu hình model lớn hơn. [Giới hạn Render Free](https://render.com/docs/free)
 

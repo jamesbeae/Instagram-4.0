@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9 - 2026-12-14
+
+- Chuẩn hóa vai trò và trạng thái tài khoản/nội dung; lưu media, hội thoại và kết luận report trong các bảng riêng, giữ dữ liệu cũ khi nâng cấp.
+- Xóa mềm bài viết, giữ thành viên nhóm khi unfollow, lưu quyết định giữ nội dung sau kiểm duyệt.
+- Thêm thông báo tin nhắn; xử lý retry đồng thời và cập nhật trạng thái đọc giữa nhiều tab.
+- Gợi ý tài khoản theo sở thích chung; hỗ trợ bài viết chỉ có chữ và tách backend theo controller/service/DAO.
+- Form report có danh sách lý do và mô tả bổ sung; admin xem đối tượng, chọn kết luận/hành động và lưu ghi chú xử lý.
+
 ## 0.1.8 - 2026-12-07
 
 - Đồng bộ Story/Reel qua Redux khi đăng, phân trang và đổi tài khoản.
