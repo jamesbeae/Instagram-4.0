@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.10 - 2026-12-16
+
+- Chuyển khôi phục mật khẩu sang token ký có thời hạn, vô hiệu sau đổi mật khẩu; bỏ bảng password_resets.
+- Lưu ALS checkpoint thành file, dùng lại khi restart hoặc fit lại từ lượt thích khi chưa có file; bỏ bảng checkpoint PostgreSQL.
+- Bỏ bảng backup dọn thành viên nhóm cũ; đổi tên posts thành content và cập nhật truy vấn, chỉ mục, ràng buộc/trigger.
+- Giữ API và giao diện; cần phối hợp cập nhật Web và Recommendation Service khi triển khai schema mới.
+
 ## 0.1.9 - 2026-12-14
 
 - Chuẩn hóa vai trò và trạng thái tài khoản/nội dung; lưu media, hội thoại và kết luận report trong các bảng riêng, giữ dữ liệu cũ khi nâng cấp.

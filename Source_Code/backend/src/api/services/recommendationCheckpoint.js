@@ -1,31 +1,21 @@
+// Prepares the project ALS model as files for the recommendation service. The model can always be fitted
+// again from the likes in PostgreSQL, so it is not stored in the database.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../database/models');
 
-const name = 'instagram-uuid-als-v1';
-const files = { factors: 'als.npz', id_maps: 'id_maps.npz', anchors: 'anchors.npy' };
+const files = ['als.npz', 'id_maps.npz', 'anchors.npy'];
 
-exports.loadTrainingLikes = transaction => sequelize.query(`
+exports.loadTrainingLikes = () => sequelize.query(`
     SELECT l.user_id AS "userId", l.post_id AS "postId"
-    FROM likes l JOIN posts p ON p.id=l.post_id
+    FROM likes l JOIN content p ON p.id=l.post_id
     JOIN users viewer ON viewer.id=l.user_id JOIN users author ON author.id=p.user_id
     WHERE p.kind='POST' AND p.visibility='public' AND p.status='active'
       AND viewer.status='active' AND author.status='active'
       AND (p.expires_at IS NULL OR p.expires_at > now())
-`, { type: QueryTypes.SELECT, transaction });
-
-async function scratch(parent, operation) {
-    await fs.mkdir(parent, { recursive: true });
-    const root = await fs.realpath(parent);
-    const stage = await fs.mkdtemp(path.join(root, '.recommendation-'));
-    try {
-        return await operation(stage);
-    } finally {
-        if (path.dirname(stage) === root) await fs.rm(stage, { recursive: true, force: true });
-    }
-}
+`, { type: QueryTypes.SELECT });
 
 async function fitRows(likes, directory) {
     const script = process.env.RECOMMENDATION_PYTHON_SCRIPT || path.resolve(__dirname, '../../../../recommendation/serve_recommendation.py');
@@ -42,56 +32,23 @@ async function fitRows(likes, directory) {
     });
 }
 
-async function getCheckpoint(transaction) {
-    const [checkpoint] = await sequelize.query(
-        'SELECT factors, id_maps, anchors FROM recommendation_als_checkpoints WHERE name=$name',
-        { bind: { name }, type: QueryTypes.SELECT, transaction },
-    );
-    return checkpoint;
-}
-
-async function fitOnce(parent) {
-    return sequelize.transaction(async transaction => {
-        const [lock] = await sequelize.query('SELECT pg_try_advisory_xact_lock(19840316) AS acquired', {
-            type: QueryTypes.SELECT, transaction,
-        });
-        if (!lock.acquired) return undefined;
-        const existing = await getCheckpoint(transaction);
-        if (existing) return existing;
-        const likes = await exports.loadTrainingLikes(transaction);
-        if (!likes.length) return undefined;
-        return scratch(parent, async stage => {
-            const directory = path.join(stage, 'fit');
-            await fitRows(likes, directory);
-            const entries = await Promise.all(Object.entries(files).map(async ([key, file]) =>
-                [key, await fs.readFile(path.join(directory, file))]));
-            const checkpoint = Object.fromEntries(entries);
-            await sequelize.query(`
-                INSERT INTO recommendation_als_checkpoints (name, factors, id_maps, anchors)
-                VALUES ($name, $factors, $id_maps, $anchors)
-            `, { bind: { name, ...checkpoint }, transaction });
-            return checkpoint;
-        });
-    });
-}
-
-async function publish(directory, checkpoint) {
-    await scratch(path.dirname(directory), async stage => {
-        const complete = path.join(stage, 'checkpoint');
-        await fs.mkdir(complete);
-        await Promise.all(Object.entries(files).map(([key, file]) => fs.writeFile(path.join(complete, file), checkpoint[key])));
-        await fs.rename(complete, directory);
-    });
-}
-
-exports.ensureProjectAls = async (directory, allowFit) => {
-    const checkpoint = await getCheckpoint() || (allowFit && await fitOnce(path.dirname(directory)));
-    if (!checkpoint) return false;
+async function isReady(directory) {
     try {
-        await fs.access(path.join(directory, files.factors));
+        await Promise.all(files.map(file => fs.access(path.join(directory, file))));
+        return true;
     } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-        await publish(directory, checkpoint);
+        if (error.code === 'ENOENT') return false;
+        throw error;
     }
+}
+
+// Reuses the files when the directory is kept between restarts; otherwise fits once at start.
+// The Python command writes to a temporary directory and renames it, so a partial model is never read.
+exports.ensureProjectAls = async (directory, allowFit) => {
+    if (await isReady(directory)) return true;
+    if (!allowFit) return false;
+    const likes = await exports.loadTrainingLikes();
+    if (!likes.length) return false;
+    await fitRows(likes, directory);
     return true;
 };

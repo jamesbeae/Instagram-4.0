@@ -1,6 +1,6 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { randomUUID } = require('node:crypto');
+const { createHmac, randomUUID } = require('node:crypto');
 require("dotenv").config();
 const getSecret = (name) => {
     const secret = process.env[name];
@@ -42,6 +42,20 @@ exports.generateRefreshToken = (userInfo) => {
         jwtid: randomUUID(),
     });
     return refreshToken;
+};
+// Password recovery links are signed, not stored. The key depends on the current password hash,
+// so a link stops working as soon as the password changes: it can be used once.
+const passwordResetKey = user => createHmac('sha256', getSecret("ACCESS_TOKEN_CODE"))
+    .update(`password-reset:${user.id}:${user.passwordHash || ""}`).digest();
+exports.generatePasswordResetToken = user => jwt.sign({}, passwordResetKey(user), { subject: user.id, expiresIn: "1h" });
+// Unverified: only tells which account to load before isPasswordResetToken checks the signature.
+exports.passwordResetSubject = token => jwt.decode(token)?.sub;
+exports.isPasswordResetToken = (token, user) => {
+    try {
+        return jwt.verify(token, passwordResetKey(user), { algorithms: ["HS256"] }).sub === user.id;
+    } catch {
+        return false;
+    }
 };
 // store refresh token to cookie:
 exports.storeRefreshTokenToCookie = (res, refreshToken, cookieConfigs = {}) => {

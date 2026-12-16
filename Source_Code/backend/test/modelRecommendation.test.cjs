@@ -4,7 +4,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const { existsSync } = require('node:fs');
-const { mkdtemp, realpath, rm } = require('node:fs/promises');
+const { mkdtemp, realpath, rm, stat } = require('node:fs/promises');
 const { createServer } = require('node:net');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
@@ -80,7 +80,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         const viewer = await user('feed-viewer'), liker = await user('known-liker'), author = await user('feed-author');
         const post = async (text, age, visibility = 'public') => (await client.query(
             `WITH created AS (
-                INSERT INTO posts (user_id,content,created_at,updated_at,visibility) VALUES ($1,$2,$3,$3,$4) RETURNING id
+                INSERT INTO content (user_id,content,created_at,updated_at,visibility) VALUES ($1,$2,$3,$3,$4) RETURNING id
              ), attachment AS (
                 INSERT INTO media_attachments (post_id,url,media_type,sort_order) SELECT id,'https://example.com/test.jpg','PHOTO',0 FROM created
              ) SELECT id FROM created`,
@@ -161,34 +161,40 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(als(await readFeed())?.alsAvailable, false);
 
         const hidden = before.second.postsList[0]._id;
-        await client.query("UPDATE posts SET status='restricted' WHERE id=$1", [hidden]);
+        await client.query("UPDATE content SET status='restricted' WHERE id=$1", [hidden]);
         const secondAgain = await get(2, before.first.pagination.feedId);
         assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.slice(1).map(post => post._id));
         const foreign = await request('/post/recommended?page=2&feedId=' + before.first.pagination.feedId, liker);
         assert.equal(foreign.status, 409);
 
         if (managed) {
-            const persisted = async () => (await client.query(
-                'SELECT created_at, md5(factors) AS factor_checksum FROM recommendation_als_checkpoints',
-            )).rows;
-            const firstFit = await persisted();
-            assert.equal(firstFit.length, 1);
+            const prepare = (directory, fitOnStart) => {
+                const run = spawnSync(process.execPath, ['scripts/render-recommendation-checkpoint.cjs'], {
+                    env: { ...env, RECOMMENDATION_ALS_DIR: directory, RECOMMENDATION_FIT_ON_START: String(fitOnStart) }, encoding: 'utf8',
+                });
+                assert.equal(run.status, 0, run.stderr);
+                return run.stdout;
+            };
             await Promise.all([stop(backend), stop(ranker)]);
+            // Kept directory: the files are reused, not fitted again.
+            const fittedAt = async () => (await stat(path.join(alsDirectory, 'als.npz'))).mtimeMs;
+            const firstFit = await fittedAt();
+            assert.match(prepare(alsDirectory, true), /Project ALS checkpoint ready/);
+            assert.equal(await fittedAt(), firstFit);
+            // Empty disk after a redeploy: E5 only without fitting, or a new model from the current likes.
             const restored = path.join(scratch, 'after-restart');
+            assert.match(prepare(restored, false), /No project ALS checkpoint/);
+            assert.match(prepare(restored, true), /Project ALS checkpoint ready/);
+            assert.equal((await client.query("SELECT to_regclass('public.recommendation_als_checkpoints') AS t")).rows[0].t, null);
             const restartEnv = { ...env, RECOMMENDATION_ALS_DIR: restored };
-            const hydrate = spawnSync(process.execPath, ['scripts/render-recommendation-checkpoint.cjs'], {
-                env: restartEnv, encoding: 'utf8',
-            });
-            assert.equal(hydrate.status, 0, hydrate.stderr);
-            assert.match(hydrate.stdout, /Project ALS checkpoint ready/);
             ranker = spawn(python, ['-B', path.join(source, 'recommendation/serve_recommendation.py'), '--bundle', bundle,
                 '--port', String(servicePort)], { env: restartEnv, stdio: ['ignore', 'ignore', 'pipe'] });
             backend = spawn(process.execPath, ['src/app.js'], { env: restartEnv, stdio: ['ignore', 'ignore', 'pipe'] });
             await waitForHealth(host + '/health', backend);
             await get();
             const loaded = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker, status => status.als_ready);
-            assert.equal(loaded.model_version, model.model_version);
-            assert.deepEqual(await persisted(), firstFit);
+            assert.match(loaded.model_version, /-uuid-/);
+            assert.equal((await get()).algorithm, loaded.model_version);
         }
         await stop(ranker);
         const offline = await get();
