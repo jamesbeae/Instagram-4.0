@@ -3,11 +3,12 @@ const Joi = require('joi');
 const { handle } = require('./respond');
 const reportService = require('../services/reportService');
 const s = require('../services/socialService');
-const { REPORT_DECISIONS } = require('../helpers/statusHelper');
+const { REPORT_DECISIONS, REPORT_REASONS } = require('../helpers/statusHelper');
 
 const createSchema = Joi.object({
     postId: Joi.string().uuid(), targetUserId: Joi.string().uuid(),
-    reason: Joi.string().trim().min(5).max(2000).required(), requestId: Joi.string().uuid(),
+    reason: Joi.string().valid(...REPORT_REASONS).required(),
+    description: Joi.string().trim().max(2000).allow('', null), requestId: Joi.string().uuid(),
 }).xor('postId', 'targetUserId');
 const resolveSchema = Joi.object({
     action: Joi.string().valid(...Object.keys(REPORT_DECISIONS)).required(),
