@@ -58,7 +58,8 @@ exports.setRead = async (receiverId, notificationId, read) => {
         // marks the other unread notice of the same conversation as read.
         if (!read && notification.read && notification.deduplicationKey)
             await notificationDAO.markOthersReadByKey(receiverId, notification.deduplicationKey, notification.id, transaction);
-        await notification.update({ read }, { transaction });
+        // 3.5.2.16: read_at holds the time it was read and stays NULL while unread.
+        await notification.update({ readAt: read ? notification.readAt || new Date() : null }, { transaction });
     });
     inboxChanged(receiverId);
     return { status: 200, read };

@@ -22,9 +22,12 @@ module.exports = {
             ? `EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = ${reportTable}.${r.id} AND rr.action_taken IN ('AN_NOI_DUNG', 'hide_content'))`
             : "status = 'hide-post'";
         // 20261217000600 renamed the notifications columns.
-        const n = (await queryInterface.describeTable('notifications')).notification_id
+        const notificationColumns = await queryInterface.describeTable('notifications');
+        // 20261218000100 replaced the read flag with read_at, which stays NULL for a new notice.
+        const n = notificationColumns.notification_id
             ? { id: 'notification_id', sender: 'related_user_id', receiver: 'recipient_id', post: 'content_id', type: 'notification_type', content: 'text' }
             : { id: 'id', sender: 'sender_id', receiver: 'receiver_id', post: 'post_id', type: 'type', content: 'content' };
+        n.read = Boolean(notificationColumns.read);
         // 20261217000900 renamed admin_actions.id, action and created_at.
         const a = (await queryInterface.describeTable('admin_actions')).action_id
             ? { id: 'action_id', action: 'action_type', at: 'occurred_at' }
@@ -32,7 +35,7 @@ module.exports = {
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`
                 INSERT INTO notifications (
-                    ${n.id}, ${n.sender}, ${n.receiver}, ${n.post}, ${n.type}, ${n.content}, read, created_at, updated_at
+                    ${n.id}, ${n.sender}, ${n.receiver}, ${n.post}, ${n.type}, ${n.content}, ${n.read ? 'read, ' : ''}created_at, updated_at
                 )
                 SELECT
                     gen_random_uuid(),
@@ -46,7 +49,7 @@ module.exports = {
                         || ' was hidden after review'
                         || CASE WHEN NULLIF(review.details->>'resolution', '') IS NULL THEN '.'
                                 ELSE ': ' || (review.details->>'resolution') END,
-                    false,
+                    ${n.read ? 'false,' : ''}
                     COALESCE(review.created_at, report.updated_at, NOW()),
                     NOW()
                 FROM (
