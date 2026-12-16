@@ -43,6 +43,17 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal(registered.status, 201);
         assert.equal(registered.data.data.role.name, 'user');
         assert.equal((await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'another_user', password: 'NewUser123', confirmPassword: 'NewUser123' })).status, 409);
+        // 3.5.3: email and username are unique without regard to case.
+        assert.equal((await request('POST', '/auth/register', { email: 'NewUser@Example.com', fullName: 'New User', username: 'third_user', password: 'NewUser123', confirmPassword: 'NewUser123' })).status, 409);
+        assert.equal((await request('POST', '/auth/register', { email: 'other@example.com', fullName: 'New User', username: 'New_User', password: 'NewUser123', confirmPassword: 'NewUser123' })).status, 409);
+        assert.equal((await request('POST', '/auth/login', { email: 'NEWUSER@example.com', password: 'NewUser123' })).status, 200);
+        {
+            const caseClient = new Client({ connectionString: source.href });
+            await caseClient.connect();
+            try {
+                await assert.rejects(caseClient.query("INSERT INTO users(username,email,full_name,created_at,updated_at) VALUES('NEW_USER','x@example.com','X',now(),now())"), /uq_users_username/);
+            } finally { await caseClient.end(); }
+        }
         assert.equal((await request('POST', '/auth/login', { username: 'owner', password: '12345678' })).status, 400);
         assert.equal((await request('POST', '/auth/login', { email: 'not-an-email', password: '12345678' })).status, 400);
         const owner = (await request('POST', '/auth/login', { email: 'owner@example.com', password: '12345678' })).data;
