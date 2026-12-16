@@ -26,9 +26,9 @@ const requestId = () => ({ type: D.UUID, allowNull: false, defaultValue: D.UUIDV
 const define = (name, tableName, fields) => sequelize.define(name, {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true }, ...fields
 }, { tableName, underscored: true });
-const Like = define('Like', 'likes', { userId: uuid(), postId: { type: D.UUID }, commentId: { type: D.UUID } });
+const Like = define('Like', 'content_likes', { userId: uuid(), postId: { type: D.UUID }, commentId: { type: D.UUID } });
 const Comment = define('Comment', 'comments', { userId: uuid(), postId: uuid(), parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false }, requestId: requestId() });
-const Save = define('Save', 'saves', { userId: uuid(), postId: uuid() });
+const Save = define('Save', 'saved_posts', { userId: uuid(), postId: uuid() });
 // 3.5.2.3 / 3.5.2.12: a direct conversation and its two members; the recipient of a message is the other member.
 const Conversation = sequelize.define('Conversation', {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
@@ -42,7 +42,7 @@ ConversationMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'sent' }, requestId: requestId() });
 Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
 const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, conversationId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false }, deduplicationKey: D.STRING(160) });
-const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
+const Interaction = define('Interaction', 'behavior_events', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
 // 3.5.2.11: photos and videos of a post, ordered by sortOrder.
 const MediaAttachment = sequelize.define('MediaAttachment', {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
@@ -66,7 +66,7 @@ Comment.belongsTo(Comment, { foreignKey: 'parentCommentId', as: 'parentComment' 
 Like.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
-const Group = define('Group', 'groups', { ownerId: uuid(), name: D.STRING(100) });
+const Group = define('Group', 'relationship_groups', { ownerId: uuid(), name: D.STRING(100) });
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid() });
 const Report = define('Report', 'violation_reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
 Report.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
