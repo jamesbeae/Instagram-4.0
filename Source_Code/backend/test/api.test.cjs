@@ -597,6 +597,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('DELETE', '/like/delete-like-post', { postId: item._id }, o)).status, 200);
             assert.equal((await request('POST', '/comment/create-comment', { postId: post._id, parentCommentId: root.data.comment._id, content: 'Wrong post' }, v)).status, 400);
             const group = (await request('POST', '/groups', { name: 'Reply QA private' }, o)).data.group;
+            // 3.5.3: content can only be limited to one of its author's own groups, also in the database.
+            const othersGroup = (await request('POST', '/groups', { name: 'Not the author list' }, v)).data.group;
+            assert.equal((await request('PATCH', '/post/' + item._id, { visibility: 'group', groupId: othersGroup.id }, o)).status >= 400, true);
+            const groupClient = new Client({ connectionString: source.href });
+            await groupClient.connect();
+            try {
+                await assert.rejects(groupClient.query("UPDATE content SET visibility='group', group_id=$2 WHERE content_id=$1", [item._id, othersGroup.id]), /content_group_owner_fkey/);
+            } finally { await groupClient.end(); }
+            assert.equal((await request('DELETE', '/groups/' + othersGroup.id, null, v)).status, 200);
             assert.equal((await request('PATCH', '/post/' + item._id, { visibility: 'group', groupId: group.id }, o)).status, 200);
             assert.equal((await request('GET', '/post/' + item._id)).status, 404);
             assert.equal((await request('POST', '/comment/create-comment', { postId: item._id, parentCommentId: root.data.comment._id, content: 'Forbidden reply' }, v)).status, 404);
