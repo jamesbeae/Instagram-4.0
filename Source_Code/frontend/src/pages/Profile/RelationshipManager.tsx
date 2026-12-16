@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import Button from '../../components/UI/Button/Button';
 import RelationGroupForm, { type RelationGroup } from '../../components/RelationGroupForm';
@@ -34,6 +35,12 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
         loadGroups().catch(() => setError('Không tải được nhóm quan hệ.'));
     }, [isOwner, http]);
     useEffect(() => setFollowing(profile.followings || []), [profile.followings]);
+    // 3.6.10: the dialog closes with Esc wherever the focus is.
+    useEffect(() => {
+        const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+        document.addEventListener('keydown', closeOnEscape);
+        return () => document.removeEventListener('keydown', closeOnEscape);
+    }, [onClose]);
 
     async function run(action: () => Promise<unknown>): Promise<boolean> {
         setBusy(true); setError('');
@@ -57,7 +64,8 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
     }
 
     if (!isOwner) return null;
-    return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }} onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
+    // Rendered into document.body so the backdrop covers the whole window, not just the profile column.
+    return createPortal(<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="relationship-manager-title" className="flex max-h-[min(88vh,760px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-lightDark bg-dark text-foreground shadow-2xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-lightDark px-5 py-4 sm:px-6">
             <div><h2 id="relationship-manager-title" className="text-lg font-semibold">Manage Groups</h2><p className="mt-1 text-sm text-textSecondGray">Organize your groups and manage your connections.</p></div>
@@ -92,5 +100,5 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
         {tab === 'following' && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">{following.length ? following.map(user => <div key={user._id} className="flex items-center justify-between gap-3 rounded-xl border border-lightDark px-3 py-2"><Link to={`/profile/${user._id}`} className="truncate">{user.fullName || user.username}</Link><Button disabled={busy} onClick={() => void unfollow(user._id)} className="rounded-lg border border-lightDark px-3 py-1.5 text-sm">Bỏ theo dõi</Button></div>) : <p className="py-8 text-center text-sm text-textSecondGray">Bạn chưa theo dõi tài khoản nào.</p>}</div>}
         {tab === 'followers' && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">{profile.followers?.length ? profile.followers.map(user => <Link key={user._id} to={`/profile/${user._id}`} className="block rounded-xl border border-lightDark px-3 py-2">{user.fullName || user.username}</Link>) : <p className="py-8 text-center text-sm text-textSecondGray">Bạn chưa có người theo dõi.</p>}</div>}
       </section>
-    </div>;
+    </div>, document.body);
 }
