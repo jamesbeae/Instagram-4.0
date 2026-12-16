@@ -117,6 +117,8 @@ const run = (queryInterface, m, names) => queryInterface.sequelize.transaction(a
     const rc = (await queryInterface.describeTable(r, { transaction })).report_id
         ? { id: 'report_id', post: 'content_id', target: 'reported_user_id' }
         : { id: 'id', post: 'post_id', target: 'target_user_id' };
+    // Report resolutions are append-only once 20261218001000 has run; this rewrite of stored values is allowed.
+    await queryInterface.sequelize.query("SET LOCAL app.rewrite_history = 'on'", { transaction });
     await queryInterface.sequelize.query(schema(m, names.user, names.post, names.report, t, r, c, rc), { transaction });
 });
 

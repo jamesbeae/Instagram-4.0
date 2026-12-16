@@ -877,7 +877,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             try {
                 // The deferred trigger keeps reports.status and report_resolutions in step.
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='pending' WHERE report_id=$1", [id]), /does not match its resolution/);
-                await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
+                // 3.5.3: resolutions and behaviour history are append-only.
+                await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /report_resolutions is append-only and cannot be deleted/);
+                await assert.rejects(reportClient.query("UPDATE report_resolutions SET resolution_reason='Changed later' WHERE report_id=$1", [id]), /cannot be edited/);
+                await assert.rejects(reportClient.query('DELETE FROM behavior_events WHERE actor_id=$1', [viewerId]), /behavior_events is append-only and cannot be deleted/);
+                await assert.rejects(reportClient.query("UPDATE behavior_events SET event_type='VIEW' WHERE actor_id=$1", [viewerId]), /cannot be edited/);
                 const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE report_id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
