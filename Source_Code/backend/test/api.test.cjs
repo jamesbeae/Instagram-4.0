@@ -52,6 +52,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await caseClient.connect();
             try {
                 await assert.rejects(caseClient.query("INSERT INTO users(username,email,full_name,created_at,updated_at) VALUES('NEW_USER','x@example.com','X',now(),now())"), /uq_users_username/);
+                // 3.5.3: the database refuses a self-follow even if the service check is bypassed.
+                await assert.rejects(caseClient.query('INSERT INTO follows(follower_id,followed_user_id,followed_at,updated_at) VALUES($1,$1,now(),now())', [registered.data.data._id]), /follows_no_self_follow/);
             } finally { await caseClient.end(); }
         }
         assert.equal((await request('POST', '/auth/login', { username: 'owner', password: '12345678' })).status, 400);
