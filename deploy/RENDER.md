@@ -43,6 +43,14 @@ Nếu chạy model dạng Web Service, dùng URL HTTPS của model cho `RECOMMEN
 
 ## Checkpoint ALS và bộ nhớ
 
+### Release 0.1.10: phối hợp schema và hai service
+
+Release này đổi bảng `posts` thành `content`. Trước deploy, sao lưu database và kiểm tra/sao lưu các bảng sẽ bị xóa: `password_resets`, `recommendation_als_checkpoints`, `group_members_follow_cleanup_backup`. Migration down chỉ tạo lại ba bảng rỗng; không khôi phục dữ liệu đã xóa. Link reset đã gửi trước nâng cấp hết hiệu lực, người dùng cần yêu cầu lại.
+
+Chọn cùng commit release cho Web và Recommendation Service. Trong cửa sổ bảo trì, ngừng model cũ truy vấn database, deploy Web để chạy migration một lần, rồi deploy Recommendation Service mới và xác minh `/health` cùng kết quả For you. Không giữ model cũ đọc `posts` sau khi bảng đã đổi tên. Khi fit ALS chưa xong hoặc model chưa sẵn sàng, kiểm tra Web vẫn dùng fallback feed. Không chạy demo seeder trên live.
+
+Nếu cần rollback, phối hợp dừng cả hai service, đưa schema và ứng dụng về cùng phiên bản. Đổi `content` về `posts` có thể giữ nội dung, nhưng muốn khôi phục các bảng bị xóa phải dùng bản backup đã xác minh. Không tự động chạy undo-all hoặc chỉ rollback một service trong lúc service còn lại dùng schema khác.
+
 Recommendation Service lưu checkpoint UUID dạng file tại `RECOMMENDATION_ALS_DIR`, không lưu trong PostgreSQL. Khi khởi động, dịch vụ dùng lại file có sẵn. Nếu chưa có file, dịch vụ đọc lượt thích bài công khai từ PostgreSQL và fit checkpoint mới (`RECOMMENDATION_FIT_ON_START=true`, mặc định trong image). Bước fit có giới hạn hai phút và chạy trước khi nạp E5. Nếu chưa có lượt thích hoặc fit lỗi, dịch vụ dùng E5. Ổ đĩa mặc định của Render không giữ file qua các lần deploy nên mỗi lần deploy sẽ fit lại. Gắn Persistent Disk và trỏ `RECOMMENDATION_ALS_DIR` vào một thư mục con chưa tồn tại trên ổ đó nếu muốn giữ checkpoint. Trong lúc chạy, dịch vụ không tự fit lại khi có thêm lượt thích. Khởi động lại web không khởi động model hoặc fit.
 
 Image model mặc định dùng 1 luồng, lô suy luận nhỏ và giới hạn 60 ứng viên. Khi kiểm thử live, thích 3 bài công khai, mở For you và theo dõi đỉnh Memory trong Render lúc suy luận. Nếu cần đo fit, dùng database thử hoặc tạo checkpoint trong lần triển khai đã được lên lịch và theo dõi Memory trước khi nạp E5. Hai service có quota RAM riêng. Nếu model sát 512 MiB hoặc bị restart, giữ web trên Free và để bảng tin dùng fallback trong lúc đánh giá cấu hình model lớn hơn. [Giới hạn Render Free](https://render.com/docs/free)
