@@ -89,7 +89,8 @@ const ReportResolution = sequelize.define('ReportResolution', {
 Report.hasOne(ReportResolution, { foreignKey: 'reportId', as: 'resolution' });
 ReportResolution.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 ReportResolution.belongsTo(User, { foreignKey: 'reviewerId', as: 'reviewer' });
-const AdminAction = define('AdminAction', 'admin_actions', { adminId: uuid(), targetUserId: D.UUID, reportId: D.UUID, action: { type: D.STRING(40), allowNull: false }, details: { type: D.JSONB, allowNull: false, defaultValue: {} } });
+// 3.5.2.14: column names follow the report; the attributes keep the names the API already uses.
+const AdminAction = define('AdminAction', 'admin_actions', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'action_id' }, createdAt: { type: D.DATE, field: 'occurred_at' }, adminId: uuid(), targetUserId: D.UUID, reportId: D.UUID, action: { type: D.STRING(40), allowNull: false, field: 'action_type' }, details: { type: D.JSONB, allowNull: false, defaultValue: {} } });
 AdminAction.belongsTo(User, { foreignKey: 'adminId', as: 'admin' });
 AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });

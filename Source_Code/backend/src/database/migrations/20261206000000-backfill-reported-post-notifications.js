@@ -21,6 +21,10 @@ module.exports = {
         const n = (await queryInterface.describeTable('notifications')).notification_id
             ? { id: 'notification_id', sender: 'related_user_id', receiver: 'recipient_id', post: 'content_id', type: 'notification_type', content: 'text' }
             : { id: 'id', sender: 'sender_id', receiver: 'receiver_id', post: 'post_id', type: 'type', content: 'content' };
+        // 20261217000900 renamed admin_actions.id, action and created_at.
+        const a = (await queryInterface.describeTable('admin_actions')).action_id
+            ? { id: 'action_id', action: 'action_type', at: 'occurred_at' }
+            : { id: 'id', action: 'action', at: 'created_at' };
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`
                 INSERT INTO notifications (
@@ -51,10 +55,10 @@ module.exports = {
                 ) AS report
                 JOIN ${contentTable} AS post ON post.${postKey} = report.post_id
                 LEFT JOIN LATERAL (
-                    SELECT admin_id, details, created_at
+                    SELECT admin_id, details, ${a.at} AS created_at
                     FROM admin_actions
-                    WHERE report_id = report.id AND action = 'RESOLVE_REPORT'
-                    ORDER BY created_at DESC, id DESC
+                    WHERE report_id = report.id AND ${a.action} = 'RESOLVE_REPORT'
+                    ORDER BY ${a.at} DESC, ${a.id} DESC
                     LIMIT 1
                 ) AS review ON true
                 WHERE ${hiddenPost}
