@@ -78,7 +78,7 @@ Report.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 Report.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 // 3.5.2.4: the administrator's conclusion of a report (at most one per report).
 const ReportResolution = sequelize.define('ReportResolution', {
-    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'resolution_id' },
     reportId: uuid(),
     reviewerId: D.UUID,
     decision: { type: D.STRING(50), allowNull: false },
