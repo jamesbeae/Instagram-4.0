@@ -126,10 +126,14 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(cold.postsList[0]._id, fresh);
         assert.equal(cold.postsList.length, 10);
         assert(!cold.postsList.some(post => post._id === restricted));
-        await like(viewer, history[0]);
-        await like(viewer, history[1]);
+        const likeAsViewer = async postId => {
+            const response = await request('/like/create-like-post', viewer, 'POST', { postId });
+            assert.equal(response.status, 201, await response.clone().text());
+        };
+        await likeAsViewer(history[0]);
+        await likeAsViewer(history[1]);
         assert.equal((await get()).algorithm, 'newest-public');
-        await like(viewer, history[2]);
+        await likeAsViewer(history[2]);
         if (managed) {
             assert.match((await get()).algorithm, /-embedding$/);
             const firstFit = spawnSync(process.execPath, ['scripts/render-recommendation-checkpoint.cjs'], {
