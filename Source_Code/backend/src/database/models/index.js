@@ -39,7 +39,7 @@ const ConversationMember = sequelize.define('ConversationMember', {
 }, { tableName: 'conversation_members', underscored: true, timestamps: false });
 Conversation.hasMany(ConversationMember, { foreignKey: 'conversationId', as: 'members' });
 ConversationMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'DA_GUI' }, requestId: requestId() });
+const Message = define('Message', 'messages', { conversationId: uuid(), senderId: uuid(), contents: { type: D.TEXT, allowNull: false }, readAt: D.DATE, deliveryStatus: { type: D.STRING(50), allowNull: false, defaultValue: 'sent' }, requestId: requestId() });
 Message.belongsTo(Conversation, { foreignKey: 'conversationId', as: 'conversation' });
 const Notification = define('Notification', 'notifications', { senderId: uuid(), receiverId: uuid(), postId: { type: D.UUID }, conversationId: { type: D.UUID }, type: D.STRING(20), content: D.TEXT, read: { type: D.BOOLEAN, defaultValue: false }, deduplicationKey: D.STRING(160) });
 const Interaction = define('Interaction', 'interactions', { userId: uuid(), postId: { type: D.UUID }, targetUserId: { type: D.UUID }, type: D.STRING(20), requestId: requestId() });
@@ -68,7 +68,7 @@ Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });
 Notification.belongsTo(User, { foreignKey: 'senderId', as: 'sender' });
 const Group = define('Group', 'groups', { ownerId: uuid(), name: D.STRING(100) });
 const GroupMember = define('GroupMember', 'group_members', { groupId: uuid(), userId: uuid() });
-const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'CHO_XU_LY' }, requestId: requestId() });
+const Report = define('Report', 'reports', { reporterId: uuid(), postId: D.UUID, targetUserId: D.UUID, reason: D.STRING(255), description: D.TEXT, status: { type: D.STRING(20), defaultValue: 'pending' }, requestId: requestId() });
 Report.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
 Report.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 Report.belongsTo(Post, { foreignKey: 'postId', as: 'post' });

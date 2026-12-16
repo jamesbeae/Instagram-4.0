@@ -17,14 +17,14 @@ module.exports = (sequelize) => sequelize.define("Post", {
     status: {
         type: DataTypes.STRING(20),
         allowNull: false,
-        defaultValue: "HOAT_DONG",
+        defaultValue: "active",
     },
     // Read-only view of status kept for the existing API field `hidden`.
     hidden: {
         type: DataTypes.VIRTUAL(DataTypes.BOOLEAN, ["status"]),
         get() {
             const status = this.getDataValue("status");
-            return status === undefined ? undefined : status !== "HOAT_DONG";
+            return status === undefined ? undefined : status !== "active";
         },
     },
     requestId: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4 },
