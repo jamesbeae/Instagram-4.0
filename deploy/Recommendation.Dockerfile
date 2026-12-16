@@ -18,6 +18,7 @@ COPY Source_Code/recommendation/serve_recommendation.py /opt/recommendation/serv
 ENV NODE_ENV=production \
     RECOMMENDATION_MODEL_DIR=/opt/recommendation-model \
     RECOMMENDATION_ALS_DIR=/tmp/instagram-project-als \
+    RECOMMENDATION_FIT_ON_START=true \
     RECOMMENDATION_PYTHON=/opt/recommendation-venv/bin/python \
     RECOMMENDATION_PYTHON_SCRIPT=/opt/recommendation/serve_recommendation.py \
     RECOMMENDATION_CANDIDATE_LIMIT=60 \

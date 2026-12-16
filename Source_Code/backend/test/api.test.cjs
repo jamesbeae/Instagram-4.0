@@ -144,11 +144,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const concurrentShare = { type: 'SHARE', requestId: randomUUID() };
             const shares = await Promise.all(Array.from({ length: 5 }, () => request('POST', '/post/' + firstPost.data.post._id + '/interaction', concurrentShare, v)));
             assert.deepEqual(shares.map(r => r.status).sort(), [200, 200, 200, 200, 201]);
-            const retryReport = { postId: firstPost.data.post._id, reason: 'Retried report reason', requestId: randomUUID() };
+            const retryReport = { postId: firstPost.data.post._id, reason: 'SPAM', description: '  Retried report details  ', requestId: randomUUID() };
             const firstReport = await request('POST', '/reports', retryReport, v);
             const secondReport = await request('POST', '/reports', retryReport, v);
             assert.deepEqual([firstReport.status, secondReport.status], [201, 200]);
             assert.equal(secondReport.data.report.id, firstReport.data.report.id);
+            // 3.6.18: the reason comes from the list, the description is optional and stored separately.
+            assert.deepEqual([firstReport.data.report.reason, firstReport.data.report.description], ['SPAM', 'Retried report details']);
+            for (const invalid of [{ reason: 'Free text reason' }, { reason: '' }, {}, { reason: 'KHAC', description: 'x'.repeat(2001) }])
+                assert.equal((await request('POST', '/reports', { postId: firstPost.data.post._id, ...invalid }, v)).status, 400);
             assert.equal((await request('POST', '/post/create-post', { ...retryPost, requestId: 'not-a-uuid' }, o)).status, 400);
             assert.equal((await request('DELETE', '/post/' + firstPost.data.post._id, null, o)).status, 200);
             // 3.5.2.8: deletion is soft. The post disappears for everyone but its row and history stay.
@@ -644,7 +648,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert((await request('GET', '/creator/analytics?kind=STORY', null, v)).data.posts.some(item => item.id === story.data.post._id));
             assert.deepEqual((await request('GET', '/creator/analytics?postId=' + post._id, null, v)).data.posts, []);
             assert.equal((await request('GET', '/creator/analytics?kind=INVALID', null, v)).status, 400);
-            const report = await request('POST', '/reports', { postId: post._id, reason: 'Integration moderation report' }, v);
+            const report = await request('POST', '/reports', { postId: post._id, reason: 'QUAY_ROI', description: 'Integration moderation report' }, v);
             assert.equal(report.status, 201);
             const reporterNotifications = await request('GET', '/notification/get-all', null, v);
             assert(reporterNotifications.data.notifications.some(notification => notification.type === 'REPORT_SUBMITTED' && notification.content.includes('awaiting review')));
@@ -674,7 +678,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === disabledTarget._id), false);
             assert.equal((await request('PATCH', '/admin/users/' + ownerId, { disabled: true }, o)).status, 400);
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
-            const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'Test moderation action' }, o)).data.report;
+            const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'NHAY_CAM' }, o)).data.report;
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
             const [reviewerNotifications, authorNotifications] = await Promise.all([
                 request('GET', '/notification/get-all', null, o),
@@ -777,7 +781,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual(analytics.data.posts.map(post => post.id), [item._id]);
             assert.deepEqual(analytics.data.posts[0].preview, { type: 'PHOTO', url: 'https://example.com/report32.png' });
             assert.deepEqual((await request('GET', '/creator/analytics?postId=' + item._id, null, v)).data.posts, []);
-            const body = { postId: item._id, reason: 'Duplicate moderation QA' };
+            const body = { postId: item._id, reason: 'SPAM', description: 'Duplicate moderation QA' };
             const reports = await Promise.all(Array.from({ length: 4 }, () => request('POST', '/reports', body, v)));
             assert(reports.every(r => [200, 201].includes(r.status)));
             assert.equal(new Set(reports.map(r => r.data.report.id)).size, 1);
@@ -789,6 +793,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(resolved.status, 'DA_XU_LY');
             assert.deepEqual([resolved.resolution.decision, resolved.resolution.actionTaken, resolved.resolution.resolutionReason, resolved.resolution.reviewer.id],
                 ['KHONG_VI_PHAM', 'KHONG', 'Reviewed; no violation found.', ownerId]);
+            // 3.6.16: the detail view shows who reported and what was reported.
+            assert.equal(resolved.reporter.id, resolved.reporterId);
+            assert.deepEqual([resolved.post.content, resolved.post.user.id, resolved.targetUser], ['New moderation QA', ownerId, null]);
+            assert(Object.keys(resolved.reporter).every(key => ['id', '_id', 'username'].includes(key)));
             assert.equal((await request('GET', '/post/' + item._id, null, v)).status, 200);
             const reportClient = new Client({ connectionString: source.href });
             await reportClient.connect();
@@ -796,7 +804,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 // The deferred trigger keeps reports.status and report_resolutions in step.
                 await assert.rejects(reportClient.query("UPDATE reports SET status='CHO_XU_LY' WHERE id=$1", [id]), /does not match its resolution/);
                 await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
-                const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'Trigger check report' }, v)).data.report;
+                const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
                 await assert.rejects(reportClient.query("UPDATE reports SET status='DA_XU_LY' WHERE id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
             } finally { await reportClient.end(); }
@@ -848,8 +856,14 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('password recovery is single-use and revokes existing sessions', async () => {
             assert.equal((await request('POST', '/auth/forgot-password', { email: viewer.userInfo.email })).status, 200);
             assert.equal(mailbox.length, 1);
-            const token = mailbox[0].text.match(/token=([a-f0-9]{64})/)[1];
-            assert.equal((await request('POST', '/auth/reset-password', { token, password: 'NewTestPass123' })).status, 200);
+            const token = mailbox[0].text.match(/token=([\w.-]+)/)[1];
+            const [header, , signature] = token.split('.');
+            const forged = [header, Buffer.from(JSON.stringify({ sub: ownerId, exp: 4102444800 })).toString('base64url'), signature].join('.');
+            for (const invalid of [forged, v])
+                assert.equal((await request('POST', '/auth/reset-password', { token: invalid, password: 'NewTestPass123' })).status, 400);
+            // Two simultaneous uses of one link: only one may change the password.
+            const uses = await Promise.all([1, 2].map(() => request('POST', '/auth/reset-password', { token, password: 'NewTestPass123' })));
+            assert.deepEqual(uses.map(r => r.status).sort(), [200, 400]);
             assert.equal((await request('POST', '/auth/reset-password', { token, password: 'OtherTestPass123' })).status, 400);
             assert.equal((await request('GET', '/auth/me', null, v)).status, 401);
             assert.equal((await request('POST', '/auth/login', { email: 'viewer@example.com', password: '12345678' })).status, 401);
