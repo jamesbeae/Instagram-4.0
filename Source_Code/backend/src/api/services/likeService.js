@@ -7,7 +7,7 @@ const behavior = require('./behaviorService');
 const notifications = require('./notificationService');
 
 exports.createLikePost = async (userId, postId) => {
-    const post = await s.findPost(postId, userId);
+    const post = await s.findInteractivePost(postId, userId);
     const { like, created, notification } = await postDAO.transaction(async transaction => {
         const [like, created] = await likeDAO.likePost(userId, postId, transaction);
         if (created) await behavior.record(userId, 'LIKE', postId, null, transaction);
