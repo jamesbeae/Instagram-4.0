@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.16 - 2026-12-16
+
+- Chuyển quyền cấp Creator về quản trị viên và cập nhật luồng đăng ký, báo lỗi và quản lý nhóm.
+- Bổ sung tab và nhãn quyền xem trên hồ sơ, trang chủ và màn kiểm duyệt.
+- Cập nhật Story ngay sau khi sửa hoặc xóa và cho đổi quyền xem khi không có caption.
+
 ## 0.1.15 - 2026-12-16
 
 - Cá nhân hóa For You theo lịch sử LIKE, kể cả sau khi bỏ thích.
