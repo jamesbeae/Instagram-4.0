@@ -89,9 +89,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual([...new Set(seen)].sort(), [...published].sort());
             const dbClient = new Client({ connectionString: source.href }); await dbClient.connect();
             try {
-                await dbClient.query("UPDATE users SET status='BI_KHOA' WHERE id=$1", [authorSession.userInfo._id]);
+                await dbClient.query("UPDATE users SET status='locked' WHERE id=$1", [authorSession.userInfo._id]);
                 assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
-            } finally { await dbClient.query("UPDATE users SET status='HOAT_DONG' WHERE id=$1", [authorSession.userInfo._id]); await dbClient.end(); }
+            } finally { await dbClient.query("UPDATE users SET status='active' WHERE id=$1", [authorSession.userInfo._id]); await dbClient.end(); }
             assert.equal((await request('POST', '/user/delete-follow', { userId: authorSession.userInfo._id }, reader)).status, 200);
             assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
         });
@@ -164,7 +164,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await historyClient.connect();
             try {
                 const row = async sql => (await historyClient.query(sql, [deletedId])).rows[0];
-                assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'DA_XOA');
+                assert.equal((await row('SELECT status FROM posts WHERE id=$1')).status, 'deleted');
                 // The retried comment and the concurrent-retry comment, each stored once.
                 assert.equal((await row('SELECT count(*)::int AS n FROM comments WHERE post_id=$1')).n, 2);
                 assert.equal((await row('SELECT count(*)::int AS n FROM reports WHERE post_id=$1')).n, 1);
@@ -278,13 +278,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('typing rejects revoked and disabled socket sessions', async () => {
             const dbClient = new Client({ connectionString: source.href });
             await dbClient.connect();
-            const { rows: [original] } = await dbClient.query("SELECT token_version, status <> 'HOAT_DONG' AS disabled FROM users WHERE id=$1", [viewerId]);
+            const { rows: [original] } = await dbClient.query("SELECT token_version, status <> 'active' AS disabled FROM users WHERE id=$1", [viewerId]);
             try {
                 for (const [version, disabled] of [
                     [original.token_version + 1, false],
                     [original.token_version, true],
                 ]) {
-                    await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'BI_KHOA' ELSE 'HOAT_DONG' END WHERE id=$3", [version, disabled, viewerId]);
+                    await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'locked' ELSE 'active' END WHERE id=$3", [version, disabled, viewerId]);
                     const received = [];
                     const listener = event => received.push(event);
                     socket2.on('messageTyping', listener);
@@ -298,7 +298,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                     }
                 }
             } finally {
-                await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'BI_KHOA' ELSE 'HOAT_DONG' END WHERE id=$3", [original.token_version, original.disabled, viewerId]);
+                await dbClient.query("UPDATE users SET token_version=$1, status=CASE WHEN $2::boolean THEN 'locked' ELSE 'active' END WHERE id=$3", [original.token_version, original.disabled, viewerId]);
                 await dbClient.end();
             }
         });
@@ -657,10 +657,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await testClient.connect();
             await testClient.query("UPDATE users SET role='ADMIN' WHERE id=$1", [ownerId]);
             // 2.2.2 / 3.5.3: the database refuses to remove the last active administrator.
-            const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND status='HOAT_DONG'")).rows[0].n;
+            const activeAdmins = async () => (await testClient.query("SELECT count(*)::int AS n FROM users WHERE role='ADMIN' AND status='active'")).rows[0].n;
             const adminsBefore = await activeAdmins();
             assert(adminsBefore >= 1);
-            for (const change of ["UPDATE users SET role='USER' WHERE role='ADMIN'", "UPDATE users SET status='BI_KHOA' WHERE role='ADMIN'"]) {
+            for (const change of ["UPDATE users SET role='USER' WHERE role='ADMIN'", "UPDATE users SET status='locked' WHERE role='ADMIN'"]) {
                 await assert.rejects(testClient.query(change), /At least one active administrator/);
                 assert.equal(await activeAdmins(), adminsBefore);
             }
@@ -790,9 +790,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'hide-post', resolution: 'Repeated decision must fail.' }, o)).status, 409);
             // 3.5.2.4: the conclusion is stored in report_resolutions; "no violation" leaves the post visible.
             const resolved = (await request('GET', '/admin/reports', null, o)).data.reports.find(r => r.id === id);
-            assert.equal(resolved.status, 'DA_XU_LY');
+            assert.equal(resolved.status, 'resolved');
             assert.deepEqual([resolved.resolution.decision, resolved.resolution.actionTaken, resolved.resolution.resolutionReason, resolved.resolution.reviewer.id],
-                ['KHONG_VI_PHAM', 'KHONG', 'Reviewed; no violation found.', ownerId]);
+                ['no_violation', 'none', 'Reviewed; no violation found.', ownerId]);
             // 3.6.16: the detail view shows who reported and what was reported.
             assert.equal(resolved.reporter.id, resolved.reporterId);
             assert.deepEqual([resolved.post.content, resolved.post.user.id, resolved.targetUser], ['New moderation QA', ownerId, null]);
@@ -802,10 +802,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await reportClient.connect();
             try {
                 // The deferred trigger keeps reports.status and report_resolutions in step.
-                await assert.rejects(reportClient.query("UPDATE reports SET status='CHO_XU_LY' WHERE id=$1", [id]), /does not match its resolution/);
+                await assert.rejects(reportClient.query("UPDATE reports SET status='pending' WHERE id=$1", [id]), /does not match its resolution/);
                 await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
                 const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
-                await assert.rejects(reportClient.query("UPDATE reports SET status='DA_XU_LY' WHERE id=$1", [pending.id]), /does not match its resolution/);
+                await assert.rejects(reportClient.query("UPDATE reports SET status='resolved' WHERE id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
             } finally { await reportClient.end(); }
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;
@@ -847,7 +847,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const actions = (await request('GET', '/admin/actions', null, o)).data.actions;
             assert(actions.some(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id));
             const keepRecord = actions.find(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id && a.details.resolution === 'Reviewed: no violation found.');
-            assert.deepEqual([keepRecord.details.decision, keepRecord.details.changed, keepRecord.details.status], ['keep', false, 'HOAT_DONG']);
+            assert.deepEqual([keepRecord.details.decision, keepRecord.details.changed, keepRecord.details.status], ['keep', false, 'active']);
             assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide for the duplicate check.' }, o)).status, 200);
             assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide again is rejected.' }, o)).status, 409);
             await request('DELETE', '/post/' + item._id, null, o);
