@@ -876,6 +876,25 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(emptied.data.group.members.length, 0);
             assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [viewerId] }, o)).status, 400);
             assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Forged', memberIds: [] }, v)).status, 404);
+            const secondMember = await request('POST', '/auth/register', {
+                email: 'group_concurrency@example.com', fullName: 'Group Concurrency', username: 'group_concurrency',
+                password: 'Concurrency123', confirmPassword: 'Concurrency123',
+            });
+            assert.equal(secondMember.status, 201);
+            const memberIds = [viewerId, secondMember.data.data._id];
+            for (const userId of memberIds) {
+                assert.equal((await request('POST', '/user/create-follow', { userId }, o)).status, 200);
+            }
+            const saves = await Promise.all(memberIds.map(userId => request('PUT', '/groups/' + created.data.group.id,
+                { name: 'Renamed list', memberIds: [userId] }, o)));
+            for (const [index, saved] of saves.entries()) {
+                assert.equal(saved.status, 200);
+                assert.deepEqual(saved.data.group.members.map(member => member.userId), [memberIds[index]]);
+            }
+            const savedGroup = (await request('GET', '/groups', null, o)).data.groups.find(g => g.id === created.data.group.id);
+            assert.equal(savedGroup.members.length, 1);
+            assert(memberIds.includes(savedGroup.members[0].userId));
+            for (const userId of memberIds) await request('POST', '/user/delete-follow', { userId }, o);
             await request('DELETE', '/groups/' + created.data.group.id, null, o);
         });
 
