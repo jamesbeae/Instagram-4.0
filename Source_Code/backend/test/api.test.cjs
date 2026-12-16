@@ -705,6 +705,17 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
             const reportAction = (await request('GET', '/admin/actions', null, o)).data.actions.find(action => action.action === 'RESOLVE_REPORT' && action.reportId === flag.id);
             assert.deepEqual([reportAction.contentId, reportAction.previousValue, reportAction.newValue, reportAction.reason], [flagged._id, 'active', 'restricted', 'Reviewed and hid the reported post.']);
+            // 3.5.3: the audit log is append-only; only ON DELETE SET NULL of a link may change a row.
+            const auditClient = new Client({ connectionString: source.href });
+            await auditClient.connect();
+            try {
+                await assert.rejects(auditClient.query("UPDATE admin_actions SET reason='Changed later' WHERE action_id=$1", [reportAction.id]), /cannot be edited/);
+                await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=$2 WHERE action_id=$1', [reportAction.id, post._id]), /cannot be edited/);
+                await assert.rejects(auditClient.query('DELETE FROM admin_actions WHERE action_id=$1', [reportAction.id]), /cannot be deleted/);
+                await auditClient.query('BEGIN');
+                assert.equal((await auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id])).rowCount, 1);
+                await auditClient.query('ROLLBACK');
+            } finally { await auditClient.end(); }
             const [reviewerNotifications, authorNotifications] = await Promise.all([
                 request('GET', '/notification/get-all', null, o),
                 request('GET', '/notification/get-all', null, v),
