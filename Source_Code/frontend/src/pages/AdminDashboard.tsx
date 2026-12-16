@@ -51,7 +51,7 @@ type Report = {
 type Verdict = { conclusion: string; action: string };
 const emptyVerdict: Verdict = { conclusion: "", action: "" };
 const resultMessages: Record<string, string> = { dismiss: "Report dismissed.", "hide-post": "Reported content hidden.", "disable-user": "Reported account disabled." };
-const PENDING_REPORT = "CHO_XU_LY";
+const PENDING_REPORT = "pending";
 type Account = { _id: string; username: string; fullName: string; avatar?: string; role: string; disabled: boolean };
 type AdminPost = Post & { hidden: boolean };
 type Activity = { id: string; action: string; admin?: { username: string }; adminId: string; targetUser?: { username: string }; targetUserId?: string; reportId?: string; createdAt: string; details?: { resolution?: string; decision?: string; postId?: string; role?: string; disabled?: boolean } };
@@ -96,8 +96,8 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 const actionNames: Record<string, string> = {
     RESOLVE_REPORT: "Resolved report", MODERATE_CONTENT: "Moderated content", UPDATE_USER: "Updated account", BOOTSTRAP_ADMIN: "Created first admin",
     dismiss: "Dismissed", "hide-post": "Content hidden", "disable-user": "Account disabled", hide: "Hidden", keep: "Kept visible",
-    CHO_XU_LY: "Open", DA_XU_LY: "Resolved", TRUNG_LAP: "Duplicate",
-    KHONG: "No violation", AN_NOI_DUNG: "Content hidden", KHOA_TAI_KHOAN: "Account disabled",
+    pending: "Open", resolved: "Resolved", duplicate: "Duplicate",
+    none: "No violation", hide_content: "Content hidden", lock_account: "Account disabled",
 };
 const showAction = (value: string) => actionNames[value] ?? value.replace(/_/g, " ");
 function errorMessage(error: unknown, fallback: string) {

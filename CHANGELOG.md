@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.11 - 2026-12-16
+
+- Chặn tạo like, save và comment trên Story; vẫn cho phép gỡ save cũ.
+- Chuyển mã trạng thái tài khoản, nội dung, report, kết luận và tin nhắn sang tiếng Anh, cập nhật ràng buộc/chỉ mục/trigger và giao diện quản trị.
+- Giữ backfill thông báo kiểm duyệt tương thích cả mã trạng thái cũ và mới; kiểm tra chạy lại không nhân đôi, không báo nhầm bài đang hiển thị.
+
 ## 0.1.10 - 2026-12-16
 
 - Chuyển khôi phục mật khẩu sang token ký có thời hạn, vô hiệu sau đổi mật khẩu; bỏ bảng password_resets.
