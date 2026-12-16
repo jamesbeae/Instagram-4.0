@@ -77,9 +77,32 @@ test('moderation notification backfill deduplicates historic reports and preserv
             assert.deepEqual((await notices()).rows, beforeRerun);
         });
         await t.test('a rerun after the English status values still finds hidden posts', async () => {
+            assert.equal((await client.query('SELECT status FROM content WHERE id=$1', [hiddenPost])).rows[0].status, 'restricted');
             await client.query("DELETE FROM notifications WHERE type='CONTENT_MODERATED' AND post_id=$1", [hiddenPost]);
             await migration.up(sequelize.getQueryInterface());
-            assert.equal((await notices()).rows.filter(n => n.post_id === hiddenPost).length, 1);
+            const actual = (await notices()).rows;
+            assert.equal(actual.length, 2); // Excludes visible content and the open-only report.
+            const [restored] = actual.filter(n => n.post_id === hiddenPost);
+            assert(restored);
+            assert.match(restored.content, /latest resolution/);
+            assert.equal(restored.receiver_id, owner);
+            assert.equal(restored.created_at.toISOString(), '2026-12-02T01:00:00.000Z');
+            assert.deepEqual(Object.fromEntries(Object.keys(before).map(key => [key, actual.find(n => n.id === existingId)[key]])), before);
+            await migration.up(sequelize.getQueryInterface());
+            assert.deepEqual((await notices()).rows, actual);
+        });
+        await t.test('a rerun also works after rolling status values back to Vietnamese', async () => {
+            const statuses = require('../src/database/migrations/20261216000000-english-status-values');
+            await statuses.down(sequelize.getQueryInterface());
+            assert.equal((await client.query('SELECT status FROM content WHERE id=$1', [hiddenPost])).rows[0].status, 'HAN_CHE');
+            await client.query("DELETE FROM notifications WHERE type='CONTENT_MODERATED' AND post_id=$1", [hiddenPost]);
+            await migration.up(sequelize.getQueryInterface());
+            const actual = (await notices()).rows;
+            assert.equal(actual.length, 2);
+            assert.match(actual.find(n => n.post_id === hiddenPost).content, /latest resolution/);
+            await statuses.up(sequelize.getQueryInterface());
+            await migration.up(sequelize.getQueryInterface());
+            assert.deepEqual((await notices()).rows, actual);
         });
     } finally {
         if (sequelize) await sequelize.close();
