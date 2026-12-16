@@ -27,7 +27,6 @@ r.get('/post/reels', optionalJWT, feed.getReels);
 
 r.post('/reports', verifyJWT, report.createReport);
 r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), statistics.creatorAnalytics);
-r.post('/user/become-creator', verifyJWT, user.becomeCreator);
 
 r.get('/admin/reports', ...admin, report.listReports);
 r.patch('/admin/reports/:id', ...admin, report.resolveReport);

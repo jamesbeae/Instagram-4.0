@@ -7,7 +7,7 @@ const s = require('./socialService');
 const access = require('./accessService');
 const behavior = require('./behaviorService');
 const notifications = require('./notificationService');
-const { ROLES, roleView } = require('../helpers/roleHelper');
+const { roleView } = require('../helpers/roleHelper');
 
 exports.getAllUsers = async () => ({ status: 200, users: (await userDAO.listActive()).map(s.safeUser) });
 exports.getSuggestedUsers = userId => require('./suggestionService').suggestedUsers(userId);
@@ -81,8 +81,3 @@ exports.updateProfile = async (userId, { avatarData, ...input }) => {
     return { status: 200, userInfo: { ...s.safeUser(user), email: user.email, role: roleView(user.role) } };
 };
 
-// Accounts can switch themselves to the creator role; administrators keep theirs.
-exports.becomeCreator = async currentUser => {
-    if (currentUser.role !== 'admin') await userDAO.setRole(currentUser.id, ROLES.CREATOR);
-    return { status: 200 };
-};
