@@ -82,7 +82,7 @@ const Profile = () => {
                     onProfileUpdated={user => setProfile(current => current?._id === profile._id ? { ...current, ...user } : current)} />
                 {canViewSaved && relationshipsOpen && <RelationshipManager profile={profile} onClose={() => setRelationshipsOpen(false)}
                     onUnfollow={userId => setProfile(current => current ? { ...current, followings: current.followings?.filter(user => user._id !== userId) } : current)} />}
-            <PostList posts={profile.posts || []} reels={[...newReels, ...profileReels]} saved={profile.saved || []} canViewSaved={canViewSaved} />
+            <PostList posts={profile.posts || []} stories={profile.stories || []} reels={[...newReels, ...profileReels]} saved={profile.saved || []} canViewSaved={canViewSaved} />
             </div>
         </main>
     );
