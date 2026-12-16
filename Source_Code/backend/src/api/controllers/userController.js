@@ -26,4 +26,3 @@ exports.updateProfile = handle((req, res) => {
     return userService.updateProfile(req.currentUser.id, req.body);
 });
 exports.updateMe = handle(req => userService.updateProfile(req.currentUser.id, s.parse(meSchema, req.body)));
-exports.becomeCreator = handle(req => userService.becomeCreator(req.currentUser));

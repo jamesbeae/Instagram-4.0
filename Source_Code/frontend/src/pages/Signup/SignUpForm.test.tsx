@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import SignUpForm from './SignUpForm';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, afterEach } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import authSlice from '../../lib/redux/authSlice';
@@ -17,4 +17,12 @@ describe('Sign up form', () => {
     it('rejects a confirmation password that does not match', () => { mount(); for (const [placeholder, value] of [['Email', 'test@example.com'], ['Full Name', 'Example User'], ['Username', 'example123'], ['Password', 'example123'], ['Confirm Password', 'different123']])
         fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } }); fireEvent.click(screen.getByRole('button', { name: /sign up/i })); expect(screen.getByText('Mật khẩu nhập lại không khớp')).toBeInTheDocument(); });
     it('does not expose an unconfigured Facebook login', () => { mount(); expect(screen.queryByText(/login with facebook/i)).not.toBeInTheDocument(); });
+    // 3.6.4: Cancel ends sign-up and leaves the form.
+    it('cancels sign-up and leaves the form', () => {
+        render(<Provider store={configureStore({ reducer: { authSlice: authSlice.reducer } })}><MemoryRouter initialEntries={['/sign-up']}>
+            <Routes><Route path="/sign-up" element={<SignUpForm />} /><Route path="/" element={<p>Home page</p>} /></Routes>
+        </MemoryRouter></Provider>);
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(screen.getByText('Home page')).toBeInTheDocument();
+    });
 });

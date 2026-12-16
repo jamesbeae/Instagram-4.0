@@ -7,7 +7,7 @@ const s = require('./socialService');
 const access = require('./accessService');
 const behavior = require('./behaviorService');
 const notifications = require('./notificationService');
-const { ROLES, roleView } = require('../helpers/roleHelper');
+const { roleView } = require('../helpers/roleHelper');
 
 exports.getAllUsers = async () => ({ status: 200, users: (await userDAO.listActive()).map(s.safeUser) });
 exports.getSuggestedUsers = userId => require('./suggestionService').suggestedUsers(userId);
@@ -17,9 +17,11 @@ exports.getUserProfile = async (profileId, currentUserId) => {
     if (!user || user.disabled)
         throw s.error(404, 'User not found');
     const visible = access.visibleWhere(currentUserId);
-    const [followers, following, posts, reels, saved] = await Promise.all([
+    // 3.6.7: posts, stories and reels the viewer may see (stories only for followers, until they expire).
+    const [followers, following, posts, stories, reels, saved] = await Promise.all([
         followDAO.followersOf(profileId), followDAO.followingOf(profileId),
         postDAO.findAll({ userId: profileId, kind: 'POST', ...visible }, { order: [['createdAt', 'DESC']] }),
+        postDAO.findAll({ userId: profileId, kind: 'STORY', ...visible }, { order: [['createdAt', 'DESC']] }),
         postDAO.findAll({ userId: profileId, kind: 'REEL', ...visible }, { order: [['createdAt', 'DESC']] }),
         profileId === currentUserId ? saveDAO.listForUser(profileId, postDAO.includes) : [],
     ]);
@@ -28,7 +30,8 @@ exports.getUserProfile = async (profileId, currentUserId) => {
     return { status: 200, profile: {
         ...s.safeUser(user), ...(profileId === currentUserId ? { email: user.email } : {}),
         followers: await users(followers.map(f => f.followerId)), followings: await users(following.map(f => f.followingId)),
-        posts: posts.map(p => s.postJSON(p, currentUserId)), reels: reels.map(p => s.postJSON(p, currentUserId)),
+        posts: posts.map(p => s.postJSON(p, currentUserId)), stories: stories.map(p => s.postJSON(p, currentUserId)),
+        reels: reels.map(p => s.postJSON(p, currentUserId)),
         saved: visibleSaved.filter(Boolean),
     } };
 };
@@ -81,8 +84,3 @@ exports.updateProfile = async (userId, { avatarData, ...input }) => {
     return { status: 200, userInfo: { ...s.safeUser(user), email: user.email, role: roleView(user.role) } };
 };
 
-// Accounts can switch themselves to the creator role; administrators keep theirs.
-exports.becomeCreator = async currentUser => {
-    if (currentUser.role !== 'admin') await userDAO.setRole(currentUser.id, ROLES.CREATOR);
-    return { status: 200 };
-};

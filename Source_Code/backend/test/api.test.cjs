@@ -62,7 +62,9 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         const viewer = (await request('POST', '/auth/login', { email: 'viewer@example.com', password: '12345678' })).data;
         assert(owner.accessToken);
         assert(viewer.accessToken);
-        const o = owner.accessToken, v = viewer.accessToken, ownerId = owner.userInfo._id, viewerId = viewer.userInfo._id;
+        // v is replaced when the viewer signs in again after an administrator changes their role.
+        const o = owner.accessToken, ownerId = owner.userInfo._id, viewerId = viewer.userInfo._id;
+        let v = viewer.accessToken;
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === viewerId), false);
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).status, 200);
         assert.equal((await request('GET', '/post/recommended', null, v)).status, 200);
@@ -705,12 +707,26 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('roles, analytics and moderation cannot be invoked by ordinary users', async () => {
             assert.equal((await request('GET', '/admin/reports', null, v)).status, 403);
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 403);
-            assert.equal((await request('POST', '/user/become-creator', {}, v)).status, 200);
+            // UC-27 / 3.6.14: only an administrator gives an account the creator role, with a reason.
+            assert.equal((await fetch(api + '/user/become-creator', { method: 'POST', headers: { Authorization: 'Bearer ' + v } })).status, 404);
+            assert.equal((await request('GET', '/creator/analytics', null, v)).status, 403);
+            const adminSessions = await Promise.all(['bootstrap-one@example.com', 'bootstrap-two@example.com']
+                .map(email => request('POST', '/auth/admin/login', { email, password: 'Admin integration phrase 42!' })));
+            const adminToken = adminSessions.find(session => session.status === 200).data.accessToken;
+            assert.equal((await request('PATCH', '/admin/users/' + viewerId, { role: 'creator', reason: 'Approved creator request' }, adminToken)).status, 200);
+            // A role change ends the account's sessions; the viewer signs in again as a creator.
+            assert.equal((await request('GET', '/creator/analytics', null, v)).status, 401);
+            v = (await request('POST', '/auth/login', { email: 'viewer@example.com', password: '12345678' })).data.accessToken;
+            socket1.disconnect();
+            socket1 = await connect(v);
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 200);
 
             const reel = await request('POST', '/post/create-post', { kind: 'REEL', content: 'Analytics reel', photoVideoList: [{ type: 'VIDEO', url: 'https://example.test/reel.webm' }] }, v);
             const story = await request('POST', '/post/create-post', { kind: 'STORY', content: 'Analytics story', mediaUrl: 'https://example.test/story.png' }, v);
             assert.equal(reel.status, 201); assert.equal(story.status, 201);
+            // 3.6.7: the profile lists stories in their own tab; a guest, who cannot follow, sees none.
+            assert((await request('GET', '/user/get-profile?_id=' + viewerId, null, v)).data.profile.stories.some(item => item._id === story.data.post._id));
+            assert.deepEqual((await request('GET', '/user/get-profile?_id=' + viewerId)).data.profile.stories, []);
             assert.equal((await request('POST', '/post/' + reel.data.post._id + '/interaction', { type: 'VIEW' }, o)).status, 201);
             const reelAnalytics = await request('GET', '/creator/analytics?kind=REEL', null, v);
             assert.equal(reelAnalytics.status, 200);
@@ -851,6 +867,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert(rank(shared.id) >= 0 && rank(unrelated.id) >= 0);
             assert(rank(shared.id) < rank(unrelated.id), 'the account with a shared liked post ranks first');
             assert(suggestions.find(user => user._id === shared.id).score > 0);
+            // 2.1.1: the owner account is an administrator by now and is not suggested.
+            assert.equal(rank(ownerId), -1);
             await request('DELETE', '/post/' + topic._id, null, o);
         });
 

@@ -55,11 +55,13 @@ export default function PostManagement({ post }: { post: Post }) {
     }
 
     async function save() {
+        if (!hasUnsavedChanges) return;
         setBusy(true);
         setError('');
         try {
             const audience = visibility === 'followers' ? {} : { visibility, groupId: visibility === 'group' ? groupId : null };
-            const response = await http.patch('/post/' + post._id, { content: caption, ...audience });
+            const textUpdate = caption !== post.caption ? { content: caption } : {};
+            const response = await http.patch('/post/' + post._id, { ...textUpdate, ...audience });
             dispatch(postsListActions.updatePost(response.data.post));
             window.dispatchEvent(new CustomEvent('post-updated', { detail: response.data.post }));
             markSaved();
@@ -153,7 +155,7 @@ export default function PostManagement({ post }: { post: Post }) {
                     {error && <p role="alert" className="text-red-400">{error}</p>}
                     <div className="flex justify-end gap-3">
                         <Button disabled={busy} onClick={() => requestExit(closeEditor)}>Cancel</Button>
-                        <Button variant="primary" type="submit" disabled={busy || (visibility === 'group' && !groupId)} className="rounded-xl px-3 py-2 font-semibold">Save changes</Button>
+                        <Button variant="primary" type="submit" disabled={busy || !hasUnsavedChanges || (visibility === 'group' && !groupId)} className="rounded-xl px-3 py-2 font-semibold">Save changes</Button>
                     </div>
                 </form>
             </Card>}

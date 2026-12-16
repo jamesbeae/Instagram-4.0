@@ -33,11 +33,10 @@ exports.findOtherByLower = (field, value, excludeId) => User.findOne({
 exports.lockAdminAccessChanges = transaction =>
     sequelize.query("SELECT pg_advisory_xact_lock(hashtext('admin-access-changes'))", { transaction });
 exports.lockActiveAdmins = transaction => User.findAll({ where: { role: ROLES.ADMIN, ...active }, attributes: ['id'], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-exports.setRole = (id, role) => User.update({ role }, { where: { id } });
 exports.count = where => User.count({ where });
 // Accounts the user does not follow, scored by shared interest: posts both liked (x2), the candidate's
 // posts the user liked (x3), accounts the user follows that follow the candidate (x1), and whether the
-// candidate already follows the user (x2).
+// candidate already follows the user (x2). Administrator accounts are never suggested.
 exports.suggestionsFor = (userId, limit) => sequelize.query(`
     SELECT u.user_id AS id, u.username, u.full_name AS "fullName", u.bio, u.avatar_url AS avatar,
         2 * (SELECT count(*) FROM content_likes mine JOIN content_likes theirs ON theirs.content_id = mine.content_id
@@ -50,6 +49,8 @@ exports.suggestionsFor = (userId, limit) => sequelize.query(`
         AS score
       FROM users u
      WHERE u.user_id <> $userId AND u.status = 'active'
+       -- 2.1.1: administrators have a separate role and are not suggested as accounts to follow.
+       AND u.role <> 'ADMIN'
        AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.followed_user_id = u.user_id)
      ORDER BY score DESC, u.created_at DESC, u.user_id
      LIMIT $limit
