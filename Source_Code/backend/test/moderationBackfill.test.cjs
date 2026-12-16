@@ -53,7 +53,7 @@ test('moderation notification backfill deduplicates historic reports and preserv
         const upgrade = spawnSync(process.execPath, ['node_modules/sequelize-cli/lib/sequelize', 'db:migrate'], { env, encoding: 'utf8' });
         assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
         // Migration 20261217000600 renamed the notification columns; read them under the names used before the upgrade.
-        const legacyNotifications = 'SELECT notification_id AS id, related_user_id AS sender_id, recipient_id AS receiver_id, content_id AS post_id, notification_type AS type, text AS content, read, created_at, updated_at FROM notifications';
+        const legacyNotifications = 'SELECT notification_id AS id, related_user_id AS sender_id, recipient_id AS receiver_id, content_id AS post_id, notification_type AS type, text AS content, (read_at IS NOT NULL) AS read, created_at, updated_at FROM notifications';
         const notices = () => client.query(legacyNotifications + " WHERE notification_type='CONTENT_MODERATED' ORDER BY notification_id");
         await t.test('multiple reports produce one notice with the latest resolution', async () => {
             const matches = (await notices()).rows.filter(n => n.post_id === hiddenPost);
