@@ -7,6 +7,7 @@ import { useSocket } from "./hooks/useSocket";
 import { useAppSelector } from "./hooks/useStore";
 import AuthInitializer from "./components/AuthInitializer";
 import RequireAuth from "./components/RequireAuth";
+import NotFound from "./pages/NotFound";
 const SignUp = lazy(() => import("./pages/Signup"));
 const Login = lazy(() => import("./pages/Login"));
 const AdminLogin = lazy(() => import("./pages/Login/AdminLogin"));
@@ -34,6 +35,8 @@ const routes: RouteObject[] = [
     },
     { path: "/admin/login", element: <AdminLogin /> },
     { element: <RequireAuth adminOnly />, children: [{ path: "/admin", element: <AdminDashboard /> }] },
+    // 3.6: any other address shows a page-not-found screen.
+    { path: "*", element: <NotFound /> },
     {
         path: "/",
         element: <RootLayout />,
@@ -55,7 +58,7 @@ const routes: RouteObject[] = [
         ],
     },
 ];
-const router = createBrowserRouter([{ element: <UnsavedChangesProvider />, children: routes }]);
+const router = createBrowserRouter([{ element: <UnsavedChangesProvider />, errorElement: <NotFound />, children: routes }]);
 function App() {
     const userId = useAppSelector((state) => state.authSlice.userInfo?._id);
     useSocket(userId);
