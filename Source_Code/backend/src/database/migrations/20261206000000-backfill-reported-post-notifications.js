@@ -4,11 +4,12 @@ module.exports = {
         // 20261215000003 renamed posts to content.
         const contentTable = await queryInterface.tableExists('content') ? 'content' : 'posts';
         const postColumns = await queryInterface.describeTable(contentTable);
-        const hiddenPost = postColumns.status ? "post.status <> 'HOAT_DONG'" : 'post.hidden = true';
+        // 20261216000000 changed the status values to English; accept both spellings.
+        const hiddenPost = postColumns.status ? "post.status NOT IN ('HOAT_DONG', 'active')" : 'post.hidden = true';
         // 20261209000003 moved report conclusions into report_resolutions.
         const [[{ resolutions }]] = await queryInterface.sequelize.query("SELECT to_regclass('public.report_resolutions') IS NOT NULL AS resolutions");
         const hidePostReport = resolutions
-            ? "EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = reports.id AND rr.action_taken = 'AN_NOI_DUNG')"
+            ? "EXISTS (SELECT 1 FROM report_resolutions rr WHERE rr.report_id = reports.id AND rr.action_taken IN ('AN_NOI_DUNG', 'hide_content'))"
             : "status = 'hide-post'";
         await queryInterface.sequelize.transaction(async transaction => {
             await queryInterface.sequelize.query(`

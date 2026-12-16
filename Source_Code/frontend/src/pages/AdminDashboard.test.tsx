@@ -22,7 +22,7 @@ it("opens reported content, pages through filtered results and retains filters a
             openReports: 1, resolvedReports: 0, follows: 2, likes: 5, comments: 4, saves: 1,
             behaviorEvents: 130,
         } };
-        if (endpoint === "/admin/reports") return { data: { reports: [{ id: "report-1", postId: post._id, status: "CHO_XU_LY", reason: "KHAC", description: "Reported for review", createdAt: "2026-11-25T00:00:00Z" }] } };
+        if (endpoint === "/admin/reports") return { data: { reports: [{ id: "report-1", postId: post._id, status: "pending", reason: "KHAC", description: "Reported for review", createdAt: "2026-11-25T00:00:00Z" }] } };
         if (endpoint === "/admin/content") return { data: { postsList: [post], pagination: { page: params.page, totalPages: 2, total: 2 } } };
         throw new Error("Unexpected API call");
     });
@@ -66,8 +66,8 @@ it("shows the stored conclusion of a resolved report without decision buttons", 
     http.get.mockImplementation(async endpoint => {
         if (endpoint === "/admin/stats") return { data: { openReports: 0, resolvedReports: 1 } };
         if (endpoint === "/admin/reports") return { data: { reports: [{
-            id: "report-2", targetUserId: "someone", status: "DA_XU_LY", reason: "SPAM", description: "Spam account", createdAt: "2026-11-25T00:00:00Z",
-            resolution: { decision: "KHONG_VI_PHAM", actionTaken: "KHONG", resolutionReason: "Checked: not spam.", resolvedAt: "2026-11-26T00:00:00Z", reviewer: { username: "moderator" } },
+            id: "report-2", targetUserId: "someone", status: "resolved", reason: "SPAM", description: "Spam account", createdAt: "2026-11-25T00:00:00Z",
+            resolution: { decision: "no_violation", actionTaken: "none", resolutionReason: "Checked: not spam.", resolvedAt: "2026-11-26T00:00:00Z", reviewer: { username: "moderator" } },
         }] } };
         throw new Error("Unexpected API call");
     });
@@ -84,11 +84,11 @@ it("shows the stored conclusion of a resolved report without decision buttons", 
 
 it("concludes the selected report with a conclusion, a matching action and a note", async () => {
     const reports = [
-        { id: "report-3", postId: "post-3", status: "CHO_XU_LY", reason: "SPAM", createdAt: "2026-12-12T00:00:00Z", reporter: { username: "minh" }, post: { content: "Buy now", user: { username: "seller" } } },
-        { id: "report-4", targetUserId: "user-4", status: "CHO_XU_LY", reason: "MAO_DANH", description: "Uses my photos", createdAt: "2026-12-11T00:00:00Z", reporter: { username: "lan" }, targetUser: { username: "fake.lan" } },
+        { id: "report-3", postId: "post-3", status: "pending", reason: "SPAM", createdAt: "2026-12-12T00:00:00Z", reporter: { username: "minh" }, post: { content: "Buy now", user: { username: "seller" } } },
+        { id: "report-4", targetUserId: "user-4", status: "pending", reason: "MAO_DANH", description: "Uses my photos", createdAt: "2026-12-11T00:00:00Z", reporter: { username: "lan" }, targetUser: { username: "fake.lan" } },
     ];
     http.get.mockImplementation(async endpoint => endpoint === "/admin/reports" ? { data: { reports: [...reports] } } : { data: { openReports: 2 } });
-    http.patch.mockImplementation(async url => { reports.find(item => url.endsWith(item.id))!.status = "DA_XU_LY"; return { data: {} }; });
+    http.patch.mockImplementation(async url => { reports.find(item => url.endsWith(item.id))!.status = "resolved"; return { data: {} }; });
     const store = configureStore({ reducer: { authSlice: () => ({ userInfo: { _id: "admin", username: "admin" } }) } });
     render(<Provider store={store}><MemoryRouter><AdminDashboard /></MemoryRouter></Provider>);
     await screen.findByRole("region", { name: "Key metrics" });

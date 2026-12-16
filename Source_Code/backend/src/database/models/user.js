@@ -29,15 +29,15 @@ module.exports = (sequelize) => sequelize.define("User", {
     status: {
         type: DataTypes.STRING(20),
         allowNull: false,
-        defaultValue: "HOAT_DONG",
-        validate: { isIn: [["HOAT_DONG", "BI_KHOA"]] },
+        defaultValue: "active",
+        validate: { isIn: [["active", "locked"]] },
     },
     // Read-only view of status kept for the existing API field `disabled`.
     disabled: {
         type: DataTypes.VIRTUAL(DataTypes.BOOLEAN, ["status"]),
         get() {
             const status = this.getDataValue("status");
-            return status === undefined ? undefined : status !== "HOAT_DONG";
+            return status === undefined ? undefined : status !== "active";
         },
     },
     tokenVersion: { type: DataTypes.INTEGER, defaultValue: 0 },

@@ -42,7 +42,7 @@ exports.createReport = async (reporterId, { postId, targetUserId, reason, descri
 
 exports.listReports = async () => ({ reports: await reportDAO.listWithResolutions() });
 
-// 3.5.2.4: the conclusion is its own record and the report moves to DA_XU_LY. "dismiss" (no violation)
+// 3.5.2.4: the conclusion is its own record and the report moves to resolved. "dismiss" (no violation)
 // stores the reason but leaves the reported post or account unchanged.
 exports.resolveReport = async (admin, reportId, action, resolution) => {
     let disconnectTargetUserId;
