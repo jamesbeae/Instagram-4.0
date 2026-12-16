@@ -201,16 +201,16 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const mediaClient = new Client({ connectionString: source.href });
             await mediaClient.connect();
             try {
-                const { rows } = await mediaClient.query('SELECT url, media_type, sort_order FROM media_attachments WHERE post_id=$1 ORDER BY sort_order', [post._id]);
+                const { rows } = await mediaClient.query('SELECT url, media_type, sort_order FROM media_attachments WHERE content_id=$1 ORDER BY sort_order', [post._id]);
                 assert.deepEqual(rows, [{ url: 'https://example.com/b.webm', media_type: 'VIDEO', sort_order: 0 }]);
-                await assert.rejects(mediaClient.query("INSERT INTO media_attachments(post_id,url,media_type,sort_order) VALUES($1,'https://example.com/x.png','PHOTO',0)", [post._id]), /duplicate key/);
+                await assert.rejects(mediaClient.query("INSERT INTO media_attachments(content_id,url,media_type,sort_order) VALUES($1,'https://example.com/x.png','PHOTO',0)", [post._id]), /duplicate key/);
                 const bare = randomUUID();
                 await assert.rejects(mediaClient.query("INSERT INTO content(content_id,author_id,text,published_at,updated_at) VALUES($1,$2,'   ',now(),now())", [bare, ownerId]), /needs text or at least one photo or video/);
                 const textOnly = randomUUID();
                 await mediaClient.query("INSERT INTO content(content_id,author_id,text,published_at,updated_at) VALUES($1,$2,'Text keeps the post valid',now(),now())", [textOnly, ownerId]);
                 await mediaClient.query('DELETE FROM content WHERE content_id=$1', [textOnly]);
                 await mediaClient.query("UPDATE content SET text='' WHERE content_id=$1", [post._id]);
-                await assert.rejects(mediaClient.query('DELETE FROM media_attachments WHERE post_id=$1', [post._id]), /needs text or at least one photo or video/);
+                await assert.rejects(mediaClient.query('DELETE FROM media_attachments WHERE content_id=$1', [post._id]), /needs text or at least one photo or video/);
                 await mediaClient.query("UPDATE content SET text='Updated caption' WHERE content_id=$1", [post._id]);
             } finally { await mediaClient.end(); }
         });
