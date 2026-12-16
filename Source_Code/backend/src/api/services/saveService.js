@@ -5,7 +5,9 @@ const s = require('./socialService');
 const behavior = require('./behaviorService');
 
 exports.save = async (userId, postId, saving) => {
-    await s.findPost(postId, userId);
+    // Unsaving stays allowed so a story saved before this rule can still be removed.
+    if (saving) await s.findInteractivePost(postId, userId);
+    else await s.findPost(postId, userId);
     await postDAO.transaction(async transaction => {
         if (saving) {
             const [, created] = await saveDAO.save(userId, postId, transaction);
