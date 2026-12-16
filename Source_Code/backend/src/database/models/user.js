@@ -4,6 +4,7 @@ module.exports = (sequelize) => sequelize.define("User", {
         type: DataTypes.UUID,
         defaultValue: DataTypes.UUIDV4,
         primaryKey: true,
+        field: "user_id",
     },
     username: {
         type: DataTypes.STRING(50),
@@ -42,7 +43,7 @@ module.exports = (sequelize) => sequelize.define("User", {
     },
     tokenVersion: { type: DataTypes.INTEGER, defaultValue: 0 },
     bio: DataTypes.TEXT,
-    avatar: DataTypes.TEXT,
+    avatar: { type: DataTypes.TEXT, field: "avatar_url" },
     refreshToken: {
         type: DataTypes.TEXT,
         field: "refresh_token",

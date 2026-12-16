@@ -18,7 +18,7 @@ exports.visibleWhere = (userId) => {
         scope.push({ [Op.and]: [{ visibility: 'group' }, literal('EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id="Post"."group_id" AND gm.user_id=' + uid + ')')] });
     }
     // Disabled accounts must not leak content through public feeds, search, or recommendations.
-    const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.id="Post"."user_id" AND u.status=\'active\')');
+    const activeAuthor = literal('EXISTS (SELECT 1 FROM users u WHERE u.user_id="Post"."user_id" AND u.status=\'active\')');
     return { [Op.and]: [{ [Op.or]: scope }, storyScope, activeAuthor, { status: 'active' }, { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }] };
 };
 exports.canView = async (post, userId) => {
