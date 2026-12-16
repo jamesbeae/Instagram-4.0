@@ -84,6 +84,11 @@ export default function SignUpForm() {
                 <Button variant="primary" className="auth-submit" type="submit" disabled={!canSubmit}>
                     {isSubmitting ? "Đang đăng ký..." : "Sign up"}
                 </Button>
+                {/* 3.6.4: Cancel ends sign-up and returns to the previous page. */}
+                <Button type="button" className="auth-cancel" disabled={isSubmitting}
+                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}>
+                    Cancel
+                </Button>
             </form>
             {import.meta.env.VITE_ENABLE_FACEBOOK_LOGIN === "true" && (
                 <div className="auth-social">

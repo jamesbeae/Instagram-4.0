@@ -156,6 +156,17 @@
     transition: transform 140ms ease, filter 140ms ease;
 }
 
+.auth-form .auth-cancel {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--auth-border, rgba(255, 255, 255, .14));
+    border-radius: 13px;
+    padding: 10px 16px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+}
 .auth-form .auth-submit:not(:disabled):hover { filter: brightness(.94); transform: translateY(-1px); }
 .auth-card a { color: var(--auth-accent); font-weight: 650; text-decoration: none; }
 .auth-card a:hover { text-decoration: underline; text-underline-offset: 3px; }
