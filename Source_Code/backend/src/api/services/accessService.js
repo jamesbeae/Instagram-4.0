@@ -14,6 +14,7 @@ exports.visibleWhere = (userId) => {
     if (userId) {
         const uid = sequelize.escape(id(userId));
         scope.push({ userId });
+        // Existing follower-only posts still follow the current relationship.
         scope.push({ [Op.and]: [{ visibility: 'followers' }, literal('EXISTS (SELECT 1 FROM follows f WHERE f.followed_user_id="Post"."author_id" AND f.follower_id=' + uid + ')')] });
         scope.push({ [Op.and]: [{ visibility: 'group' }, literal('EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id="Post"."group_id" AND gm.user_id=' + uid + ')')] });
     }
