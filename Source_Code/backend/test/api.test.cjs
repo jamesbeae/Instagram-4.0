@@ -859,6 +859,43 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, o)).status, 400);
             await request('DELETE', '/post/' + shared._id, null, o);
             await request('DELETE', '/groups/' + group.id, null, o);
+            // UC-17 / 3.6.10: a list is created with its members in one request; nothing is saved if one is not allowed.
+            const before = (await request('GET', '/groups', null, o)).data.groups.length;
+            assert.equal((await request('POST', '/groups', { name: 'Not followed', memberIds: [viewerId] }, o)).status, 400);
+            assert.equal((await request('GET', '/groups', null, o)).data.groups.length, before);
+            await request('POST', '/user/create-follow', { userId: viewerId }, o);
+            const created = await request('POST', '/groups', { name: 'Created with members', memberIds: [viewerId, viewerId] }, o);
+            assert.equal(created.status, 201);
+            assert.deepEqual(created.data.group.members.map(member => member.userId), [viewerId]);
+            // Saving the edit form: the name and the whole member list change together.
+            await request('POST', '/user/delete-follow', { userId: viewerId }, o);
+            const kept = await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [viewerId] }, o);
+            assert.equal(kept.status, 200);
+            assert.deepEqual([kept.data.group.name, kept.data.group.members.length], ['Renamed list', 1]);
+            const emptied = await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [] }, o);
+            assert.equal(emptied.data.group.members.length, 0);
+            assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [viewerId] }, o)).status, 400);
+            assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Forged', memberIds: [] }, v)).status, 404);
+            const secondMember = await request('POST', '/auth/register', {
+                email: 'group_concurrency@example.com', fullName: 'Group Concurrency', username: 'group_concurrency',
+                password: 'Concurrency123', confirmPassword: 'Concurrency123',
+            });
+            assert.equal(secondMember.status, 201);
+            const memberIds = [viewerId, secondMember.data.data._id];
+            for (const userId of memberIds) {
+                assert.equal((await request('POST', '/user/create-follow', { userId }, o)).status, 200);
+            }
+            const saves = await Promise.all(memberIds.map(userId => request('PUT', '/groups/' + created.data.group.id,
+                { name: 'Renamed list', memberIds: [userId] }, o)));
+            for (const [index, saved] of saves.entries()) {
+                assert.equal(saved.status, 200);
+                assert.deepEqual(saved.data.group.members.map(member => member.userId), [memberIds[index]]);
+            }
+            const savedGroup = (await request('GET', '/groups', null, o)).data.groups.find(g => g.id === created.data.group.id);
+            assert.equal(savedGroup.members.length, 1);
+            assert(memberIds.includes(savedGroup.members[0].userId));
+            for (const userId of memberIds) await request('POST', '/user/delete-follow', { userId }, o);
+            await request('DELETE', '/groups/' + created.data.group.id, null, o);
         });
 
         await t.test('date filters, concurrent duplicate reports and audited moderation work', async () => {
