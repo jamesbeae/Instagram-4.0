@@ -32,7 +32,7 @@ const Comment = define('Comment', 'comments', { id: { type: D.UUID, defaultValue
 const Save = define('Save', 'saved_posts', { userId: uuid(), postId: uuid() });
 // 3.5.2.3 / 3.5.2.12: a direct conversation and its two members; the recipient of a message is the other member.
 const Conversation = sequelize.define('Conversation', {
-    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true },
+    id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'conversation_id' },
 }, { tableName: 'conversations', underscored: true, updatedAt: false });
 const ConversationMember = sequelize.define('ConversationMember', {
     conversationId: { type: D.UUID, allowNull: false, primaryKey: true },
