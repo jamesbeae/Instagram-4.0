@@ -9,12 +9,12 @@ const { error, id } = require('./socialService');
 exports.visibleWhere = (userId) => {
     const scope = [{ visibility: 'public' }];
     const storyScope = userId
-        ? literal('(\"Post\".content_type <> \'STORY\' OR \"Post\".author_id=' + sequelize.escape(id(userId)) + ' OR EXISTS (SELECT 1 FROM follows sf WHERE sf.following_id=\"Post\".author_id AND sf.follower_id=' + sequelize.escape(id(userId)) + '))')
+        ? literal('(\"Post\".content_type <> \'STORY\' OR \"Post\".author_id=' + sequelize.escape(id(userId)) + ' OR EXISTS (SELECT 1 FROM follows sf WHERE sf.followed_user_id=\"Post\".author_id AND sf.follower_id=' + sequelize.escape(id(userId)) + '))')
         : { kind: { [Op.ne]: 'STORY' } };
     if (userId) {
         const uid = sequelize.escape(id(userId));
         scope.push({ userId });
-        scope.push({ [Op.and]: [{ visibility: 'followers' }, literal('EXISTS (SELECT 1 FROM follows f WHERE f.following_id="Post"."author_id" AND f.follower_id=' + uid + ')')] });
+        scope.push({ [Op.and]: [{ visibility: 'followers' }, literal('EXISTS (SELECT 1 FROM follows f WHERE f.followed_user_id="Post"."author_id" AND f.follower_id=' + uid + ')')] });
         scope.push({ [Op.and]: [{ visibility: 'group' }, literal('EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id="Post"."group_id" AND gm.user_id=' + uid + ')')] });
     }
     // Disabled accounts must not leak content through public feeds, search, or recommendations.

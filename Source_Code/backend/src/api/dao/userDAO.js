@@ -36,13 +36,13 @@ exports.suggestionsFor = (userId, limit) => sequelize.query(`
               WHERE mine.user_id = $userId AND theirs.user_id = u.user_id AND mine.post_id IS NOT NULL)
       + 3 * (SELECT count(*) FROM content_likes l JOIN content p ON p.content_id = l.post_id
               WHERE l.user_id = $userId AND p.author_id = u.user_id AND p.status = 'active')
-      +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.following_id
-              WHERE mine.follower_id = $userId AND theirs.following_id = u.user_id)
-      + 2 * (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.user_id AND f.following_id = $userId))::int
+      +     (SELECT count(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.followed_user_id
+              WHERE mine.follower_id = $userId AND theirs.followed_user_id = u.user_id)
+      + 2 * (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.user_id AND f.followed_user_id = $userId))::int
         AS score
       FROM users u
      WHERE u.user_id <> $userId AND u.status = 'active'
-       AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.following_id = u.user_id)
+       AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $userId AND f.followed_user_id = u.user_id)
      ORDER BY score DESC, u.created_at DESC, u.user_id
      LIMIT $limit
 `, { bind: { userId, limit }, type: QueryTypes.SELECT });

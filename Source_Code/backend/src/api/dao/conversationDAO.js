@@ -26,8 +26,8 @@ exports.createWithMembers = async (memberIds, transaction) => {
 // One row per conversation of the user: the other member, unread count and last message.
 exports.inboxOf = userId => sequelize.query(`
     SELECT u.user_id AS id, u.username, u.full_name AS "fullName", u.bio, u.avatar_url AS avatar,
-        (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.following_id=u.user_id)
-            AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.user_id AND f2.following_id=$userId)
+        (EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id=$userId AND f1.followed_user_id=u.user_id)
+            AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id=u.user_id AND f2.followed_user_id=$userId)
             AND u.status='active') AS "canMessage",
         (SELECT COUNT(*)::int FROM messages m
             WHERE m.conversation_id = mine.conversation_id AND m.sender_id = u.user_id AND m.read_at IS NULL
