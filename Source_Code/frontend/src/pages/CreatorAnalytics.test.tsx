@@ -60,14 +60,12 @@ it('shows metric totals and individual post cards, with filters that can be clea
     expect(screen.getByLabelText('Content')).toHaveValue('');
 });
 
-it('lets an ordinary user enable creator analytics and then loads their data', async () => {
-    http.get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 403 } })
-        .mockResolvedValueOnce({ data: { availablePosts: [], posts: [] } });
-    http.post.mockResolvedValueOnce({});
+// UC-27 / 3.6.14: an ordinary user cannot give themselves the creator role.
+it('tells an ordinary user that an administrator grants the creator role', async () => {
+    http.get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 403 } });
     render(<CreatorAnalytics />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Enable creator account' }));
-    expect(await screen.findByText('No statistics match these filters.')).toBeVisible();
-    expect(http.post).toHaveBeenCalledWith('/user/become-creator');
-    expect(screen.queryByRole('button', { name: 'Enable creator account' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Quản trị viên cấp vai trò này/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /creator account/i })).not.toBeInTheDocument();
+    expect(http.post).not.toHaveBeenCalled();
 });

@@ -33,7 +33,6 @@ exports.findOtherByLower = (field, value, excludeId) => User.findOne({
 exports.lockAdminAccessChanges = transaction =>
     sequelize.query("SELECT pg_advisory_xact_lock(hashtext('admin-access-changes'))", { transaction });
 exports.lockActiveAdmins = transaction => User.findAll({ where: { role: ROLES.ADMIN, ...active }, attributes: ['id'], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-exports.setRole = (id, role) => User.update({ role }, { where: { id } });
 exports.count = where => User.count({ where });
 // Accounts the user does not follow, scored by shared interest: posts both liked (x2), the candidate's
 // posts the user liked (x3), accounts the user follows that follow the candidate (x1), and whether the

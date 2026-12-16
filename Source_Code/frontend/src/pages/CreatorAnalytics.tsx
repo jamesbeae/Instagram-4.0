@@ -114,8 +114,8 @@ export default function CreatorAnalytics() {
     const [kind, setKind] = useState<"all" | ContentKind>("all");
     const [dateReset, setDateReset] = useState(0);
     const [loading, setLoading] = useState(true);
-    const [canEnable, setCanEnable] = useState(false);
-    const [enabling, setEnabling] = useState(false);
+    // UC-27 / 3.6.14: only an administrator gives an account the creator role.
+    const [notCreator, setNotCreator] = useState(false);
     const [error, setError] = useState("");
 
     useEffect(() => {
@@ -126,13 +126,13 @@ export default function CreatorAnalytics() {
             .then(({ data: result }) => {
                 if (controller.signal.aborted) return;
                 setData(result);
-                setCanEnable(false);
+                setNotCreator(false);
             })
             .catch((reason: unknown) => {
                 if (controller.signal.aborted) return;
                 if (isAxiosError(reason) && reason.response?.status === 403) {
                     setData(undefined);
-                    setCanEnable(true);
+                    setNotCreator(true);
                 } else setError(errorMessage(reason, "Unable to load analytics."));
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -159,18 +159,6 @@ export default function CreatorAnalytics() {
             return recorded.get(date) || { date, views: 0, likes: 0, comments: 0, saves: 0, shares: 0 };
         });
     }, [data, filters.from, filters.to]);
-
-    const enableCreator = async () => {
-        setEnabling(true);
-        setError("");
-        try {
-            await http.post("/user/become-creator");
-            setCanEnable(false);
-            setFilters({});
-        } catch (reason) {
-            setError(errorMessage(reason, "Unable to enable your creator account."));
-        } finally { setEnabling(false); }
-    };
 
     return (
         <main className="creator-analytics">
@@ -205,11 +193,9 @@ export default function CreatorAnalytics() {
                     </form>}
                 </header>
 
-                {canEnable && <Button variant="primary" className="creator-analytics-button" onClick={() => void enableCreator()} disabled={enabling}>
-                    {enabling ? "Enabling…" : "Enable creator account"}
-                </Button>}
+                {notCreator && <p role="status" className="creator-analytics-empty">Thống kê nội dung dành cho nhà sáng tạo nội dung. Quản trị viên cấp vai trò này cho tài khoản của bạn.</p>}
                 {error && <p role="alert" className="creator-analytics-error">{error}</p>}
-                {!data && error && !canEnable && <Button variant="primary" className="creator-analytics-button" onClick={() => setFilters({ ...filters })}>Try again</Button>}
+                {!data && error && !notCreator && <Button variant="primary" className="creator-analytics-button" onClick={() => setFilters({ ...filters })}>Try again</Button>}
                 {loading && <Loading message="Loading analytics…" align="start" />}
 
                 {data && <div className="creator-analytics-results" aria-busy={loading}>
