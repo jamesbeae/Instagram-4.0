@@ -16,9 +16,10 @@ const serializeUser = (user) => {
 };
 const findUserById = (id) => userDAO.findById(id);
 exports.register = async ({ username, password, email, fullName }) => {
+    email = email.trim().toLowerCase();
     const [existedEmail, existedUsername] = await Promise.all([
-        userDAO.findOne({ where: { email } }),
-        userDAO.findOne({ where: { username } }),
+        userDAO.findByLower('email', email),
+        userDAO.findByLower('username', username),
     ]);
     if (existedEmail) {
         throw httpError(StatusCodes.CONFLICT, "email");
@@ -43,19 +44,15 @@ exports.register = async ({ username, password, email, fullName }) => {
         };
     }
     catch (error) {
-        if (error.name === "SequelizeUniqueConstraintError") {
-            const field = error.errors?.[0]?.path;
-            throw httpError(StatusCodes.CONFLICT, field === "email" ? "email" : "username");
-        }
+        const field = userDAO.duplicateField(error);
+        if (field) throw httpError(StatusCodes.CONFLICT, field);
         throw error;
     }
 };
 exports.login = async (res, email, password, requiredRole, forbiddenRole) => {
     const invalidCredentials = field => httpError(StatusCodes.UNAUTHORIZED,
         requiredRole ? "Email or password is incorrect." : field);
-    const user = await userDAO.findOne({
-        where: { email },
-    });
+    const user = await userDAO.findByLower('email', email);
     if (!user) {
         throw invalidCredentials("email");
     }

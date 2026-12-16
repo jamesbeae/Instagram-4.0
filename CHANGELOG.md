@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.14 - 2026-12-16
+
+- Bảo toàn liên kết nhật ký quản trị và giữ người duyệt chưa rõ trên report cũ.
+- Giữ quyền xem động cho bài follower cũ và dùng Công khai hoặc Nhóm cho bài mới.
+- Bổ sung ràng buộc trên tài khoản, lượt follow, nhóm và các chỉ mục PostgreSQL.
+
 ## 0.1.13 - 2026-12-16
 
 - Đổi tên cột và cập nhật khóa chính của saved_posts và content_likes.

@@ -43,6 +43,19 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal(registered.status, 201);
         assert.equal(registered.data.data.role.name, 'user');
         assert.equal((await request('POST', '/auth/register', { email: 'newuser@example.com', fullName: 'New User', username: 'another_user', password: 'NewUser123', confirmPassword: 'NewUser123' })).status, 409);
+        // 3.5.3: email and username are unique without regard to case.
+        assert.equal((await request('POST', '/auth/register', { email: 'NewUser@Example.com', fullName: 'New User', username: 'third_user', password: 'NewUser123', confirmPassword: 'NewUser123' })).status, 409);
+        assert.equal((await request('POST', '/auth/register', { email: 'other@example.com', fullName: 'New User', username: 'New_User', password: 'NewUser123', confirmPassword: 'NewUser123' })).status, 409);
+        assert.equal((await request('POST', '/auth/login', { email: 'NEWUSER@example.com', password: 'NewUser123' })).status, 200);
+        {
+            const caseClient = new Client({ connectionString: source.href });
+            await caseClient.connect();
+            try {
+                await assert.rejects(caseClient.query("INSERT INTO users(username,email,full_name,created_at,updated_at) VALUES('NEW_USER','x@example.com','X',now(),now())"), /uq_users_username/);
+                // 3.5.3: the database refuses a self-follow even if the service check is bypassed.
+                await assert.rejects(caseClient.query('INSERT INTO follows(follower_id,followed_user_id,followed_at,updated_at) VALUES($1,$1,now(),now())', [registered.data.data._id]), /follows_no_self_follow/);
+            } finally { await caseClient.end(); }
+        }
         assert.equal((await request('POST', '/auth/login', { username: 'owner', password: '12345678' })).status, 400);
         assert.equal((await request('POST', '/auth/login', { email: 'not-an-email', password: '12345678' })).status, 400);
         const owner = (await request('POST', '/auth/login', { email: 'owner@example.com', password: '12345678' })).data;
@@ -70,8 +83,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             const reader = readerSession.accessToken, authorToken = authorSession.accessToken;
             assert.deepEqual((await request('GET', '/post/following', null, reader)).data.postsList, []);
             const published = [];
-            for (const visibility of ['public', 'followers']) {
-                const created = await request('POST', '/post/create-post', { content: 'Following ' + visibility, mediaUrl: 'https://example.test/photo.png', visibility }, authorToken);
+            for (const content of ['Following first', 'Following second']) {
+                const created = await request('POST', '/post/create-post', { content, mediaUrl: 'https://example.test/photo.png', visibility: 'public' }, authorToken);
                 assert.equal(created.status, 201); published.push(created.data.post._id);
             }
             const group = (await request('POST', '/groups', { name: 'Private following test' }, authorToken)).data.group;
@@ -584,6 +597,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('DELETE', '/like/delete-like-post', { postId: item._id }, o)).status, 200);
             assert.equal((await request('POST', '/comment/create-comment', { postId: post._id, parentCommentId: root.data.comment._id, content: 'Wrong post' }, v)).status, 400);
             const group = (await request('POST', '/groups', { name: 'Reply QA private' }, o)).data.group;
+            // 3.5.3: content can only be limited to one of its author's own groups, also in the database.
+            const othersGroup = (await request('POST', '/groups', { name: 'Not the author list' }, v)).data.group;
+            assert.equal((await request('PATCH', '/post/' + item._id, { visibility: 'group', groupId: othersGroup.id }, o)).status >= 400, true);
+            const groupClient = new Client({ connectionString: source.href });
+            await groupClient.connect();
+            try {
+                await assert.rejects(groupClient.query("UPDATE content SET visibility='group', group_id=$2 WHERE content_id=$1", [item._id, othersGroup.id]), /content_group_owner_fkey/);
+            } finally { await groupClient.end(); }
+            assert.equal((await request('DELETE', '/groups/' + othersGroup.id, null, v)).status, 200);
             assert.equal((await request('PATCH', '/post/' + item._id, { visibility: 'group', groupId: group.id }, o)).status, 200);
             assert.equal((await request('GET', '/post/' + item._id)).status, 404);
             assert.equal((await request('POST', '/comment/create-comment', { postId: item._id, parentCommentId: root.data.comment._id, content: 'Forbidden reply' }, v)).status, 404);
@@ -718,6 +740,20 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
             const reportAction = (await request('GET', '/admin/actions', null, o)).data.actions.find(action => action.action === 'RESOLVE_REPORT' && action.reportId === flag.id);
             assert.deepEqual([reportAction.contentId, reportAction.previousValue, reportAction.newValue, reportAction.reason], [flagged._id, 'active', 'restricted', 'Reviewed and hid the reported post.']);
+            // 3.5.3: the audit log is append-only; only ON DELETE SET NULL of a link may change a row.
+            const auditClient = new Client({ connectionString: source.href });
+            await auditClient.connect();
+            try {
+                await assert.rejects(auditClient.query("UPDATE admin_actions SET reason='Changed later' WHERE action_id=$1", [reportAction.id]), /cannot be edited/);
+                await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=$2 WHERE action_id=$1', [reportAction.id, post._id]), /cannot be edited/);
+                await assert.rejects(auditClient.query('DELETE FROM admin_actions WHERE action_id=$1', [reportAction.id]), /cannot be deleted/);
+                await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id]), /cannot be edited/);
+                await auditClient.query('BEGIN');
+                await auditClient.query('DELETE FROM content WHERE content_id=$1', [flagged._id]);
+                assert.deepEqual((await auditClient.query('SELECT content_id,report_id FROM admin_actions WHERE action_id=$1', [reportAction.id])).rows,
+                    [{ content_id: null, report_id: null }]);
+                await auditClient.query('ROLLBACK');
+            } finally { await auditClient.end(); }
             const [reviewerNotifications, authorNotifications] = await Promise.all([
                 request('GET', '/notification/get-all', null, o),
                 request('GET', '/notification/get-all', null, v),
@@ -841,8 +877,15 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             try {
                 // The deferred trigger keeps reports.status and report_resolutions in step.
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='pending' WHERE report_id=$1", [id]), /does not match its resolution/);
-                await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /does not match its resolution/);
+                // 3.5.3: resolutions and behaviour history are append-only.
+                await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /report_resolutions is append-only and cannot be deleted/);
+                await assert.rejects(reportClient.query("UPDATE report_resolutions SET resolution_reason='Changed later' WHERE report_id=$1", [id]), /cannot be edited/);
+                await assert.rejects(reportClient.query('DELETE FROM behavior_events WHERE actor_id=$1', [viewerId]), /behavior_events is append-only and cannot be deleted/);
+                await assert.rejects(reportClient.query("UPDATE behavior_events SET event_type='VIEW' WHERE actor_id=$1", [viewerId]), /cannot be edited/);
                 const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
+                await assert.rejects(reportClient.query(`INSERT INTO report_resolutions
+                    (report_id, decision, action_taken, resolution_reason)
+                    VALUES ($1, 'no_violation', 'none', 'Missing reviewer')`, [pending.id]), /require a reviewer/);
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE report_id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
             } finally { await reportClient.end(); }

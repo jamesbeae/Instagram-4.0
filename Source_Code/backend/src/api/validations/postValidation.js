@@ -1,7 +1,7 @@
 const Joi = require("joi");
 exports.createPostSchema = Joi.object({
     kind: Joi.string().valid('POST', 'STORY', 'REEL').default('POST'),
-    visibility: Joi.string().valid('public', 'followers', 'group').default('public'),
+    visibility: Joi.string().valid('public', 'group').default('public'),
     groupId: Joi.when('visibility', { is: 'group', then: Joi.string().uuid().required(), otherwise: Joi.forbidden() }),
     content: Joi.string().trim().max(2200),
     caption: Joi.string().trim().max(2200),

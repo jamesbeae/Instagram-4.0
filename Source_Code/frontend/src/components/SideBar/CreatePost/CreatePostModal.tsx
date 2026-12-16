@@ -28,7 +28,6 @@ const reelMediaTypes = "video/mp4,video/webm";
 
 const audienceOptions = [
     { value: "public", label: "Public" },
-    { value: "followers", label: "Followers" },
     { value: "group", label: "Relation list" },
 ] as const;
 

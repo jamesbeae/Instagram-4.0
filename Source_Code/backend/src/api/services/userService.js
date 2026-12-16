@@ -74,7 +74,8 @@ exports.updateProfile = async (userId, { avatarData, ...input }) => {
     if (avatarData !== undefined) update.avatar = avatarData === null ? null : await require('./mediaService').prepareAvatar(avatarData);
     try { await user.update(update); }
     catch (error) {
-        if (error.name === 'SequelizeUniqueConstraintError') throw s.error(409, error.errors?.[0]?.path || 'username');
+        const field = userDAO.duplicateField(error);
+        if (field) throw s.error(409, field);
         throw error;
     }
     return { status: 200, userInfo: { ...s.safeUser(user), email: user.email, role: roleView(user.role) } };

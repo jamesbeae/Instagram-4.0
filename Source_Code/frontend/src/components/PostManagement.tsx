@@ -58,7 +58,8 @@ export default function PostManagement({ post }: { post: Post }) {
         setBusy(true);
         setError('');
         try {
-            const response = await http.patch('/post/' + post._id, { content: caption, visibility, groupId: visibility === 'group' ? groupId : null });
+            const audience = visibility === 'followers' ? {} : { visibility, groupId: visibility === 'group' ? groupId : null };
+            const response = await http.patch('/post/' + post._id, { content: caption, ...audience });
             dispatch(postsListActions.updatePost(response.data.post));
             window.dispatchEvent(new CustomEvent('post-updated', { detail: response.data.post }));
             markSaved();
@@ -142,7 +143,9 @@ export default function PostManagement({ post }: { post: Post }) {
                         className="w-full resize-y rounded-lg border border-lightSecondDark bg-dark p-2" />
                     <label htmlFor={optionsId + '-visibility'} className="font-semibold">Who can see this post?</label>
                     <select id={optionsId + '-visibility'} value={visibility || 'public'} disabled={busy} onChange={event => setVisibility(event.target.value as Post['visibility'])} className="rounded-lg border border-lightSecondDark bg-dark p-2">
-                        <option value="public">Public</option><option value="followers">Followers</option><option value="group">Relation list</option>
+                        <option value="public">Public</option>
+                        {post.visibility === 'followers' && <option value="followers">Followers (existing audience)</option>}
+                        <option value="group">Relation list</option>
                     </select>
                     {visibility === 'group' && <select aria-label="Relation list" value={groupId} disabled={busy} onChange={event => setGroupId(event.target.value)} className="rounded-lg border border-lightSecondDark bg-dark p-2">
                         <option value="">Choose a list</option>{groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}

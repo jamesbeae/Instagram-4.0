@@ -12,7 +12,13 @@ exports.findOne = options => User.findOne(options);
 exports.create = (values, options) => User.create(values, options);
 exports.update = (values, options) => User.update(values, options);
 exports.findActiveById = (id, options = {}) => User.findOne({ where: { id, ...active }, ...options });
-exports.findActiveByEmail = email => User.findOne({ where: { email, ...active } });
+// Report 3.5.3: email and username are unique without regard to case.
+const sameLower = (field, value) => sequelize.where(sequelize.fn('lower', sequelize.col(field)), String(value).toLowerCase());
+exports.findByLower = (field, value) => User.findOne({ where: sameLower(field, value) });
+exports.findActiveByEmail = email => User.findOne({ where: { [Op.and]: [sameLower('email', email), active] } });
+// The unique index a duplicate email or username was rejected by.
+exports.duplicateField = error => error.name === 'SequelizeUniqueConstraintError'
+    ? (/email/.test(error.parent?.constraint || error.errors?.[0]?.path || '') ? 'email' : 'username') : null;
 exports.findActiveByIds = ids => (ids.length ? User.findAll({ where: { id: { [Op.in]: ids }, ...active } }) : Promise.resolve([]));
 exports.findActivePublic = (id, transaction) => User.findOne({
     where: { id, ...active }, attributes: PUBLIC_FIELDS,
@@ -22,7 +28,7 @@ exports.listActive = ({ limit = 500 } = {}) => User.findAll({ where: active, att
 exports.listForAdmin = ({ limit = 200 } = {}) => User.findAll({ limit });
 exports.listActiveByIdsSorted = ids => User.findAll({ where: { id: { [Op.in]: ids }, ...active }, attributes: ['id', 'username', 'fullName', 'avatar'], order: [['username', 'ASC']] });
 exports.findOtherByLower = (field, value, excludeId) => User.findOne({
-    where: { [Op.and]: [sequelize.where(sequelize.fn('lower', sequelize.col(field)), value.toLowerCase()), { id: { [Op.ne]: excludeId } }] },
+    where: { [Op.and]: [sameLower(field, value), { id: { [Op.ne]: excludeId } }] },
 });
 exports.lockAdminAccessChanges = transaction =>
     sequelize.query("SELECT pg_advisory_xact_lock(hashtext('admin-access-changes'))", { transaction });

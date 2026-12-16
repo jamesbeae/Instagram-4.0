@@ -33,7 +33,9 @@ test('Workbook system and security cases',{timeout:180000},async t=>{
  C=(await login(c.email)).accessToken;
  const group=(await request('POST','/groups',{name:'Security group'},A)).data.group;assert(group);
  const privatePost=await createPost(A,{visibility:'group',groupId:group.id,content:'secretgroupcanary'});
- const followerPost=await createPost(A,{visibility:'followers'});
+ // UC-11 / 3.5.3: content is public or limited to a group; stories reach followers only (UC-05).
+assert.equal((await request('POST','/post/create-post',{content:'sandbox literal caption',mediaUrl:'https://example.com/test.png',visibility:'followers'},A)).status,400);
+const followerPost=await createPost(A,{kind:'STORY'});
  await request('POST','/user/create-follow',{userId:a.id},B);
  await run(['SEC-010','SYS-POST-006','SYS-POST-007','SYS-PROFILE-007','SYS-FEED-004'],'ACL across guest follower member and owner',async()=>{assert.equal((await request('GET','/post/'+followerPost._id)).status,404);assert.equal((await request('GET','/post/'+followerPost._id,undefined,B)).status,200);assert.equal((await request('GET','/post/'+privatePost._id,undefined,B)).status,404);for(const token of [undefined,B,C])for(const url of ['/post/feed','/post/explore','/search?scope=posts&q=secretgroupcanary'])assert.equal((await request('GET',url,undefined,token)).data.postsList.some(p=>p._id===privatePost._id),false);assert.equal((await request('GET','/post/'+privatePost._id,undefined,A)).status,200);});
  await run(['SEC-012','SYS-REL-005','SYS-REL-006'],'foreign group edits and membership eligibility',async()=>{for(const [method,url,body] of [['PATCH','/groups/'+group.id,{name:'forged'}],['DELETE','/groups/'+group.id,undefined],['DELETE','/groups/'+group.id+'/members/'+b.id,undefined]])assert([403,404].includes((await request(method,url,body,B)).status));assert.equal((await request('POST','/groups/'+group.id+'/members',{userId:c.id},A)).status,400);assert.equal((await request('GET','/groups',undefined,A)).data.groups.find(g=>g.id===group.id).name,'Security group');});

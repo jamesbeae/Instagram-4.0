@@ -79,8 +79,11 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         )).rows[0].id;
         const viewer = await user('feed-viewer'), liker = await user('known-liker'), author = await user('feed-author');
         const post = async (text, age, visibility = 'public') => (await client.query(
-            `WITH created AS (
-                INSERT INTO content (author_id,text,published_at,updated_at,visibility) VALUES ($1,$2,$3,$3,$4) RETURNING content_id AS id
+            `WITH group_list AS (
+                INSERT INTO relationship_groups (owner_id,name) SELECT $1,'Close friends' WHERE $4 = 'group' RETURNING group_id
+             ), created AS (
+                INSERT INTO content (author_id,text,published_at,updated_at,visibility,group_id)
+                VALUES ($1,$2,$3,$3,$4,CASE WHEN $4 = 'group' THEN (SELECT group_id FROM group_list) END) RETURNING content_id AS id
              ), attachment AS (
                 INSERT INTO media_attachments (content_id,url,media_type,sort_order) SELECT id,'https://example.com/test.jpg','PHOTO',0 FROM created
              ) SELECT id FROM created`,
@@ -100,7 +103,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             await post(index % 2 ? `Coast and sea photography ${index}` : `PostgreSQL indexing and databases ${index}`, index);
         }
         const fresh = await post('New camera photos from the coast and the ocean', 0);
-        const restricted = await post('Followers only', 0, 'followers');
+        const restricted = await post('Group only', 0, 'group');
         ranker = spawn(python, ['-B', path.join(source, 'recommendation/serve_recommendation.py'), 'serve',
             '--bundle', bundle, '--als-dir', alsDirectory, '--port', String(servicePort)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
         let model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker);

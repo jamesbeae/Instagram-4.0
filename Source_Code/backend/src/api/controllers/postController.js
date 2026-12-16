@@ -6,7 +6,7 @@ const s = require('../services/socialService');
 
 const updateSchema = Joi.object({
     content: Joi.string().trim().min(1).max(2200), mediaUrl: Joi.string().trim().uri({ scheme: ['http', 'https'] }).max(2048),
-    visibility: Joi.string().valid('public', 'followers', 'group'), groupId: Joi.string().uuid().allow(null),
+    visibility: Joi.string().valid('public', 'group'), groupId: Joi.string().uuid().allow(null),
 }).min(1);
 
 exports.createPost = handle(req => {
