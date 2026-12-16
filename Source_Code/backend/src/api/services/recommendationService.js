@@ -101,7 +101,7 @@ async function modelInput(userId, history, info) {
                 FROM (
                     SELECT l.user_id, l.post_id,
                            row_number() OVER (PARTITION BY l.user_id ORDER BY l.created_at DESC, l.post_id DESC) AS position
-                    FROM likes l JOIN posts p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
+                    FROM likes l JOIN content p ON p.id=l.post_id JOIN users author ON author.id=p.user_id
                     WHERE l.user_id = ANY($likers::uuid[]) AND p.kind='POST' AND p.visibility='public'
                       AND p.status='HOAT_DONG' AND author.status='HOAT_DONG' AND (p.expires_at IS NULL OR p.expires_at > now())
                 ) history WHERE position <= 20
