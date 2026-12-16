@@ -13,7 +13,9 @@ const modelsPath = require.resolve('../src/database/models');
 const previousModels = require.cache[modelsPath];
 const unexpected = async () => { throw new Error('Unexpected database operation'); };
 const User = { findOne: unexpected, findByPk: unexpected, create: unexpected, update: unexpected };
-require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, sequelize: { literal: require("sequelize").literal } } };
+require.cache[modelsPath] = { id: modelsPath, filename: modelsPath, loaded: true, exports: { User, sequelize: (({ literal, fn, col, where }) => ({ literal, fn, col, where }))(require("sequelize")) } };
+// Lookups compare lower(column) with the lower-cased value (report 3.5.3): [column, value].
+const lowerLookup = where => [where.attribute.args[0].col, where.logic];
 const socialPath = require.resolve('../src/api/services/socialService');
 const previousSocial = require.cache[socialPath];
 const disconnect = mock.fn();
@@ -101,7 +103,7 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
         const result = await service.register({ ...payload(), role: 'admin', roleId: 'admin-role' });
         assert.equal(result.status, 201);
         safeIdentity(result.data, user);
-        assert.deepEqual(User.findOne.mock.calls.map(c => c.arguments[0].where), [{ email: 'qa@example.com' }, { username: 'qa_user' }]);
+        assert.deepEqual(User.findOne.mock.calls.map(c => lowerLookup(c.arguments[0].where)), [['email', 'qa@example.com'], ['username', 'qa_user']]);
         assert.equal(User.create.mock.callCount(), 1);
         const created = User.create.mock.calls[0].arguments[0];
         assert.deepEqual(Object.keys(created).sort(), ['username', 'email', 'fullName', 'passwordHash', 'role'].sort());
@@ -114,7 +116,7 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
     await t.test('UT-UTAUTH-005 duplicate email or username returns conflict without insert', async t => {
         for (const field of ['email', 'username']) await t.test(field, async () => {
             reset();
-            User.findOne = mock.fn(async query => Object.hasOwn(query.where, field) ? fixture() : null);
+            User.findOne = mock.fn(async query => lowerLookup(query.where)[0] === field ? fixture() : null);
             await assert.rejects(service.register(payload()), error => error.status === 409 && error.message === field);
             assert.equal(User.create.mock.callCount(), 0);
             assert.equal(helperSpies.hashPassword.mock.callCount(), 0);
@@ -152,7 +154,7 @@ test('Auth-Validation spreadsheet plan (10 cases)', async t => {
             assert.equal(options.sameSite, 'lax');
             assert.equal(options.maxAge, 30 * 24 * 60 * 60 * 1000);
             for (const name of ['comparePassword', 'generateAccessToken', 'generateRefreshToken', 'storeRefreshTokenToCookie']) assert.equal(helperSpies[name].mock.callCount(), 1, name);
-            assert.deepEqual(User.findOne.mock.calls[0].arguments[0].where, { email: user.email });
+            assert.deepEqual(lowerLookup(User.findOne.mock.calls[0].arguments[0].where), ['email', user.email]);
         });
     });
     await t.test('UT-UTAUTH-008 logout clears stored refresh and expires cookie', async () => {
