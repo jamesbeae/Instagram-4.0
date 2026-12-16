@@ -26,20 +26,24 @@ const safeUser = exports.safeUser = user => {
 };
 const commentJSON = exports.commentJSON = c => {
     const data = c.get ? c.get({ plain: true }) : c;
-    return { ...data, _id: data.id, userId: data.user ? safeUser(data.user) : data.userId, parentCommentId: data.parentCommentId || null,
-        likes: (data.likes || []).map(like => ({ _id: like.id, userId: like.userId })) };
+    return { ...data, _id: data.id, userId: data.user ? safeUser(data.user) : data.userId, parentCommentId: data.parentCommentId || null };
 };
 exports.includes = postDAO.includes;
 // 3.5.2.11: attachments in display order, exposed with the existing photoVideo shape.
 const photoVideo = exports.photoVideo = attachments => [...(attachments || [])]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(a => ({ _id: a.id, url: a.url, type: a.mediaType }));
+// content_likes has no id column; the pair (content, user) identifies a like.
+const likeJSON = exports.likeJSON = like => {
+    const data = like.get ? like.get({ plain: true }) : like;
+    return { ...data, _id: data.postId + ':' + data.userId };
+};
 exports.postJSON = (post, currentUserId) => {
     const p = post.get ? post.get({ plain: true }) : post;
     const { saves, attachments, ...data } = p;
     return { ...data, _id: p.id, caption: p.content, userId: p.user ? safeUser(p.user) : p.userId,
         photoVideo: photoVideo(attachments),
-        likes: (p.likes || []).map(l => ({ ...l, _id: l.id })), comments: (p.comments || []).map(commentJSON), isSaved: !!currentUserId && (saves || []).some(s => s.userId === currentUserId) };
+        likes: (p.likes || []).map(likeJSON), comments: (p.comments || []).map(commentJSON), isSaved: !!currentUserId && (saves || []).some(s => s.userId === currentUserId) };
 };
 // A post the current user may view (BR-04), with its details loaded.
 exports.findPost = async (postId, currentUserId) => {
@@ -63,7 +67,7 @@ const moved = {
     notifyMessage: ['notificationService', 'notifyMessage'], notifications: ['notificationService', 'getAllNotifications'],
     setNotificationRead: ['notificationService', 'setRead'], markAllNotificationsRead: ['notificationService', 'markAllRead'],
     dismissNotification: ['notificationService', 'dismiss'], like: ['likeService', 'createLikePost'], unlike: ['likeService', 'deleteLikePost'],
-    likeComment: ['likeService', 'likeComment'], unlikeComment: ['likeService', 'unlikeComment'], comment: ['commentService', 'comment'],
+    comment: ['commentService', 'comment'],
     comments: ['commentService', 'getComments'], updateComment: ['commentService', 'updateComment'], deleteComment: ['commentService', 'deleteComment'],
     save: ['saveService', 'save'], canMessage: ['messageService', 'canMessage'], findMessageRecipient: ['messageService', 'findMessageRecipient'],
     findConversationId: ['messageService', 'findConversationId'], messageInbox: ['messageService', 'messageInbox'],

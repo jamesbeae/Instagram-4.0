@@ -27,7 +27,12 @@ const define = (name, tableName, fields) => sequelize.define(name, {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true }, ...fields
 }, { tableName, underscored: true });
 // 3.5.2.6: column names follow the report; the attributes keep the names the API already uses.
-const Like = define('Like', 'content_likes', { userId: uuid(), postId: { type: D.UUID, field: 'content_id' }, commentId: { type: D.UUID }, createdAt: { type: D.DATE, field: 'liked_at' } });
+// A like belongs to one post or reel and is keyed by (user_id, content_id).
+const Like = sequelize.define('Like', {
+    userId: { ...uuid(), primaryKey: true },
+    postId: { ...uuid(), primaryKey: true, field: 'content_id' },
+    createdAt: { type: D.DATE, field: 'liked_at' },
+}, { tableName: 'content_likes', underscored: true, updatedAt: false });
 // 3.5.2.2: comments are keyed by comment_id and store their content and text in content_id and text.
 const Comment = define('Comment', 'comments', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'comment_id' }, userId: uuid(), postId: { ...uuid(), field: 'content_id' }, parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false, field: 'text' }, requestId: requestId() });
 // 3.5.2.5: column names follow the report; the attributes keep the names the API already uses.
@@ -71,7 +76,6 @@ Post.hasMany(Like, { foreignKey: 'postId', as: 'likes' });
 Post.hasMany(Comment, { foreignKey: 'postId', as: 'comments' });
 Post.hasMany(Save, { foreignKey: 'postId', as: 'saves' });
 Comment.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-Comment.hasMany(Like, { foreignKey: 'commentId', as: 'likes' });
 Comment.belongsTo(Comment, { foreignKey: 'parentCommentId', as: 'parentComment' });
 Like.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 Save.belongsTo(Post, { foreignKey: 'postId', as: 'post' });

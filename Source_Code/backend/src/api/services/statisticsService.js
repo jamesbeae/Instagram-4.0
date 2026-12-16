@@ -22,7 +22,7 @@ const dateRange = ({ from, to }) => {
         ...(to ? { [Op.lt]: new Date(new Date(`${to}T00:00:00.000Z`).getTime() + 86400000) } : {}),
     };
 };
-const DAILY_METRIC = { VIEW: 'views', SHARE: 'shares', LIKE: 'likes', COMMENT_LIKE: 'likes', COMMENT: 'comments', COMMENT_REPLY: 'comments', SAVE: 'saves' };
+const DAILY_METRIC = { VIEW: 'views', SHARE: 'shares', LIKE: 'likes', COMMENT: 'comments', COMMENT_REPLY: 'comments', SAVE: 'saves' };
 
 exports.creatorAnalytics = async (creatorId, query) => {
     const createdAt = dateRange(query);
