@@ -3,6 +3,7 @@ const { Op, QueryTypes, literal } = require('sequelize');
 const { sequelize, Post, Like, User } = require('../../database/models');
 const access = require('./accessService');
 const social = require('./socialService');
+const behaviorDAO = require('../dao/behaviorDAO');
 
 const newest = [['createdAt', 'DESC'], ['id', 'DESC']];
 const postFields = ['id', 'content', 'createdAt', 'visibility'];
@@ -46,16 +47,18 @@ exports.health = async () => {
     }
 };
 
+// Report 3.3.5 / 3.5.4: the history is every post with a LIKE event from the viewer, through BehaviorDAO,
+// including posts unliked later. Those posts are also left out of the candidates.
+const postId = '"Post"."content_id"';
 function viewerLikePredicate(userId) {
-    return 'EXISTS (SELECT 1 FROM content_likes l WHERE l.content_id="Post"."content_id" AND l.user_id=' + sequelize.escape(userId) + ')';
+    return behaviorDAO.likedSql(userId, postId);
 }
 
 async function viewerLikes(userId) {
-    const user = sequelize.escape(userId);
     return Post.findAll({
         where: { kind: 'POST', [Op.and]: [access.visibleWhere(userId), literal(viewerLikePredicate(userId))] },
         attributes: postFields,
-        order: [[literal('(SELECT max(l.liked_at) FROM content_likes l WHERE l.content_id="Post"."content_id" AND l.user_id=' + user + ')'), 'DESC'], ['id', 'DESC']],
+        order: [[literal(behaviorDAO.lastLikedAtSql(userId, postId)), 'DESC'], ['id', 'DESC']],
         limit: 20,
         raw: true,
     });
