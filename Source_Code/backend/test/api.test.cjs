@@ -691,6 +691,19 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await emit({ receiverId: disabledTarget._id, contents: 'Unavailable recipient' })).status, 404);
             assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === disabledTarget._id), false);
             assert.equal((await request('PATCH', '/admin/users/' + ownerId, { disabled: true, reason: 'Own access change' }, o)).status, 400);
+            const changes = await Promise.all([
+                request('PATCH', '/admin/users/' + disabledTarget._id, { role: 'creator', reason: 'Review creator access' }, o),
+                request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: false, reason: 'Restore account access' }, o),
+            ]);
+            assert.deepEqual(changes.map(change => change.status), [200, 200]);
+            const audit = (await request('GET', '/admin/actions', null, o)).data.actions.filter(action =>
+                action.targetUserId === disabledTarget._id && ['Review creator access', 'Restore account access'].includes(action.reason));
+            assert.equal(audit.length, 2);
+            const first = audit.find(action => action.previousValue === JSON.stringify({ role: 'user', status: 'locked' }));
+            assert(first, 'The first change records the original account access');
+            const second = audit.find(action => action.id !== first.id);
+            assert.equal(second.previousValue, first.newValue);
+            assert.deepEqual(JSON.parse(second.newValue), { role: 'creator', status: 'active' });
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
             const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'NHAY_CAM' }, o)).data.report;
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
