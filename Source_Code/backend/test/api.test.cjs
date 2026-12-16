@@ -770,6 +770,19 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await emit({ receiverId: disabledTarget._id, contents: 'Unavailable recipient' })).status, 404);
             assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === disabledTarget._id), false);
             assert.equal((await request('PATCH', '/admin/users/' + ownerId, { disabled: true, reason: 'Own access change' }, o)).status, 400);
+            const changes = await Promise.all([
+                request('PATCH', '/admin/users/' + disabledTarget._id, { role: 'creator', reason: 'Review creator access' }, o),
+                request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: false, reason: 'Restore account access' }, o),
+            ]);
+            assert.deepEqual(changes.map(change => change.status), [200, 200]);
+            const audit = (await request('GET', '/admin/actions', null, o)).data.actions.filter(action =>
+                action.targetUserId === disabledTarget._id && ['Review creator access', 'Restore account access'].includes(action.reason));
+            assert.equal(audit.length, 2);
+            const first = audit.find(action => action.previousValue === JSON.stringify({ role: 'user', status: 'locked' }));
+            assert(first, 'The first change records the original account access');
+            const second = audit.find(action => action.id !== first.id);
+            assert.equal(second.previousValue, first.newValue);
+            assert.deepEqual(JSON.parse(second.newValue), { role: 'creator', status: 'active' });
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
             const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'NHAY_CAM' }, o)).data.report;
             assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
@@ -782,8 +795,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 await assert.rejects(auditClient.query("UPDATE admin_actions SET reason='Changed later' WHERE action_id=$1", [reportAction.id]), /cannot be edited/);
                 await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=$2 WHERE action_id=$1', [reportAction.id, post._id]), /cannot be edited/);
                 await assert.rejects(auditClient.query('DELETE FROM admin_actions WHERE action_id=$1', [reportAction.id]), /cannot be deleted/);
+                await assert.rejects(auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id]), /cannot be edited/);
                 await auditClient.query('BEGIN');
-                assert.equal((await auditClient.query('UPDATE admin_actions SET content_id=NULL, report_id=NULL WHERE action_id=$1', [reportAction.id])).rowCount, 1);
+                await auditClient.query('DELETE FROM content WHERE content_id=$1', [flagged._id]);
+                assert.deepEqual((await auditClient.query('SELECT content_id,report_id FROM admin_actions WHERE action_id=$1', [reportAction.id])).rows,
+                    [{ content_id: null, report_id: null }]);
                 await auditClient.query('ROLLBACK');
             } finally { await auditClient.end(); }
             const [reviewerNotifications, authorNotifications] = await Promise.all([
@@ -889,6 +905,25 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal(emptied.data.group.members.length, 0);
             assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Renamed list', memberIds: [viewerId] }, o)).status, 400);
             assert.equal((await request('PUT', '/groups/' + created.data.group.id, { name: 'Forged', memberIds: [] }, v)).status, 404);
+            const secondMember = await request('POST', '/auth/register', {
+                email: 'group_concurrency@example.com', fullName: 'Group Concurrency', username: 'group_concurrency',
+                password: 'Concurrency123', confirmPassword: 'Concurrency123',
+            });
+            assert.equal(secondMember.status, 201);
+            const memberIds = [viewerId, secondMember.data.data._id];
+            for (const userId of memberIds) {
+                assert.equal((await request('POST', '/user/create-follow', { userId }, o)).status, 200);
+            }
+            const saves = await Promise.all(memberIds.map(userId => request('PUT', '/groups/' + created.data.group.id,
+                { name: 'Renamed list', memberIds: [userId] }, o)));
+            for (const [index, saved] of saves.entries()) {
+                assert.equal(saved.status, 200);
+                assert.deepEqual(saved.data.group.members.map(member => member.userId), [memberIds[index]]);
+            }
+            const savedGroup = (await request('GET', '/groups', null, o)).data.groups.find(g => g.id === created.data.group.id);
+            assert.equal(savedGroup.members.length, 1);
+            assert(memberIds.includes(savedGroup.members[0].userId));
+            for (const userId of memberIds) await request('POST', '/user/delete-follow', { userId }, o);
             await request('DELETE', '/groups/' + created.data.group.id, null, o);
         });
 
@@ -930,11 +965,12 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 // 3.5.3: resolutions and behaviour history are append-only.
                 await assert.rejects(reportClient.query('DELETE FROM report_resolutions WHERE report_id=$1', [id]), /report_resolutions is append-only and cannot be deleted/);
                 await assert.rejects(reportClient.query("UPDATE report_resolutions SET resolution_reason='Changed later' WHERE report_id=$1", [id]), /cannot be edited/);
-                // 3.5.2.4: every resolution names its reviewer.
-                assert.equal((await reportClient.query("SELECT is_nullable FROM information_schema.columns WHERE table_name='report_resolutions' AND column_name='reviewer_id'")).rows[0].is_nullable, 'NO');
                 await assert.rejects(reportClient.query('DELETE FROM behavior_events WHERE actor_id=$1', [viewerId]), /behavior_events is append-only and cannot be deleted/);
                 await assert.rejects(reportClient.query("UPDATE behavior_events SET event_type='VIEW' WHERE actor_id=$1", [viewerId]), /cannot be edited/);
                 const pending = (await request('POST', '/reports', { targetUserId: ownerId, reason: 'KHAC', description: 'Trigger check report' }, v)).data.report;
+                await assert.rejects(reportClient.query(`INSERT INTO report_resolutions
+                    (report_id, decision, action_taken, resolution_reason)
+                    VALUES ($1, 'no_violation', 'none', 'Missing reviewer')`, [pending.id]), /require a reviewer/);
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE report_id=$1", [pending.id]), /does not match its resolution/);
                 assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
             } finally { await reportClient.end(); }
