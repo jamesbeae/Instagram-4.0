@@ -30,7 +30,8 @@ const define = (name, tableName, fields) => sequelize.define(name, {
 const Like = define('Like', 'content_likes', { userId: uuid(), postId: { type: D.UUID, field: 'content_id' }, commentId: { type: D.UUID }, createdAt: { type: D.DATE, field: 'liked_at' } });
 // 3.5.2.2: comments are keyed by comment_id and store their content and text in content_id and text.
 const Comment = define('Comment', 'comments', { id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'comment_id' }, userId: uuid(), postId: { ...uuid(), field: 'content_id' }, parentCommentId: { type: D.UUID }, content: { type: D.TEXT, allowNull: false, field: 'text' }, requestId: requestId() });
-const Save = define('Save', 'saved_posts', { userId: uuid(), postId: uuid() });
+// 3.5.2.5: column names follow the report; the attributes keep the names the API already uses.
+const Save = define('Save', 'saved_posts', { userId: uuid(), postId: { ...uuid(), field: 'content_id' }, createdAt: { type: D.DATE, field: 'saved_at' } });
 // 3.5.2.3 / 3.5.2.12: a direct conversation and its two members; the recipient of a message is the other member.
 const Conversation = sequelize.define('Conversation', {
     id: { type: D.UUID, defaultValue: D.UUIDV4, primaryKey: true, field: 'conversation_id' },
