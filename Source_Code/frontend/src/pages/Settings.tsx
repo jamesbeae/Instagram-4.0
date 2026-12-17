@@ -30,7 +30,6 @@ export default function Settings() {
         <main className="settings-page" aria-labelledby="settings-title">
             <div className="settings-content">
                 <header className="settings-page-heading">
-                    <span className="settings-page-kicker">ZOCIAL / CONTROL ROOM</span>
                     <h1 id="settings-title">Account settings</h1>
                     <p>Manage your profile, appearance, password, and signed-in devices.</p>
                 </header>

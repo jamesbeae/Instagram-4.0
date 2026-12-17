@@ -43,6 +43,8 @@ export default function SharePostDialog({ post, onClose, onSent }: {
         const opener = openerRef.current;
         const modal = dialog.current;
         modal?.showModal();
+        // Start in the search box: focusing the close button made it look stuck in a hover state.
+        modal?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
         return () => {
             modal?.close();
             queueMicrotask(() => {
@@ -110,7 +112,7 @@ export default function SharePostDialog({ post, onClose, onSent }: {
             <Card className="share-post-card">
                 <header className="share-post-heading">
                     <h2 id={titleId}>Share post</h2>
-                    <Button autoFocus className="share-post-close" aria-label="Close share dialog" disabled={sending} onClick={close}>
+                    <Button className="share-post-close" aria-label="Close share dialog" disabled={sending} onClick={close}>
                         <SystemGlyph icon={faXmark} aria-hidden="true" />
                     </Button>
                 </header>

@@ -20,7 +20,6 @@
 }
 
 .settings-page-heading { margin-bottom: clamp(16px, 3vw, 26px); }
-.settings-page-heading .settings-page-kicker { color: rgb(var(--theme-accent)); font-size: .64rem; font-weight: 750; letter-spacing: .15em; }
 .settings-page-heading h1 { margin: 5px 0 0; font-family: "Space Grotesk", "DM Sans", sans-serif; letter-spacing: -.04em; }
 .settings-page-heading p { margin-top: 6px; color: var(--theme-copy); font-size: .9rem; }
 
