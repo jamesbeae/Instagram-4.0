@@ -99,7 +99,6 @@ function DiscoverFeed({ mode, viewerId }: { mode: Mode; viewerId: string | null 
         <main ref={exploreRoot} className="discover-page explore-page min-w-0 flex-1 overflow-auto">
             <div className="explore-content">
                 <header className="explore-page-heading">
-                    <span className="explore-page-kicker">ZOCIAL / EXPLORE</span>
                     <div className="explore-page-title-row">
                         <div>
                             <h1>{query ? `Results for “${query}”` : 'What’s new?'}</h1>
