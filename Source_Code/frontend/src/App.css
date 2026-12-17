@@ -66,27 +66,6 @@
 }
 .social-app .home-workspace { gap: 34px; padding: 28px 32px 48px; }
 .social-app .home-feed-column { max-width: 740px; }
-.social-app .home-feed-tabs {
-    width: 100%;
-    justify-content: center;
-    gap: 8px;
-    padding: 6px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--surface);
-}
-.social-app .home-feed-tabs button {
-    min-width: 130px;
-    padding: 9px 18px;
-    border-radius: 12px;
-    color: var(--muted);
-    transition: background .18s ease, color .18s ease;
-}
-.social-app .home-feed-tabs button[aria-pressed="true"] {
-    color: var(--brand);
-    background: var(--brand-soft);
-    font-weight: 600;
-}
 .social-app .home-post {
     max-width: 740px;
     padding: 18px;
@@ -179,10 +158,13 @@
 .home-dashboard .story-create.has-story .story-ring { background: linear-gradient(140deg, rgb(var(--theme-text)), rgb(var(--theme-accent)) 55%, rgb(var(--theme-text))); }
 .home-dashboard .story-avatar { width: 64px; height: 64px; border-width: 2px; }
 .home-dashboard .story-add-button { bottom: 23px; left: calc(50% + 14px); width: 23px; height: 23px; }
-.home-dashboard .home-feed-tabs { display: flex; justify-content: flex-start; margin: 4px 0 14px; border-bottom: 1px solid var(--theme-border); }
-.home-dashboard .home-feed-tabs .option-group--underline { justify-content: flex-start; gap: clamp(20px, 4vw, 48px); }
-.home-dashboard .home-feed-tabs .option-group--underline button { min-width: 104px; padding: 10px 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: rgb(var(--theme-secondary)); font-size: .9rem; }
-.home-dashboard .home-feed-tabs .option-group--underline button[aria-pressed="true"] { border-bottom-color: rgb(var(--theme-accent)); background: transparent; color: rgb(var(--theme-text)); font-weight: 700; }
+/* For you / Follow: two equal tabs; the chosen one gets a short accent bar, with no fill in either theme. */
+.home-dashboard .home-feed-tabs { display: flex; margin: 4px 0 16px; border-bottom: 1px solid var(--theme-border); }
+.home-dashboard .home-feed-tabs .option-group--underline { width: 100%; gap: 4px; }
+:root .home-dashboard .home-feed-tabs .option-group--underline button { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px 12px 0 0; background: transparent; color: rgb(var(--theme-secondary)); font-size: .92rem; font-weight: 600; transition: background-color 150ms ease, color 150ms ease; }
+:root .home-dashboard .home-feed-tabs .option-group--underline button:hover { background: var(--theme-hover); color: rgb(var(--theme-text)); }
+:root .home-dashboard .home-feed-tabs .option-group--underline button[aria-pressed="true"] { background: transparent; color: rgb(var(--theme-text)); font-weight: 700; }
+:root .home-dashboard .home-feed-tabs .option-group--underline button[aria-pressed="true"]::after { position: absolute; bottom: -1px; left: 50%; width: 56px; height: 3px; border-radius: 3px; background: rgb(var(--theme-accent)); content: ""; transform: translateX(-50%); }
 .home-dashboard .home-feed-list { align-items: stretch; margin-top: 0; }
 .home-dashboard .home-feed-list > [role="status"] { margin: 0 0 12px; color: rgb(var(--theme-secondary)); font-size: .82rem; }
 .home-dashboard .home-feed-list .feed-card { max-width: none; }
@@ -375,7 +357,6 @@
     .social-app .sidebar-slot { flex-basis: 64px; width: 64px; min-width: 64px; }
     .social-app .home-workspace { padding: 12px 10px 90px; }
     .social-app .home-post { padding: 12px; border-radius: 16px; }
-    .social-app .home-feed-tabs button { min-width: 0; flex: 1; }
 }
 
 .feed-card {
