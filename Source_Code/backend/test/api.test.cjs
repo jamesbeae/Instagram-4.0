@@ -268,12 +268,24 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('GET', recipientUrl + viewerId, null, v)).status, 404);
         assert.equal((await emit({ receiverId: viewerId, contents: 'Self-message' })).status, 400);
         assert.equal((await emit({ receiverId: randomUUID(), contents: 'Unknown recipient' })).status, 404);
-        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
+        const inboxChange = socket => require('node:events').once(socket, 'messageInboxChanged', { signal: AbortSignal.timeout(5000) });
+        const [, , followed] = await Promise.all([
+            inboxChange(socket1), inboxChange(socket2),
+            request('POST', '/user/create-follow', { userId: ownerId }, v),
+        ]);
+        assert.equal(followed.status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
         // Mutual followers are listed in the inbox before any message is sent, ready to be messaged.
         const mutualInbox = (await request('GET', '/message/inbox', null, v)).data;
         assert.deepEqual(mutualInbox.contacts.map(c => [c._id, c.canMessage, c.lastMessage]), [[ownerId, true, null]]);
         assert.equal(mutualInbox.unreadCount, 0);
+        const [, , unfollowed] = await Promise.all([
+            inboxChange(socket1), inboxChange(socket2),
+            request('POST', '/user/delete-follow', { userId: ownerId }, v),
+        ]);
+        assert.equal(unfollowed.status, 200);
+        assert.deepEqual((await request('GET', '/message/inbox', null, v)).data.contacts, []);
+        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         const typingEvent = () => new Promise((resolve, reject) => {
             const listener = event => { clearTimeout(timer); resolve(event); };
             const timer = setTimeout(() => {
