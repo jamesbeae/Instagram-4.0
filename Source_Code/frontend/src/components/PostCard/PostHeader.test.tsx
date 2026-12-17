@@ -18,6 +18,11 @@ describe('PostHeader', () => {
         expect(screen.getByLabelText('Only the group can see this')).toHaveTextContent('Group');
     });
 
+    it('names the group for the author', () => {
+        render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="group" groupName="Close friends" />);
+        expect(screen.getByLabelText('Only Close friends can see this')).toHaveTextContent('Group: Close friends');
+    });
+
     it('labels an older followers-only post', () => {
         render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="followers" />);
         expect(screen.getByLabelText('Only followers can see this')).toHaveTextContent('Followers');

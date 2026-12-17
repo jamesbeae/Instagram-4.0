@@ -113,5 +113,7 @@ AdminAction.belongsTo(User, { foreignKey: 'adminId', as: 'admin' });
 AdminAction.belongsTo(User, { foreignKey: 'targetUserId', as: 'targetUser' });
 AdminAction.belongsTo(Report, { foreignKey: 'reportId', as: 'report' });
 Group.hasMany(GroupMember, { foreignKey: 'groupId', as: 'members' });
+// The relation list a group-only post is shared with (its name is shown to the author only).
+Post.belongsTo(Group, { foreignKey: 'groupId', as: 'group' });
 GroupMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 module.exports = { MediaAttachment, Group, GroupMember, Report, ReportResolution, Conversation, ConversationMember, AdminAction, sequelize, User, Follow, Post, Like, Comment, Save, Message, Notification, Interaction };
