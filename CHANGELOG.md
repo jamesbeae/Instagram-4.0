@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.18 - 2026-12-17
+
+- Bỏ thẻ Topics khỏi trang chủ, giữ gợi ý tài khoản.
+- Giữ sidebar thu gọn khi mở Tìm kiếm hoặc Thông báo.
+
 ## 0.1.17 - 2026-12-17
 
 - Bỏ nhãn ZOCIAL phía trên tiêu đề Home, Explore, Settings, Creator analytics, Messages và Profile.
