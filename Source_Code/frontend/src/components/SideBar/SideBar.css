@@ -216,7 +216,6 @@
     background-color: var(--theme-selected);
     color: var(--theme-selected-ink);
     border-color: rgb(var(--theme-accent) / 25%);
-    box-shadow: inset 3px 0 0 rgb(var(--theme-accent));
 }
 
 :root .sidebar-nav-item:is([aria-current="page"], [aria-expanded="true"]) .zocial-icon {
