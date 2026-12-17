@@ -68,13 +68,13 @@ const EditProfileModal = ({
 
         if (!allowedTypes.includes(file.type)) {
             setErrorMessage(
-                "Chỉ chấp nhận ảnh PNG, JPEG hoặc WEBP"
+                "Only PNG, JPEG or WEBP images are allowed"
             );
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            setErrorMessage("Ảnh không được lớn hơn 5MB");
+            setErrorMessage("The image must be 5 MB or smaller");
             return;
         }
 
@@ -102,24 +102,24 @@ const EditProfileModal = ({
         const normalizedBio = bio.trim();
 
         if (!/^[a-zA-Z0-9._]{3,30}$/.test(normalizedUsername)) {
-            setErrorMessage("Username phải từ 3 đến 30 ký tự, chỉ gồm chữ, số, dấu chấm hoặc gạch dưới");
+            setErrorMessage("Username must be 3 to 30 letters, digits, dots or underscores");
             return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            setErrorMessage("Email không hợp lệ");
+            setErrorMessage("Invalid email address");
             return;
         }
 
         if (normalizedFullName.length < 3) {
             setErrorMessage(
-                "Họ tên phải có ít nhất 3 ký tự"
+                "Full name must be at least 3 characters"
             );
             return;
         }
 
         if (normalizedBio.length > 500) {
             setErrorMessage(
-                "Tiểu sử không được dài quá 500 ký tự"
+                "Bio must be 500 characters or fewer"
             );
             return;
         }
@@ -157,7 +157,7 @@ const EditProfileModal = ({
             console.error(error);
             const status = (error as any)?.response?.status;
             const field = (error as any)?.response?.data?.message;
-            setErrorMessage(status === 409 && field === 'email' ? "Email này đã được sử dụng" : status === 409 ? "Username này đã được sử dụng" : "Không thể cập nhật hồ sơ");
+            setErrorMessage(status === 409 && field === 'email' ? "This email is already in use" : status === 409 ? "This username is already taken" : "Unable to update the profile");
         } finally {
             setIsSubmitting(false);
         }

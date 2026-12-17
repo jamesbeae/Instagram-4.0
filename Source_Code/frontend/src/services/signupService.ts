@@ -4,23 +4,23 @@ import { z } from "zod";
 
 const signUpDataSchema = z.object({
     email: z.string().email({
-        message: "Email không hợp lệ",
+        message: "Invalid email address",
     }),
     fullName: z.string().min(3, {
-        message: "Họ tên phải có ít nhất 3 ký tự",
+        message: "Full name must be at least 3 characters",
     }),
     username: z.string().min(3, {
-        message: "Username phải có ít nhất 3 ký tự",
+        message: "Username must be at least 3 characters",
     }),
     password: z.string().regex(/^[a-zA-Z0-9]{8,30}$/, {
         message:
-            "Mật khẩu phải dài từ 8 đến 30 ký tự và chỉ chứa chữ hoặc số",
+            "Password must be 8 to 30 letters or digits",
     }),
     confirmPassword: z.string().min(1, {
-        message: "Vui lòng nhập lại mật khẩu",
+        message: "Confirm your password",
     }),
 }).refine((data) => data.password === data.confirmPassword, {
-    message: "Mật khẩu nhập lại không khớp",
+    message: "Passwords do not match",
     path: ["confirmPassword"],
 });
 
@@ -45,13 +45,13 @@ export const signUp = async (data: SignupData) => {
                 status: error.response?.status,
                 message:
                     error.response?.data?.message ||
-                    "Không thể đăng ký tài khoản",
+                    "Unable to create the account",
             };
         }
 
         return {
             success: false as const,
-            message: "Không thể kết nối tới máy chủ",
+            message: "Unable to reach the server",
         };
     }
 };

@@ -17,7 +17,7 @@ const mount = () => render(<MemoryRouter initialEntries={['/']}><Routes>
 describe('Home content tabs', () => {
     it('shows posts by default and switches to stories', () => {
         mount();
-        expect(screen.getByRole('button', { name: 'Bài viết' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: 'Posts' })).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByText('Posts feed')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Story' }));
         expect(screen.queryByText('Posts feed')).not.toBeInTheDocument();

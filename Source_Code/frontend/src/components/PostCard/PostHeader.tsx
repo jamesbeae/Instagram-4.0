@@ -5,9 +5,9 @@ import useRedirect from "../../hooks/useRedirect";
 
 // 3.6.5: who may see the post. Older posts may still be limited to the author's followers.
 export const audienceLabels = {
-    public: { label: "Công khai", description: "Công khai" },
-    group: { label: "Nhóm", description: "Chỉ nhóm được xem" },
-    followers: { label: "Người theo dõi", description: "Chỉ người theo dõi được xem" },
+    public: { label: "Public", description: "Public" },
+    group: { label: "Group", description: "Only the group can see this" },
+    followers: { label: "Followers", description: "Only followers can see this" },
 } as const;
 
 const PostHeader: React.FC<{

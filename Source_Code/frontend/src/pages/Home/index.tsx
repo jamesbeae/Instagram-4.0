@@ -6,7 +6,7 @@ import RightSide from "./RightSide";
 import StoryList from "./StoryList";
 
 // 3.6.5: tabs above the feed switch between posts, stories and reels.
-const contentTabs = [{ id: "posts", label: "Bài viết" }, { id: "stories", label: "Story" }, { id: "reels", label: "Reels" }] as const;
+const contentTabs = [{ id: "posts", label: "Posts" }, { id: "stories", label: "Story" }, { id: "reels", label: "Reels" }] as const;
 type ContentTab = typeof contentTabs[number]["id"];
 
 const Home = () => {
@@ -27,13 +27,13 @@ const Home = () => {
                         <span className="home-page-eyebrow">ZOCIAL / HOME</span>
                         <h1>Your feed</h1>
                     </div>
-                    <OptionGroup label="Loại nội dung" options={contentTabs} value={tab} onChange={choose} />
+                    <OptionGroup label="Content type" options={contentTabs} value={tab} onChange={choose} />
                 </header>
                 <main className="home-feed-column">
                     <StoryList />
                     {tab === "posts"
                         ? <PostsList rootRef={feedRoot} />
-                        : <p className="home-tab-note">Chọn một story ở trên để xem. Story hết hạn sau 24 giờ.</p>}
+                        : <p className="home-tab-note">Choose a story above to watch it. Stories expire after 24 hours.</p>}
                 </main>
             </div>
             <RightSide />

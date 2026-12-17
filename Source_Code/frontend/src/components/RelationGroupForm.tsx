@@ -31,8 +31,8 @@ export default function RelationGroupForm({ following, group, busy, onSave, onCa
     async function submit(event: FormEvent) {
         event.preventDefault();
         const value = name.trim();
-        if (!value) { setProblem('Nhập tên nhóm.'); return; }
-        if (!selected.length) { setProblem('Chọn ít nhất một thành viên.'); return; }
+        if (!value) { setProblem('Enter a group name.'); return; }
+        if (!selected.length) { setProblem('Choose at least one member.'); return; }
         setProblem('');
         if (await onSave(value, selected) && !group) { setName(''); setSelected([]); }
     }
@@ -40,25 +40,25 @@ export default function RelationGroupForm({ following, group, busy, onSave, onCa
         current.includes(accountId) ? current.filter(item => item !== accountId) : [...current, accountId]);
 
     return <form onSubmit={submit} aria-labelledby={formId + '-title'} className="space-y-3 rounded-2xl border border-lightDark bg-lightDark/20 p-3">
-        <h3 id={formId + '-title'} className="text-sm font-semibold">{group ? `Sửa nhóm ${group.name}` : 'Tạo nhóm mới'}</h3>
+        <h3 id={formId + '-title'} className="text-sm font-semibold">{group ? `Edit ${group.name}` : 'New group'}</h3>
         <label className="block text-sm">
-            <span className="mb-1 block text-textSecondGray">Tên nhóm</span>
-            <input value={name} maxLength={100} onChange={event => setName(event.target.value)} placeholder="Bạn thân, gia đình, đồng nghiệp…" disabled={busy}
+            <span className="mb-1 block text-textSecondGray">Group name</span>
+            <input value={name} maxLength={100} onChange={event => setName(event.target.value)} placeholder="Close friends, family, coworkers…" disabled={busy}
                 className="w-full rounded-lg border border-lightSecondDark bg-dark px-3 py-2" />
         </label>
         <fieldset className="text-sm">
-            <legend className="mb-1 text-textSecondGray">Thành viên (tài khoản bạn đang theo dõi)</legend>
+            <legend className="mb-1 text-textSecondGray">Members (accounts you follow)</legend>
             {candidates.length ? <ul className="max-h-48 space-y-1 overflow-y-auto">{candidates.map(([accountId, account]) => <li key={accountId}>
                 <label className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-lightDark/40">
                     <input type="checkbox" checked={selected.includes(accountId)} onChange={() => toggle(accountId)} disabled={busy} />
-                    <span>{account.username || account.fullName || 'Tài khoản'}</span>
+                    <span>{account.username || account.fullName || 'Account'}</span>
                 </label>
-            </li>)}</ul> : <p className="text-textSecondGray">Bạn chưa theo dõi tài khoản nào để thêm vào nhóm.</p>}
+            </li>)}</ul> : <p className="text-textSecondGray">You don't follow anyone yet, so there is no one to add.</p>}
         </fieldset>
         {problem && <p role="alert" className="text-sm text-errorText">{problem}</p>}
         <div className="flex justify-end gap-2">
-            <Button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-lightDark px-3 py-2">Hủy</Button>
-            <Button variant="primary" type="submit" disabled={busy} className="rounded-lg px-4 py-2">{group ? 'Lưu thay đổi' : 'Tạo nhóm'}</Button>
+            <Button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-lightDark px-3 py-2">Cancel</Button>
+            <Button variant="primary" type="submit" disabled={busy} className="rounded-lg px-4 py-2">{group ? 'Save changes' : 'Create group'}</Button>
         </div>
     </form>;
 }

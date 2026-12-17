@@ -28,7 +28,7 @@ const Profile = () => {
         setRelationshipsOpen(false);
         const getProfile = async () => {
             if (!_id) {
-                setErrorMessage("Không tìm thấy ID người dùng");
+                setErrorMessage("Missing user ID");
                 setIsLoading(false);
                 return;
             }
@@ -41,7 +41,7 @@ const Profile = () => {
             catch (error) {
                 if (!active) return;
                 console.error(error);
-                setErrorMessage("Không thể tải hồ sơ người dùng");
+                setErrorMessage("Unable to load this profile");
                 setProfile(null);
             }
             finally {
@@ -72,7 +72,7 @@ const Profile = () => {
         return () => { window.removeEventListener('post-deleted', remove); window.removeEventListener('post-updated', update); };
     }, []);
     if (isLoading || (profile && profile._id !== _id && !errorMessage)) {
-        return <Loading message="Đang tải hồ sơ..." className="self-start flex-1 mt-10 text-foreground" />;
+        return <Loading message="Loading profile..." className="self-start flex-1 mt-10 text-foreground" />;
     }
     if (errorMessage) {
         return (<div className="text-red-500 text-center mt-10">
@@ -81,7 +81,7 @@ const Profile = () => {
     }
     if (!profile) {
         return (<div className="text-foreground text-center mt-10">
-                Không tìm thấy người dùng
+                User not found
             </div>);
     }
     const canViewSaved = profile._id === currentUserId;

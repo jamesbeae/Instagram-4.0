@@ -11,7 +11,7 @@ const logout = async (privateHttp: AxiosInstance) => {
     } catch {
         return {
             success: false as const,
-            message: "Đăng xuất thất bại",
+            message: "Log out failed",
         };
     }
 };
