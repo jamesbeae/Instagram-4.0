@@ -40,8 +40,10 @@ const likeJSON = exports.likeJSON = like => {
 };
 exports.postJSON = (post, currentUserId) => {
     const p = post.get ? post.get({ plain: true }) : post;
-    const { saves, attachments, ...data } = p;
-    return { ...data, _id: p.id, caption: p.content, userId: p.user ? safeUser(p.user) : p.userId,
+    const { saves, attachments, group, ...data } = p;
+    // Only the author sees which of their relation lists a group post goes to.
+    const groupName = data.visibility === 'group' && currentUserId && currentUserId === p.userId ? group?.name : undefined;
+    return { ...data, ...(groupName ? { groupName } : {}), _id: p.id, caption: p.content, userId: p.user ? safeUser(p.user) : p.userId,
         photoVideo: photoVideo(attachments),
         likes: (p.likes || []).map(likeJSON), comments: (p.comments || []).map(commentJSON), isSaved: !!currentUserId && (saves || []).some(s => s.userId === currentUserId) };
 };

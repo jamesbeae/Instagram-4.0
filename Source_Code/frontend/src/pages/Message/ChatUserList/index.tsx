@@ -10,11 +10,11 @@ import type { User } from "../../../models/User";
 
 function formatMessageTime(value: string) {
     const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
-    if (minutes < 1) return "Vừa xong";
-    if (minutes < 60) return `${minutes} phút`;
+    if (minutes < 1) return "now";
+    if (minutes < 60) return `${minutes}m`;
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} giờ`;
-    return `${Math.floor(hours / 24)} ngày`;
+    if (hours < 24) return `${hours}h`;
+    return `${Math.floor(hours / 24)}d`;
 }
 
 export default function ChatUserList({ users, online, unread, currentUserId, loadError }: {
@@ -66,7 +66,7 @@ export default function ChatUserList({ users, online, unread, currentUserId, loa
         const name = user.fullName || user.username;
         const isOnline = online.includes(user._id);
         const preview = lastMessage
-            ? `${lastMessage.senderId === currentUserId ? "Bạn: " : ""}${lastMessage.contents}`
+            ? `${lastMessage.senderId === currentUserId ? "You: " : ""}${lastMessage.contents}`
             : user.username && `@${user.username}`;
         return (
             <NavLink key={user._id} end to={`/message/${user._id}`} state={{ user }} className="message-contact"
@@ -75,7 +75,7 @@ export default function ChatUserList({ users, online, unread, currentUserId, loa
                     changeQuery("");
                     setInputKey(value => value + 1);
                 }}>
-                <span className="message-avatar" data-online={isOnline} role="img" aria-label={isOnline ? "Đang hoạt động" : "Ngoại tuyến"}>
+                <span className="message-avatar" data-online={isOnline} role="img" aria-label={isOnline ? "Online" : "Offline"}>
                     <Avatar avatarUrl={user.avatar} username={name} className="h-10 w-10" />
                 </span>
                 <span className="message-contact-label">
@@ -108,8 +108,13 @@ export default function ChatUserList({ users, online, unread, currentUserId, loa
                 </> : <>
                     {loadError && <p role="alert" className="message-list-status">Unable to load conversations.</p>}
                     {!users && !loadError && <Loading align="start" message="Loading conversations…" className="message-list-status" />}
-                    {users?.length === 0 && <p className="message-list-status">No conversations yet.</p>}
-                    {users?.map(user => renderContact(user, user.lastMessage))}
+                    {users?.length === 0 && <p className="message-list-status">No conversations yet. People who follow you back appear here.</p>}
+                    {users?.filter(user => user.lastMessage).map(user => renderContact(user, user.lastMessage))}
+                    {/* UC-18: people you follow who follow you back can be messaged before any conversation exists. */}
+                    {!!users?.some(user => !user.lastMessage) && <>
+                        <h2 className="message-section-title">Mutual followers</h2>
+                        {users.filter(user => !user.lastMessage).map(user => renderContact(user))}
+                    </>}
                 </>}
             </div>
         </aside>

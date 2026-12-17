@@ -97,7 +97,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .app-sidebar.sidebar-hover-expand:hover {
+    .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover {
         flex-basis: 204px;
         width: 204px;
         overflow: visible;
@@ -105,30 +105,30 @@
         padding-left: 10px;
     }
 
-    .app-sidebar.sidebar-hover-expand:hover .sidebar-nav-item {
+    .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .sidebar-nav-item {
         justify-content: flex-start;
         gap: 12px;
         padding-right: 10px;
         padding-left: 10px;
     }
 
-    .app-sidebar.sidebar-hover-expand:hover .navigation-label {
+    .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .navigation-label {
         max-width: 142px;
         opacity: 1;
         transform: translateX(0);
         transition-delay: 80ms;
     }
 
-    .app-sidebar.sidebar-hover-expand:hover .sidebar-brand {
+    .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .sidebar-brand {
         justify-content: flex-start;
         padding-inline: 10px;
     }
 
-    .app-sidebar.sidebar-hover-expand:hover .sidebar-brand-icon {
+    .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .sidebar-brand-icon {
         display: none;
     }
 
-    .app-sidebar.sidebar-hover-expand:hover .sidebar-brand-wordmark {
+    .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .sidebar-brand-wordmark {
         width: 120px;
         opacity: 1;
         transition-delay: 80ms;
@@ -147,31 +147,31 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .social-app .app-sidebar.sidebar-hover-expand:hover {
+    .social-app .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover {
         flex-basis: 204px;
         width: 204px;
         padding: 20px 10px;
     }
 
-    .social-app .app-sidebar.sidebar-hover-expand:not(:hover) .navigation-label {
+    .social-app .app-sidebar.sidebar-hover-expand:is(:not(:hover), .sidebar-panel-open) .navigation-label {
         max-width: 0;
         opacity: 0;
         transform: translateX(-6px);
     }
 
-    .social-app .app-sidebar.sidebar-hover-expand:hover .navigation-label {
+    .social-app .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .navigation-label {
         max-width: 142px;
         opacity: 1;
         transform: translateX(0);
     }
 
-    .social-app .app-sidebar.sidebar-hover-expand:hover .sidebar-nav-item {
+    .social-app .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .sidebar-nav-item {
         gap: 12px;
         justify-content: flex-start;
         padding-inline: 10px;
     }
 
-    .social-app .app-sidebar.sidebar-hover-expand:hover .sidebar-brand {
+    .social-app .app-sidebar.sidebar-hover-expand:not(.sidebar-panel-open):hover .sidebar-brand {
         justify-content: flex-start;
         padding-inline: 10px;
     }

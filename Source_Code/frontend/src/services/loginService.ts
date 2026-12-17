@@ -20,22 +20,22 @@ const loginWithFacebook = async (data: { accessToken?: string }) => {
                 success: false as const,
                 message:
                     error.response?.data?.message ||
-                    "Facebook Login chưa được hỗ trợ",
+                    "Facebook Login is not supported yet",
             };
         }
 
         return {
             success: false as const,
-            message: "Không thể kết nối tới máy chủ",
+            message: "Unable to reach the server",
         };
     }
 };
 
 // Kiểm tra dữ liệu đăng nhập ở frontend.
 const loginDataSchema = z.object({
-    email: z.string().email({ message: "Email không hợp lệ" }),
+    email: z.string().email({ message: "Invalid email address" }),
     password: z.string().min(1, {
-        message: "Bạn chưa nhập mật khẩu",
+        message: "Enter your password",
     }),
 });
 
@@ -61,26 +61,26 @@ const login = async (data: LoginData, endpoint = "/auth/login") => {
             if (message === "email") {
                 return {
                     success: false as const,
-                    message: "Email không tồn tại",
+                    message: "No account uses this email",
                 };
             }
 
             if (message === "password") {
                 return {
                     success: false as const,
-                    message: "Mật khẩu không đúng",
+                    message: "Incorrect password",
                 };
             }
 
             return {
                 success: false as const,
-                message: message || "Đăng nhập thất bại",
+                message: message || "Log in failed",
             };
         }
 
         return {
             success: false as const,
-            message: "Không thể kết nối tới máy chủ",
+            message: "Unable to reach the server",
         };
     }
 };

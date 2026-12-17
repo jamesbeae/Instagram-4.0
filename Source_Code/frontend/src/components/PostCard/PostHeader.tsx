@@ -5,10 +5,17 @@ import useRedirect from "../../hooks/useRedirect";
 
 // 3.6.5: who may see the post. Older posts may still be limited to the author's followers.
 export const audienceLabels = {
-    public: { label: "Công khai", description: "Công khai" },
-    group: { label: "Nhóm", description: "Chỉ nhóm được xem" },
-    followers: { label: "Người theo dõi", description: "Chỉ người theo dõi được xem" },
+    public: { label: "Public", description: "Public" },
+    group: { label: "Group", description: "Only the group can see this" },
+    followers: { label: "Followers", description: "Only followers can see this" },
 } as const;
+
+// The author also sees which of their groups a group post goes to.
+export function audienceLabel(visibility: keyof typeof audienceLabels, groupName?: string | null) {
+    const audience = audienceLabels[visibility];
+    if (visibility !== "group" || !groupName) return audience;
+    return { label: `${audience.label}: ${groupName}`, description: `Only ${groupName} can see this` };
+}
 
 const PostHeader: React.FC<{
     userId: string;
@@ -16,7 +23,9 @@ const PostHeader: React.FC<{
     username: string;
     time: Date | undefined;
     visibility?: "public" | "followers" | "group";
-}> = ({ userId, avatar, username, time, visibility }) => {
+    groupName?: string | null;
+}> = ({ userId, avatar, username, time, visibility, groupName }) => {
+    const audience = visibility ? audienceLabel(visibility, groupName) : null;
     // calculate time:
     const timeAgo = calculateTimeAgo(time);
 
@@ -38,9 +47,9 @@ const PostHeader: React.FC<{
                 <span className="mx-[4px] text-textGray ">•</span>
                 <span className="text-textGray">{timeAgo}</span>
                 {/* 3.6.5: each post shows who may see it. */}
-                {visibility && <>
+                {audience && <>
                     <span className="mx-[4px] text-textGray ">•</span>
-                    <span className="text-textGray" aria-label={audienceLabels[visibility].description}>{audienceLabels[visibility].label}</span>
+                    <span className="text-textGray" aria-label={audience.description}>{audience.label}</span>
                 </>}
             </div>
         </div>

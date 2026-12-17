@@ -193,7 +193,7 @@ export default function CreatorAnalytics() {
                     </form>}
                 </header>
 
-                {notCreator && <p role="status" className="creator-analytics-empty">Thống kê nội dung dành cho nhà sáng tạo nội dung. Quản trị viên cấp vai trò này cho tài khoản của bạn.</p>}
+                {notCreator && <p role="status" className="creator-analytics-empty">Content analytics are for creators. An administrator grants this role to your account.</p>}
                 {error && <p role="alert" className="creator-analytics-error">{error}</p>}
                 {!data && error && !notCreator && <Button variant="primary" className="creator-analytics-button" onClick={() => setFilters({ ...filters })}>Try again</Button>}
                 {loading && <Loading message="Loading analytics…" align="start" />}
