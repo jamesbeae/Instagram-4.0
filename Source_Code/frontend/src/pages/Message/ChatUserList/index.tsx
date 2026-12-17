@@ -108,8 +108,13 @@ export default function ChatUserList({ users, online, unread, currentUserId, loa
                 </> : <>
                     {loadError && <p role="alert" className="message-list-status">Unable to load conversations.</p>}
                     {!users && !loadError && <Loading align="start" message="Loading conversations…" className="message-list-status" />}
-                    {users?.length === 0 && <p className="message-list-status">No conversations yet.</p>}
-                    {users?.map(user => renderContact(user, user.lastMessage))}
+                    {users?.length === 0 && <p className="message-list-status">No conversations yet. People who follow you back appear here.</p>}
+                    {users?.filter(user => user.lastMessage).map(user => renderContact(user, user.lastMessage))}
+                    {/* UC-18: people you follow who follow you back can be messaged before any conversation exists. */}
+                    {!!users?.some(user => !user.lastMessage) && <>
+                        <h2 className="message-section-title">Mutual followers</h2>
+                        {users.filter(user => !user.lastMessage).map(user => renderContact(user))}
+                    </>}
                 </>}
             </div>
         </aside>
