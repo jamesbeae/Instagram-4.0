@@ -40,8 +40,8 @@ const AppChrome = () => {
 
     return <>
         <header className="orbit-topbar">
-            <button type="button" className="orbit-brand" onClick={() => go("/")} aria-label="Nối home">
-                <span className="orbit-brand-mark">n</span><span>Nối</span>
+            <button type="button" className="orbit-brand" onClick={() => go("/")} aria-label="Zocial home">
+                <span className="orbit-brand-mark">n</span><span>Zocial</span>
             </button>
             <button type="button" className="orbit-search" onClick={() => openModal("search")}>
                 <SystemGlyph icon={faMagnifyingGlass} /><span>Search people, topics, or posts...</span>

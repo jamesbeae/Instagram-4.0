@@ -10,16 +10,16 @@ afterEach(cleanup);
 describe('PostHeader', () => {
     it('labels a public post', () => {
         render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="public" />);
-        expect(screen.getByLabelText('Công khai')).toHaveTextContent('Công khai');
+        expect(screen.getByLabelText('Public')).toHaveTextContent('Public');
     });
 
     it('labels a post limited to a group', () => {
         render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="group" />);
-        expect(screen.getByLabelText('Chỉ nhóm được xem')).toHaveTextContent('Nhóm');
+        expect(screen.getByLabelText('Only the group can see this')).toHaveTextContent('Group');
     });
 
     it('labels an older followers-only post', () => {
         render(<PostHeader userId="u" avatar={null} username="owner" time={new Date()} visibility="followers" />);
-        expect(screen.getByLabelText('Chỉ người theo dõi được xem')).toHaveTextContent('Người theo dõi');
+        expect(screen.getByLabelText('Only followers can see this')).toHaveTextContent('Followers');
     });
 });

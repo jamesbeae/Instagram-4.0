@@ -7,13 +7,13 @@ export default function NotFound() {
     const missing = !error || (isRouteErrorResponse(error) && error.status === 404);
     return (
         <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-dark p-6 text-center text-foreground">
-            <h1 className="text-2xl font-semibold">{missing ? "Không tìm thấy trang" : "Đã có lỗi xảy ra"}</h1>
+            <h1 className="text-2xl font-semibold">{missing ? "Page not found" : "Something went wrong"}</h1>
             <p className="max-w-md text-sm text-textSecondGray">
                 {missing
-                    ? "Đường dẫn này không tồn tại hoặc nội dung không còn khả dụng."
-                    : "Không thể hiển thị trang này. Hãy tải lại hoặc quay về trang chủ."}
+                    ? "This link does not exist or the content is no longer available."
+                    : "This page could not be shown. Reload it or go back home."}
             </p>
-            <Link to="/" className="rounded-lg bg-lightDark px-4 py-2 text-sm font-semibold">Về trang chủ</Link>
+            <Link to="/" className="rounded-lg bg-lightDark px-4 py-2 text-sm font-semibold">Back to home</Link>
         </main>
     );
 }

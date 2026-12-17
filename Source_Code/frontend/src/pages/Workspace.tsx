@@ -48,16 +48,16 @@ export default function Workspace() {
             {error && <p role="alert" className="text-red-400">{error}</p>}
             {editing === 'new'
                 ? <RelationGroupForm following={users} busy={busy} onSave={(name, memberIds) => save(undefined, name, memberIds)} onCancel={() => setEditing(null)} />
-                : <Button variant="primary" className="rounded-lg px-4 py-2" disabled={busy} onClick={() => setEditing('new')}>Tạo nhóm</Button>}
+                : <Button variant="primary" className="rounded-lg px-4 py-2" disabled={busy} onClick={() => setEditing('new')}>Create group</Button>}
             {groups.map(group => <section key={group.id} className="border border-lightDark rounded p-4 space-y-3">
                 {editing === group.id
                     ? <RelationGroupForm following={users} group={group} busy={busy} onSave={(name, memberIds) => save(group, name, memberIds)} onCancel={() => setEditing(null)} />
                     : <>
                         <h2 className="font-semibold">{group.name}</h2>
-                        <p className="text-sm text-textSecondGray">{group.members.map(member => member.user?.username || 'Tài khoản').join(', ') || 'Chưa có thành viên'}</p>
+                        <p className="text-sm text-textSecondGray">{group.members.map(member => member.user?.username || 'Account').join(', ') || 'No members yet'}</p>
                         <div className="flex gap-4">
-                            <button disabled={busy} onClick={() => setEditing(group.id)}>Sửa</button>
-                            <button disabled={busy} onClick={() => { if (confirm('Xóa nhóm này? Nhóm đang được bài viết sử dụng sẽ không xóa được.')) void run(() => http.delete(`/groups/${group.id}`)); }}>Xóa</button>
+                            <button disabled={busy} onClick={() => setEditing(group.id)}>Edit</button>
+                            <button disabled={busy} onClick={() => { if (confirm('Delete this group? A group that posts still use cannot be deleted.')) void run(() => http.delete(`/groups/${group.id}`)); }}>Delete</button>
                         </div>
                     </>}
             </section>)}

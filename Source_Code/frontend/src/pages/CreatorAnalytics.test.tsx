@@ -65,7 +65,7 @@ it('tells an ordinary user that an administrator grants the creator role', async
     http.get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 403 } });
     render(<CreatorAnalytics />);
 
-    expect(await screen.findByText(/Quản trị viên cấp vai trò này/)).toBeVisible();
+    expect(await screen.findByText(/An administrator grants this role/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /creator account/i })).not.toBeInTheDocument();
     expect(http.post).not.toHaveBeenCalled();
 });
