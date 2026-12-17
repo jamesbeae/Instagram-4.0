@@ -4,7 +4,8 @@ function calculateTimeAgo(time?: Date | string, timeDetail?: boolean) {
     if (time) {
         const currentTime = new Date().getTime();
         const postTime = new Date(time).getTime();
-        const diffTime = currentTime - postTime;
+        // The server clock can run slightly ahead of this device, so a new post must not show "-1m".
+        const diffTime = Math.max(0, currentTime - postTime);
         const diffTimeInHours = diffTime / (1000 * 60 * 60);
 
         if (diffTimeInHours < 1) {
