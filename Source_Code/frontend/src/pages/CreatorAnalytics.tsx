@@ -164,7 +164,7 @@ export default function CreatorAnalytics() {
         <main className="creator-analytics">
             <div className="creator-analytics-content">
                 <header className="creator-analytics-heading">
-                    <div><span>ZOCIAL / STUDIO</span><h1>Creator analytics</h1><p>Track how your content is performing</p></div>
+                    <div><h1>Creator analytics</h1><p>Track how your content is performing</p></div>
                     {data && <form className="creator-analytics-filters" aria-label="Filter creator analytics" onSubmit={event => {
                         event.preventDefault();
                         const form = new FormData(event.currentTarget);
