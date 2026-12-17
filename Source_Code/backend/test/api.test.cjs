@@ -14,7 +14,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
     await new Promise(resolve => mailServer.listen(18001, "127.0.0.1", resolve));
     await admin.query('CREATE DATABASE "' + db + '"');
     source.pathname = '/' + db;
-    const env = { ...process.env, DATABASE_URL: source.href, PORT: '18000', NODE_ENV: 'test', DB_LOGGING: 'false', RESEND_API_KEY: 'test-key', MAIL_FROM: 'test@example.com', TEST_MAIL_ENDPOINT: 'http://127.0.0.1:18001', CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_API_KEY: '', CLOUDINARY_API_SECRET: '' };
+    const env = { ...process.env, DATABASE_URL: source.href, PORT: '18000', NODE_ENV: 'test', DB_LOGGING: 'false', ADMIN_SETUP_TOKEN: 'integration-setup-code-0123456789', RESEND_API_KEY: 'test-key', MAIL_FROM: 'test@example.com', TEST_MAIL_ENDPOINT: 'http://127.0.0.1:18001', CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_API_KEY: '', CLOUDINARY_API_SECRET: '' };
     const api = 'http://127.0.0.1:18000/v1/api';
     try {
         const migrate = spawnSync(process.execPath, ['node_modules/sequelize-cli/lib/sequelize', 'db:migrate'], { env, encoding: 'utf8' });
@@ -687,6 +687,17 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                     child.stdin.end(input + '\n');
                 });
             }
+            // The /admin/setup page is open while no admin exists, and only with the operator's setup code.
+            const setupCode = 'integration-setup-code-0123456789';
+            const pageAccount = { username: 'page-admin', email: 'page-admin@example.com', fullName: 'Page Admin', password, confirmPassword: password };
+            assert.deepEqual((await request('GET', '/auth/admin/setup')).data, { status: 200, open: true });
+            const wrongCode = await request('POST', '/auth/admin/setup', { ...pageAccount, setupToken: 'not-the-code' });
+            assert.equal(wrongCode.status, 403);
+            assert.equal((await request('POST', '/auth/admin/setup', { ...pageAccount, password: 'short', confirmPassword: 'short', setupToken: setupCode })).status, 400);
+            const takenEmail = await request('POST', '/auth/admin/setup', { ...pageAccount, email: 'owner@example.com', setupToken: setupCode });
+            assert.equal(takenEmail.status, 409);
+            assert.match(takenEmail.data.message, /already in use/);
+            assert.equal((await request('POST', '/auth/admin/login', { email: pageAccount.email, password })).status, 401);
             const weakPassword = await bootstrap('insecure-admin', 'insecure-admin@example.com', 'secret');
             assert.equal(weakPassword.code, 1);
             assert.match(weakPassword.output, /at least 12 characters/);
@@ -701,6 +712,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.match(attempts.find(attempt => attempt.code === 1).output, /active admin already exists/);
             assert(attempts.every(attempt => !attempt.output.includes(password)));
             const createdEmail = candidates[attempts.findIndex(attempt => attempt.code === 0)];
+            // Once an admin exists the setup page closes, even with the right code.
+            assert.deepEqual((await request('GET', '/auth/admin/setup')).data, { status: 200, open: false });
+            const lateSetup = await request('POST', '/auth/admin/setup', { ...pageAccount, setupToken: setupCode });
+            assert.equal(lateSetup.status, 409);
+            assert.match(lateSetup.data.message, /already exists/);
             const adminLogin = await request('POST', '/auth/login', { email: createdEmail, password });
             assert.equal(adminLogin.status, 403);
             assert.equal(adminLogin.data.accessToken, undefined);

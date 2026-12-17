@@ -17,6 +17,9 @@ services:
         generateValue: true
       - key: REFRESH_TOKEN_CODE
         generateValue: true
+      # Setup code for /admin/setup, which creates the first admin; read it in the Render dashboard.
+      - key: ADMIN_SETUP_TOKEN
+        generateValue: true
       - key: RECOMMENDATION_RANK_TIMEOUT_MS
         value: "8000"
       - fromGroup: instagram-recommendation-auth

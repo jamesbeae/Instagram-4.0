@@ -16,6 +16,9 @@ router.post("/register", validateReqBody(signUpSchema), authController.signUp);
 // Log in router:
 router.post("/login", validateReqBody(loginSchema), authController.login);
 router.post("/admin/login", validateReqBody(loginSchema), authController.loginAdmin);
+// First admin only, and only with the operator's ADMIN_SETUP_TOKEN.
+router.get("/admin/setup", authController.adminSetupStatus);
+router.post("/admin/setup", authController.adminSetup);
 
 // Log in with Facebook router:
 router.post("/login-with-facebook", authController.loginWithFacebook);
