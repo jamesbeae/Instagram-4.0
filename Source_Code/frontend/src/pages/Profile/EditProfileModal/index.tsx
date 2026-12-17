@@ -219,7 +219,7 @@ const EditProfileModal = ({
                     </label>
 
                     <label className="profile-editor-field">
-                        <span className="profile-editor-label-row">Bio<small>{bio.length}/500</small></span>
+                        <span className="profile-editor-label-row">Bio<small aria-hidden="true">{bio.length}/500</small></span>
                         <textarea value={bio} maxLength={500} rows={4} placeholder="Tell people a little about yourself"
                             onChange={event => setBio(event.target.value)} />
                     </label>
