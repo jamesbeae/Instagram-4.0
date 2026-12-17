@@ -4,6 +4,7 @@ const authService = require("../services/authService");
 const passwordService = require("../services/passwordService");
 const { handle } = require("./respond");
 const s = require("../services/socialService");
+const adminSetupService = require("../services/adminSetupService");
 
 const changePasswordSchema = Joi.object({ currentPassword: Joi.string().required(), newPassword: Joi.string().min(8).max(128).required() });
 const forgotSchema = Joi.object({ email: Joi.string().email().required() });
@@ -108,3 +109,7 @@ exports.me = async (req, res, next) => {
         next(error);
     }
 };
+
+// First-administrator setup page (/admin/setup).
+exports.adminSetupStatus = handle(() => adminSetupService.status());
+exports.adminSetup = handle(req => adminSetupService.setup(req.body));

@@ -1,19 +1,13 @@
 const { parseArgs } = require('node:util');
-const Joi = require('joi');
 
 require('dotenv').config();
-const { hashPassword } = require('../src/api/helpers/authHelper');
-const { signUpSchema } = require('../src/api/validations/authValidation');
-const { sequelize, User, AdminAction } = require('../src/database/models');
-const { ROLES } = require('../src/api/helpers/roleHelper');
+const { sequelize } = require('../src/database/models');
+const adminSetup = require('../src/api/services/adminSetupService');
 
 class BootstrapError extends Error {}
 
-const schema = signUpSchema.keys({
-    username: Joi.string().trim().min(3).max(30).required(),
-    fullName: Joi.string().trim().min(3).max(100).required(),
-    password: Joi.string().min(12).max(72, 'utf8').required(),
-});
+// Same rules as the /admin/setup page.
+const schema = adminSetup.accountSchema;
 
 async function readPassword() {
     if (process.stdin.isTTY) throw new BootstrapError('Pipe a password from a masked prompt to stdin.');
@@ -52,28 +46,20 @@ async function main() {
         throw new BootstrapError(`Invalid ${field}. Check the account details and try again.`);
     }
 
-    const passwordHash = await hashPassword(value.password);
-    await sequelize.transaction(async transaction => {
-        // Serialise concurrent bootstrap attempts so they cannot both create an admin.
-        await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('bootstrap-admin'))", { transaction });
-        if (await User.count({ where: { role: ROLES.ADMIN, status: 'active' }, transaction }))
+    try {
+        await adminSetup.createFirstAdmin(value, 'operator_cli');
+    } catch (error) {
+        if (error.status === 409 && /already exists/.test(error.message))
             throw new BootstrapError('An active admin already exists. Use Moderation → Accounts to grant admin access.');
-
-        const user = await User.create({
-            username: value.username, email: value.email, fullName: value.fullName, passwordHash, role: ROLES.ADMIN,
-        }, { transaction });
-        await AdminAction.create({
-            adminId: user.id, targetUserId: user.id, action: 'BOOTSTRAP_ADMIN', details: { source: 'operator_cli' },
-            newValue: JSON.stringify({ role: 'ADMIN', status: 'active' }), reason: 'First administrator created by the operator.',
-        }, { transaction });
-    });
+        if (error.status === 409) throw new BootstrapError('The email or username is already in use. Choose a new one.');
+        throw error;
+    }
     console.log('Admin account created. Sign in with the email and password you supplied.');
 }
 
 main().catch(error => {
     const message = error instanceof BootstrapError ? error.message
-        : error.name === 'SequelizeUniqueConstraintError' ? 'The email or username is already in use. Choose a new one.'
-            : `Unable to create the admin account (${error.name}). Check the database connection and migrations.`;
+        : `Unable to create the admin account (${error.name}). Check the database connection and migrations.`;
     console.error(message);
     process.exitCode = 1;
 }).finally(() => sequelize.close());

@@ -11,6 +11,7 @@ import NotFound from "./pages/NotFound";
 const SignUp = lazy(() => import("./pages/Signup"));
 const Login = lazy(() => import("./pages/Login"));
 const AdminLogin = lazy(() => import("./pages/Login/AdminLogin"));
+const AdminSetup = lazy(() => import("./pages/Login/AdminSetup"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const Home = lazy(() => import("./pages/Home"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -34,6 +35,7 @@ const routes: RouteObject[] = [
         element: <Login />,
     },
     { path: "/admin/login", element: <AdminLogin /> },
+    { path: "/admin/setup", element: <AdminSetup /> },
     { element: <RequireAuth adminOnly />, children: [{ path: "/admin", element: <AdminDashboard /> }] },
     // 3.6: any other address shows a page-not-found screen.
     { path: "*", element: <NotFound /> },
