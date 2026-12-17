@@ -15,7 +15,8 @@ const SideBar = () => {
     const privateHttp = usePrivateHttp();
     const creatingPost = useAppSelector((state) => state.sideBarSlice).creatingPost;
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
-    const openedPanel = useAppSelector(state => state.sideBarSlice.openedModal);
+    // The More menu also keeps the bar collapsed, so hovering away cannot clip the menu.
+    const openedPanel = useAppSelector(state => state.sideBarSlice.openedModal ?? (state.sideBarSlice.moreModal ? "more" : null));
     const notificationsOpen = openedPanel === "notifications";
     const unreadNotificationCount = notifications.filter(item => !item.read).length;
     const dismissNotification = async (id: string) => {

@@ -127,6 +127,13 @@ it("keeps the bar collapsed while a panel is open", async () => {
     expect(bar).toHaveClass("sidebar-panel-open");
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
     expect(bar).not.toHaveClass("sidebar-panel-open");
+
+    // The More menu keeps the bar collapsed too, so moving the pointer away cannot clip it.
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("group", { name: "More options" })).toBeVisible();
+    expect(bar).toHaveClass("sidebar-panel-open");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(bar).not.toHaveClass("sidebar-panel-open");
 });
 
 it("restores the server state when marking all as read fails", async () => {
