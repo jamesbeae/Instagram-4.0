@@ -50,7 +50,7 @@
 .creator-chart-legend i.interactions { background: #999b92; }
 .creator-line-chart svg { display: block; width: 100%; height: 236px; overflow: visible; }
 .creator-chart-gridline { stroke: var(--analytics-border); stroke-width: 1; }
-.creator-chart-axis-label { fill: var(--theme-muted); font-family: "DM Sans", sans-serif; font-size: 10px; }
+.creator-chart-axis-label { fill: rgb(var(--theme-secondary)); font-family: "DM Sans", sans-serif; font-size: 10px; }
 .creator-chart-line { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .creator-chart-views { stroke: rgb(var(--theme-accent)); }
 .creator-chart-interactions { stroke: #999b92; stroke-width: 2.5; }

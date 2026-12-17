@@ -13,7 +13,7 @@
 .explore-page-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 6px; }
 .explore-page-title-row h1 { margin: 0; font: 600 clamp(1.8rem, 4vw, 2.55rem)/1.05 "Space Grotesk", "DM Sans", sans-serif; letter-spacing: -.05em; }
 .explore-page-title-row p { margin-top: 7px; color: var(--theme-copy); font-size: .9rem; }
-.explore-page-index { color: var(--theme-muted); font: 600 .85rem "Space Grotesk", sans-serif; letter-spacing: .12em; }
+.explore-page-index { color: rgb(var(--theme-muted)); font: 600 .85rem "Space Grotesk", sans-serif; letter-spacing: .12em; }
 .explore-search-scopes { display: flex; width: fit-content; gap: 4px; margin-top: 18px; padding: 4px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-card); }
 .explore-search-scopes button { min-width: 90px; min-height: 36px; border-radius: 9px; color: var(--theme-copy); font-size: .82rem; font-weight: 650; }
 .explore-search-scopes button[aria-pressed="true"] { background: rgb(var(--theme-accent)); color: rgb(var(--theme-button-ink)); }
