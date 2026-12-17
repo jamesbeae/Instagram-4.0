@@ -32,7 +32,7 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
     }
     useEffect(() => {
         if (!isOwner) return;
-        loadGroups().catch(() => setError('Không tải được nhóm quan hệ.'));
+        loadGroups().catch(() => setError('Unable to load your groups.'));
     }, [isOwner, http]);
     useEffect(() => setFollowing(profile.followings || []), [profile.followings]);
     // 3.6.10: the dialog closes with Esc wherever the focus is.
@@ -45,7 +45,7 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
     async function run(action: () => Promise<unknown>): Promise<boolean> {
         setBusy(true); setError('');
         try { await action(); await loadGroups(); return true; }
-        catch (reason: any) { setError(reason?.response?.data?.message || 'Không thể hoàn tất thao tác.'); return false; }
+        catch (reason: any) { setError(reason?.response?.data?.message || 'Unable to finish this action.'); return false; }
         finally { setBusy(false); }
     }
     async function saveGroup(group: RelationGroup | undefined, name: string, memberIds: string[]) {
@@ -60,7 +60,7 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
             setFollowing(current => current.filter(user => user._id !== targetId));
             onUnfollow(targetId);
             await loadGroups();
-        } catch (reason: any) { setError(reason?.response?.data?.message || 'Không thể bỏ theo dõi tài khoản.'); }
+        } catch (reason: any) { setError(reason?.response?.data?.message || 'Unable to unfollow this account.'); }
     }
 
     if (!isOwner) return null;
@@ -69,36 +69,36 @@ export default function RelationshipManager({ profile, onClose, onUnfollow }: { 
       <section role="dialog" aria-modal="true" aria-labelledby="relationship-manager-title" className="flex max-h-[min(88vh,760px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-lightDark bg-dark text-foreground shadow-2xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-lightDark px-5 py-4 sm:px-6">
             <div><h2 id="relationship-manager-title" className="text-lg font-semibold">Manage Groups</h2><p className="mt-1 text-sm text-textSecondGray">Organize your groups and manage your connections.</p></div>
-            <Button aria-label="Đóng" onClick={onClose} className="h-9 w-9 rounded-full text-xl text-textSecondGray hover:bg-lightDark hover:text-foreground">×</Button>
+            <Button aria-label="Close" onClick={onClose} className="h-9 w-9 rounded-full text-xl text-textSecondGray hover:bg-lightDark hover:text-foreground">×</Button>
         </div>
-            <div role="tablist" aria-label="Quản lý quan hệ" className="flex gap-2 overflow-x-auto border-b border-lightDark px-5 py-3 sm:px-6">
-                {([['groups', `Nhóm · ${groups.length}`], ['following', `Đang theo dõi · ${following.length}`], ['followers', `Người theo dõi · ${profile.followers?.length ?? 0}`]] as const).map(([key, label]) => <Button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`shrink-0 rounded-xl px-3 py-2 text-sm ${tab === key ? 'bg-lightDark text-foreground' : 'text-textSecondGray hover:bg-lightDark/50'}`}>{label}</Button>)}
+            <div role="tablist" aria-label="Manage relationships" className="flex gap-2 overflow-x-auto border-b border-lightDark px-5 py-3 sm:px-6">
+                {([['groups', `Groups · ${groups.length}`], ['following', `Following · ${following.length}`], ['followers', `Followers · ${profile.followers?.length ?? 0}`]] as const).map(([key, label]) => <Button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`shrink-0 rounded-xl px-3 py-2 text-sm ${tab === key ? 'bg-lightDark text-foreground' : 'text-textSecondGray hover:bg-lightDark/50'}`}>{label}</Button>)}
             </div>
         {error && <p role="alert" className="mb-3 text-sm text-errorText">{error}</p>}
         {tab === 'groups' && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
             {editing === 'new'
                 ? <RelationGroupForm following={users} busy={busy} onSave={(name, memberIds) => saveGroup(undefined, name, memberIds)} onCancel={() => setEditing(null)} />
-                : <Button variant="primary" disabled={busy} onClick={() => setEditing('new')} className="rounded-lg px-4 py-2">Tạo nhóm</Button>}
-            {groups.length > 2 && <label className="my-3 block"><span className="sr-only">Tìm nhóm hoặc thành viên</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm nhóm hoặc thành viên" className="w-full rounded-xl border border-lightDark bg-dark px-3 py-2 text-sm" /></label>}
-            {!groups.length && <p className="text-sm text-textSecondGray">Bạn chưa tạo nhóm quan hệ nào.</p>}
-            {groups.length > 0 && !filteredGroups.length && <p className="py-6 text-center text-sm text-textSecondGray">Không tìm thấy nhóm phù hợp.</p>}
+                : <Button variant="primary" disabled={busy} onClick={() => setEditing('new')} className="rounded-lg px-4 py-2">Create group</Button>}
+            {groups.length > 2 && <label className="my-3 block"><span className="sr-only">Search groups or members</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search groups or members" className="w-full rounded-xl border border-lightDark bg-dark px-3 py-2 text-sm" /></label>}
+            {!groups.length && <p className="text-sm text-textSecondGray">You haven't created any groups yet.</p>}
+            {groups.length > 0 && !filteredGroups.length && <p className="py-6 text-center text-sm text-textSecondGray">No matching groups.</p>}
             <div className="mt-4 space-y-3">{filteredGroups.map(group => <article key={group.id} className="rounded-2xl border border-lightDark bg-lightDark/15 p-4">
                 {editing === group.id
                     ? <RelationGroupForm following={users} group={group} busy={busy} onSave={(name, memberIds) => saveGroup(group, name, memberIds)} onCancel={() => setEditing(null)} />
                     : <>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div><h3 className="font-semibold">{group.name}</h3><p className="text-xs text-textSecondGray">{group.members.length} thành viên</p></div>
+                            <div><h3 className="font-semibold">{group.name}</h3><p className="text-xs text-textSecondGray">{group.members.length} {group.members.length === 1 ? 'member' : 'members'}</p></div>
                             <div className="flex gap-2">
-                                <Button disabled={busy} onClick={() => setEditing(group.id)} className="rounded-lg border border-lightDark px-3 py-2">Sửa</Button>
-                                <Button disabled={busy} onClick={() => { if (confirm('Xóa nhóm này? Nhóm đang được bài viết sử dụng sẽ không xóa được.')) void run(() => http.delete(`/groups/${group.id}`)); }} className="rounded-lg px-3 py-2 text-red-400">Xóa</Button>
+                                <Button disabled={busy} onClick={() => setEditing(group.id)} className="rounded-lg border border-lightDark px-3 py-2">Edit</Button>
+                                <Button disabled={busy} onClick={() => { if (confirm('Delete this group? A group that posts still use cannot be deleted.')) void run(() => http.delete(`/groups/${group.id}`)); }} className="rounded-lg px-3 py-2 text-red-400">Delete</Button>
                             </div>
                         </div>
-                        {group.members.length > 0 && <p className="mt-2 text-sm text-textSecondGray">{group.members.map(member => member.user?.username || 'Tài khoản').join(', ')}</p>}
+                        {group.members.length > 0 && <p className="mt-2 text-sm text-textSecondGray">{group.members.map(member => member.user?.username || 'Account').join(', ')}</p>}
                     </>}
             </article>)}</div>
         </div>}
-        {tab === 'following' && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">{following.length ? following.map(user => <div key={user._id} className="flex items-center justify-between gap-3 rounded-xl border border-lightDark px-3 py-2"><Link to={`/profile/${user._id}`} className="truncate">{user.fullName || user.username}</Link><Button disabled={busy} onClick={() => void unfollow(user._id)} className="rounded-lg border border-lightDark px-3 py-1.5 text-sm">Bỏ theo dõi</Button></div>) : <p className="py-8 text-center text-sm text-textSecondGray">Bạn chưa theo dõi tài khoản nào.</p>}</div>}
-        {tab === 'followers' && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">{profile.followers?.length ? profile.followers.map(user => <Link key={user._id} to={`/profile/${user._id}`} className="block rounded-xl border border-lightDark px-3 py-2">{user.fullName || user.username}</Link>) : <p className="py-8 text-center text-sm text-textSecondGray">Bạn chưa có người theo dõi.</p>}</div>}
+        {tab === 'following' && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">{following.length ? following.map(user => <div key={user._id} className="flex items-center justify-between gap-3 rounded-xl border border-lightDark px-3 py-2"><Link to={`/profile/${user._id}`} className="truncate">{user.fullName || user.username}</Link><Button disabled={busy} onClick={() => void unfollow(user._id)} className="rounded-lg border border-lightDark px-3 py-1.5 text-sm">Unfollow</Button></div>) : <p className="py-8 text-center text-sm text-textSecondGray">You don't follow anyone yet.</p>}</div>}
+        {tab === 'followers' && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">{profile.followers?.length ? profile.followers.map(user => <Link key={user._id} to={`/profile/${user._id}`} className="block rounded-xl border border-lightDark px-3 py-2">{user.fullName || user.username}</Link>) : <p className="py-8 text-center text-sm text-textSecondGray">No followers yet.</p>}</div>}
       </section>
     </div>, document.body);
 }

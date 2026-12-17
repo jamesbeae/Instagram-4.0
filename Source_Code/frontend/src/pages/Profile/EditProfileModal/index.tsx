@@ -1,4 +1,8 @@
 import { ChangeEvent, useState } from "react";
+import { createPortal } from "react-dom";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
+import SystemGlyph from "../../../components/UI/Icons/SystemGlyph";
+import "./EditProfileModal.css";
 import { User } from "../../../models/User";
 import usePrivateHttp from "../../../hooks/usePrivateHttp";
 import {
@@ -68,13 +72,13 @@ const EditProfileModal = ({
 
         if (!allowedTypes.includes(file.type)) {
             setErrorMessage(
-                "Chỉ chấp nhận ảnh PNG, JPEG hoặc WEBP"
+                "Only PNG, JPEG or WEBP images are allowed"
             );
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            setErrorMessage("Ảnh không được lớn hơn 5MB");
+            setErrorMessage("The image must be 5 MB or smaller");
             return;
         }
 
@@ -102,24 +106,24 @@ const EditProfileModal = ({
         const normalizedBio = bio.trim();
 
         if (!/^[a-zA-Z0-9._]{3,30}$/.test(normalizedUsername)) {
-            setErrorMessage("Username phải từ 3 đến 30 ký tự, chỉ gồm chữ, số, dấu chấm hoặc gạch dưới");
+            setErrorMessage("Username must be 3 to 30 letters, digits, dots or underscores");
             return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            setErrorMessage("Email không hợp lệ");
+            setErrorMessage("Invalid email address");
             return;
         }
 
         if (normalizedFullName.length < 3) {
             setErrorMessage(
-                "Họ tên phải có ít nhất 3 ký tự"
+                "Full name must be at least 3 characters"
             );
             return;
         }
 
         if (normalizedBio.length > 500) {
             setErrorMessage(
-                "Tiểu sử không được dài quá 500 ký tự"
+                "Bio must be 500 characters or fewer"
             );
             return;
         }
@@ -157,118 +161,84 @@ const EditProfileModal = ({
             console.error(error);
             const status = (error as any)?.response?.status;
             const field = (error as any)?.response?.data?.message;
-            setErrorMessage(status === 409 && field === 'email' ? "Email này đã được sử dụng" : status === 409 ? "Username này đã được sử dụng" : "Không thể cập nhật hồ sơ");
+            setErrorMessage(status === 409 && field === 'email' ? "This email is already in use" : status === 409 ? "This username is already taken" : "Unable to update the profile");
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70"
-            onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
+    // Rendered into <body> so the backdrop covers the whole window, not only the profile column.
+    return createPortal(
+        <div className="profile-editor-backdrop"
+            onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }}
             onKeyDown={event => {
                 if (event.key !== "Escape") return;
                 event.preventDefault();
                 event.stopPropagation();
                 dismiss();
             }}>
-            <div role="dialog" aria-modal="true" aria-label="Edit profile" className="w-full max-w-md rounded-lg bg-lightDark p-6 text-foreground">
-                <h2 className="mb-6 text-xl font-semibold">
-                    Edit profile
-                </h2>
+            <div role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" className="profile-editor">
+                <header className="profile-editor-header">
+                    <h2 id="profile-editor-title">Edit profile</h2>
+                    <button type="button" className="profile-editor-close" aria-label="Close" onClick={dismiss} disabled={isSubmitting}>
+                        <SystemGlyph icon={faXmark} />
+                    </button>
+                </header>
 
-                <div className="mb-5 flex items-center gap-4">
-                    <Avatar
-                        avatarUrl={avatarPreview}
-                        username={user.username}
-                        className="h-20 w-20"
-                    />
-
-                    <label className="cursor-pointer rounded bg-blue text-white px-4 py-2 text-sm font-semibold">
-                        Change photo
-
-                        <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            className="hidden"
-                            disabled={isSubmitting || avatarReading}
-                            onChange={handleAvatarChange}
-                        />
-                    </label>
-                </div>
-
-                <label className="mb-2 block text-sm">Username</label>
-                <input type="text" aria-label="Username" autoComplete="username" value={username} maxLength={30}
-                    onChange={event => setUsername(event.target.value)} className="mb-4 w-full rounded border border-textGray bg-dark p-2 outline-none" />
-
-                <label className="mb-2 block text-sm">Email</label>
-                <input type="email" aria-label="Email" autoComplete="email" value={email} maxLength={254}
-                    onChange={event => setEmail(event.target.value)} className="mb-4 w-full rounded border border-textGray bg-dark p-2 outline-none" />
-
-                <label className="mb-2 block text-sm">
-                    Full name
-                </label>
-
-                <input
-                    type="text"
-                    autoFocus
-                    aria-label="Full name"
-                    value={fullName}
-                    maxLength={120}
-                    onChange={(event) =>
-                        setFullName(event.target.value)
-                    }
-                    className="mb-4 w-full rounded border border-textGray bg-dark p-2 outline-none"
-                />
-
-                <label className="mb-2 block text-sm">
-                    Bio
-                </label>
-
-                <textarea
-                    aria-label="Bio"
-                    value={bio}
-                    maxLength={500}
-                    rows={5}
-                    onChange={(event) =>
-                        setBio(event.target.value)
-                    }
-                    className="w-full resize-none rounded border border-textGray bg-dark p-2 outline-none"
-                />
-
-                <div className="mt-1 text-right text-xs text-textSecondGray">
-                    {bio.length}/500
-                </div>
-
-                {errorMessage && (
-                    <div className="mt-3 text-sm text-errorText">
-                        {errorMessage}
+                <div className="profile-editor-body">
+                    <div className="profile-editor-photo">
+                        <Avatar avatarUrl={avatarPreview} username={user.username} className="h-16 w-16" />
+                        <div>
+                            <strong>{user.username}</strong>
+                            <label className="profile-editor-photo-button">
+                                Change photo
+                                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
+                                    disabled={isSubmitting || avatarReading} onChange={handleAvatarChange} />
+                            </label>
+                            <small>PNG, JPEG or WEBP, up to 5 MB</small>
+                        </div>
                     </div>
-                )}
 
-                <div className="mt-6 flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={dismiss}
-                        disabled={isSubmitting}
-                        className="rounded bg-textGray px-4 py-2"
-                    >
+                    <div className="profile-editor-row">
+                        <label className="profile-editor-field">
+                            <span>Username</span>
+                            <input type="text" autoComplete="username" value={username} maxLength={30}
+                                onChange={event => setUsername(event.target.value)} />
+                        </label>
+                        <label className="profile-editor-field">
+                            <span>Full name</span>
+                            <input type="text" autoFocus value={fullName} maxLength={120}
+                                onChange={event => setFullName(event.target.value)} />
+                        </label>
+                    </div>
+
+                    <label className="profile-editor-field">
+                        <span>Email</span>
+                        <input type="email" autoComplete="email" value={email} maxLength={254}
+                            onChange={event => setEmail(event.target.value)} />
+                    </label>
+
+                    <label className="profile-editor-field">
+                        <span className="profile-editor-label-row">Bio<small aria-hidden="true">{bio.length}/500</small></span>
+                        <textarea value={bio} maxLength={500} rows={4} placeholder="Tell people a little about yourself"
+                            onChange={event => setBio(event.target.value)} />
+                    </label>
+
+                    {errorMessage && <p role="alert" className="profile-editor-error">{errorMessage}</p>}
+                </div>
+
+                <footer className="profile-editor-footer">
+                    <button type="button" className="profile-editor-cancel" onClick={dismiss} disabled={isSubmitting}>
                         Cancel
                     </button>
-
-                    <Button
-                        variant="primary"
-                        onClick={handleSubmit}
-                        disabled={isSubmitting || avatarReading}
-                        className="rounded-lg px-4 py-2 font-semibold"
-                    >
-                        {isSubmitting
-                            ? "Saving..."
-                            : "Save"}
+                    <Button variant="primary" onClick={handleSubmit} disabled={isSubmitting || avatarReading}
+                        className="profile-editor-save">
+                        {isSubmitting ? "Saving..." : "Save"}
                     </Button>
-                </div>
+                </footer>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 };
 

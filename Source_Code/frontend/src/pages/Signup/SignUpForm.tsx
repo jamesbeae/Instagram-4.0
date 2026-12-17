@@ -40,9 +40,9 @@ export default function SignUpForm() {
                 markSaved();
                 navigate("/login");
             } else if (result.message === "username") {
-                setError("Username đã tồn tại");
+                setError("This username is already taken");
             } else if (result.message === "email") {
-                setError("Email đã tồn tại");
+                setError("This email is already in use");
             } else {
                 setError(result.message);
             }
@@ -82,7 +82,7 @@ export default function SignUpForm() {
                     placeholder="Confirm Password" aria-label="Confirm password" disabled={isSubmitting} getInputValueHandler={setConfirmPassword} />
                 {error && <p role="alert" className="text-sm text-errorText">{error}</p>}
                 <Button variant="primary" className="auth-submit" type="submit" disabled={!canSubmit}>
-                    {isSubmitting ? "Đang đăng ký..." : "Sign up"}
+                    {isSubmitting ? "Signing up..." : "Sign up"}
                 </Button>
                 {/* 3.6.4: Cancel ends sign-up and returns to the previous page. */}
                 <Button type="button" className="auth-cancel" disabled={isSubmitting}

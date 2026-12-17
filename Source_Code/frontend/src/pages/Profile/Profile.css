@@ -81,10 +81,14 @@
 .profile-collection { min-width: 0; }
 .profile-tabs { display: flex; justify-content: center; margin-bottom: 12px; border-bottom: 1px solid var(--theme-border); }
 .profile-tabs h2 { font-weight: 650; }
-.profile-tabs .option-group { width: min(100%, 360px); justify-content: center; gap: clamp(12px, 5vw, 48px); }
+.profile-tabs .option-group { width: auto; max-width: 100%; justify-content: center; gap: clamp(12px, 5vw, 48px); }
 .profile-tabs .option-group button { position: relative; min-width: 76px; min-height: 44px; padding-inline: 8px; color: var(--theme-dim); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .profile-tabs .option-group button[aria-pressed="true"] { color: rgb(var(--theme-text)); }
 .profile-tabs .option-group button[aria-pressed="true"]::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: rgb(var(--theme-accent)); content: ""; }
+@media (max-width: 560px) {
+    .profile-tabs .option-group { width: 100%; gap: 4px; }
+    .profile-tabs .option-group button { flex: 1 1 0; min-width: 0; padding-inline: 4px; letter-spacing: .04em; }
+}
 
 .profile-post-grid {
     display: grid;

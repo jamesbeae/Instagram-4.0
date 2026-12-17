@@ -13,15 +13,14 @@ const mount = () => render(<MemoryRouter initialEntries={['/']}><Routes>
     <Route path="/" element={<Home />} /><Route path="/reels" element={<p>Reels page</p>} />
 </Routes></MemoryRouter>);
 
-// 3.6.5: the feed has tabs for posts, stories and reels.
+// 3.6.5: the feed has tabs for posts and reels; stories stay in the strip above the posts.
 describe('Home content tabs', () => {
-    it('shows posts by default and switches to stories', () => {
+    it('shows the story strip and posts, with no Story tab', () => {
         mount();
-        expect(screen.getByRole('button', { name: 'Bài viết' })).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByText('Posts feed')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Story' }));
-        expect(screen.queryByText('Posts feed')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Posts' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.queryByRole('button', { name: 'Story' })).not.toBeInTheDocument();
         expect(screen.getByText('Story strip')).toBeInTheDocument();
+        expect(screen.getByText('Posts feed')).toBeInTheDocument();
     });
 
     it('opens the reels viewer from the Reels tab', () => {

@@ -22,11 +22,11 @@ const mount = (canViewSaved: boolean) => render(<Provider store={configureStore(
 describe('ProfilePostList', () => {
     it('lets the owner switch to stories and manage each item', () => {
         mount(true);
-        expect(screen.getByText('Nhóm')).toBeInTheDocument();
+        expect(screen.getByText('Group')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Manage p' })).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Stories' }));
         expect(screen.getByRole('button', { name: /A story/ })).toBeInTheDocument();
-        expect(screen.getByText('Công khai')).toBeInTheDocument();
+        expect(screen.getByText('Public')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
         expect(screen.queryByRole('button', { name: /^Manage/ })).not.toBeInTheDocument();
     });

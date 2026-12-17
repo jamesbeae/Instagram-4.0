@@ -12,6 +12,9 @@ const { roleView } = require('../helpers/roleHelper');
 exports.getAllUsers = async () => ({ status: 200, users: (await userDAO.listActive()).map(s.safeUser) });
 exports.getSuggestedUsers = userId => require('./suggestionService').suggestedUsers(userId);
 
+const refreshMessageInboxes = (userId, peerId) =>
+    s.emitTo(['user:' + userId, 'user:' + peerId], 'messageInboxChanged');
+
 exports.getUserProfile = async (profileId, currentUserId) => {
     const user = await userDAO.findById(s.id(profileId));
     if (!user || user.disabled)
@@ -48,19 +51,24 @@ exports.createFollow = async (userId, followingId, source) => {
         const notification = created ? await notifications.notify(userId, followingId, 'FOLLOW', null, transaction) : null;
         return { created, notification };
     });
-    if (created) notifications.emit(followingId, notification);
+    if (created) {
+        notifications.emit(followingId, notification);
+        refreshMessageInboxes(userId, followingId);
+    }
     return { status: 200, following: true };
 };
 exports.deleteFollow = async (userId, followingId, source) => {
     s.id(followingId);
     if (!await userDAO.findActiveById(followingId))
         throw s.error(404, 'User not found');
-    await postDAO.transaction(async transaction => {
+    const removed = await postDAO.transaction(async transaction => {
         // UC-17 / 2.2.2: unfollowing does not change relation lists. The account stays a member
         // until the list owner removes it; only new members must be accounts the owner follows.
-        if (await followDAO.remove(userId, followingId, transaction))
-            await behavior.record(userId, 'UNFOLLOW', null, followingId, transaction, undefined, source);
+        if (!await followDAO.remove(userId, followingId, transaction)) return false;
+        await behavior.record(userId, 'UNFOLLOW', null, followingId, transaction, undefined, source);
+        return true;
     });
+    if (removed) refreshMessageInboxes(userId, followingId);
     return { status: 200, following: false };
 };
 

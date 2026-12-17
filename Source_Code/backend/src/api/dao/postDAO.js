@@ -1,6 +1,6 @@
 // PostDAO (report 3.2.1.2): contents (posts, stories, reels) and their attachments.
 const { Op, literal } = require('sequelize');
-const { sequelize, User, Post, Like, Comment, Save, MediaAttachment } = require('../../database/models');
+const { sequelize, User, Post, Like, Comment, Save, MediaAttachment, Group } = require('../../database/models');
 const { CONTENT_STATUS } = require('../helpers/statusHelper');
 
 // Associations loaded whenever a post is returned to a client.
@@ -10,6 +10,7 @@ const includes = exports.includes = [
     { model: Comment, as: 'comments', include: [{ model: User, as: 'user', attributes: ['id', 'username', 'fullName', 'avatar', 'bio'] }] },
     { model: Save, as: 'saves' },
     { model: MediaAttachment, as: 'attachments', attributes: ['id', 'url', 'mediaType', 'sortOrder'] },
+    { model: Group, as: 'group', attributes: ['id', 'name'] },
 ];
 // Reels show Reels plus regular posts that contain a video attachment.
 const hasVideo = exports.hasVideo = literal(`EXISTS (SELECT 1 FROM media_attachments va WHERE va.content_id = "Post"."content_id" AND va.media_type = 'VIDEO')`);

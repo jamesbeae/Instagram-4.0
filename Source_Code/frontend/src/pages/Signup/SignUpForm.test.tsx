@@ -15,7 +15,7 @@ describe('Sign up form', () => {
     it('requires the confirmation password before enabling submission', () => { mount(); for (const placeholder of ['Email', 'Full Name', 'Username', 'Password'])
         fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value: placeholder === 'Email' ? 'test@example.com' : 'example123' } }); expect(screen.getByRole('button', { name: /sign up/i })).toHaveClass('opacity-70'); });
     it('rejects a confirmation password that does not match', () => { mount(); for (const [placeholder, value] of [['Email', 'test@example.com'], ['Full Name', 'Example User'], ['Username', 'example123'], ['Password', 'example123'], ['Confirm Password', 'different123']])
-        fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } }); fireEvent.click(screen.getByRole('button', { name: /sign up/i })); expect(screen.getByText('Mật khẩu nhập lại không khớp')).toBeInTheDocument(); });
+        fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } }); fireEvent.click(screen.getByRole('button', { name: /sign up/i })); expect(screen.getByText('Passwords do not match')).toBeInTheDocument(); });
     it('does not expose an unconfigured Facebook login', () => { mount(); expect(screen.queryByText(/login with facebook/i)).not.toBeInTheDocument(); });
     // 3.6.4: Cancel ends sign-up and leaves the form.
     it('cancels sign-up and leaves the form', () => {
