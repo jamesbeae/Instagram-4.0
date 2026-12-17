@@ -14,7 +14,6 @@
 .creator-analytics-content { display: grid; gap: 22px; max-width: 1320px; margin-inline: auto; }
 .creator-analytics h1 { margin: 5px 0 0; font-family: "Space Grotesk", "DM Sans", sans-serif; font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -.045em; line-height: 1.12; }
 .creator-analytics-heading { display: grid; gap: 16px; }
-.creator-analytics-heading > div > span { color: rgb(var(--theme-accent)); font-size: .65rem; font-weight: 750; letter-spacing: .15em; }
 .creator-analytics-heading > div > p { margin-top: 6px; color: var(--analytics-muted); }
 
 .creator-analytics-filters { display: grid; grid-template-columns: minmax(120px, .75fr) minmax(120px, .75fr) minmax(130px, .8fr) minmax(190px, 1.35fr) auto auto auto; align-items: end; gap: 9px; width: 100%; }

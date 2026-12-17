@@ -8,6 +8,8 @@ export type Post = {
     kind?: "POST" | "STORY" | "REEL";
     visibility?: "public" | "followers" | "group";
     groupId?: string | null;
+    // Sent only to the author of a group post.
+    groupName?: string;
     caption: string;
     createdAt?: Date;
     updatedAt?: Date;

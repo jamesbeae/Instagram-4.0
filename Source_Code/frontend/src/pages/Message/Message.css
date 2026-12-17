@@ -48,15 +48,6 @@
     font-weight: 700;
 }
 
-.message-inbox h1::before {
-    display: block;
-    margin-bottom: 6px;
-    color: rgb(var(--theme-accent));
-    content: "ZOCIAL / MESSAGES";
-    font: 700 .62rem/1.2 "DM Sans", sans-serif;
-    letter-spacing: .15em;
-}
-
 .message-contacts {
     display: flex;
     flex-direction: column;
@@ -406,4 +397,13 @@
     .message-history { padding-inline: 10px; }
     .message-compose { margin: 0 6px 6px; }
     .message-compose .message-send { padding-inline: 8px; }
+}
+
+.message-section-title {
+    margin: 12px 9px 4px;
+    color: var(--message-muted);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }

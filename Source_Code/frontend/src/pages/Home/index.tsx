@@ -22,7 +22,6 @@ const Home = () => {
             <div className="home-primary-column">
                 <header className="home-page-header">
                     <div>
-                        <span className="home-page-eyebrow">ZOCIAL / HOME</span>
                         <h1>Your feed</h1>
                     </div>
                     <OptionGroup label="Content type" options={contentTabs} value="posts" onChange={choose} />
