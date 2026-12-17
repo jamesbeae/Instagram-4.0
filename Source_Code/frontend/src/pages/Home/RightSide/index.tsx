@@ -1,7 +1,6 @@
 import CurrentAccount from "./CurrentAccount";
 import Suggested from "./Suggested";
 import Information from "./Information";
-import TopicsCard from "./TopicsCard";
 import { useAppSelector } from "../../../hooks/useStore";
 import { Link } from "react-router-dom";
 const RightSide = () => {
@@ -12,7 +11,6 @@ const RightSide = () => {
     return (<aside aria-label="Your community" className="home-right-rail text-sm">
             <CurrentAccount />
             <Suggested />
-            <TopicsCard />
             <Information />
         </aside>);
 };
