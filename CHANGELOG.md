@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.21 - 2026-12-17
+
+- Thêm trang thiết lập quản trị viên đầu tiên qua trình duyệt, dùng chung nghiệp vụ với CLI.
+
 ## 0.1.20 - 2026-12-17
 
 - Giữ dải Story, bỏ tab Story riêng và bỏ liên kết giữ chỗ ở trang chủ.
