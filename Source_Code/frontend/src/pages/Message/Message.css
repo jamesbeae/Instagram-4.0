@@ -48,15 +48,6 @@
     font-weight: 700;
 }
 
-.message-inbox h1::before {
-    display: block;
-    margin-bottom: 6px;
-    color: rgb(var(--theme-accent));
-    content: "ZOCIAL / MESSAGES";
-    font: 700 .62rem/1.2 "DM Sans", sans-serif;
-    letter-spacing: .15em;
-}
-
 .message-contacts {
     display: flex;
     flex-direction: column;
