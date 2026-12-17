@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.23 - 2026-12-17
+
+- Bỏ vạch dày ở cạnh trái mục đang chọn trên sidebar.
+
 ## 0.1.22 - 2026-12-17
 
 - Gửi thông báo cho tác giả khi quản trị viên ẩn hoặc khôi phục nội dung.
