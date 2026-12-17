@@ -522,6 +522,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, v)).status, 404);
             const privatePost = (await request('POST', '/post/create-post', { content: 'Friends only', mediaUrl: 'https://example.com/private.jpg', visibility: 'group', groupId: group.id }, o)).data.post;
             assert(privatePost);
+            // Only the author is told which of their groups the post goes to.
+            assert.equal(privatePost.groupName, 'Friends');
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, o)).data.post.groupName, 'Friends');
+            assert.equal(privatePost.group, undefined);
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 404);
             assert.equal((await request('GET', '/search?scope=posts&q=Friends', null, v)).data.postsList.some(p => p._id === privatePost._id), false);
             assert.equal((await request('GET', '/search?scope=posts&q=Friends')).data.postsList.some(p => p._id === privatePost._id), false);
@@ -544,6 +548,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await request('DELETE', '/groups/' + viewersList.id, null, v);
             assert.deepEqual((await request('PATCH', audienceUrl, { visibility: 'public' }, o)).data, { status: 200, visibility: 'public', groupId: null });
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 200);
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).data.post.groupName, undefined);
             assert.equal((await request('PATCH', audienceUrl, { visibility: 'group', groupId: group.id }, o)).data.groupId, group.id);
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 404);
             await request('POST', '/user/create-follow', { userId: viewerId }, o);
