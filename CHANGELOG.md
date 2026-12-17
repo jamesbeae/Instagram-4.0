@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.22 - 2026-12-17
+
+- Gửi thông báo cho tác giả khi quản trị viên ẩn hoặc khôi phục nội dung.
+- Sửa nhãn trục tung biểu đồ phân tích và màu nhãn trên biểu đồ, trang Explore.
+- Giữ thanh điều hướng thu gọn khi mở menu More và hiển thị đầy đủ menu.
+
 ## 0.1.21 - 2026-12-17
 
 - Thêm trang thiết lập quản trị viên đầu tiên qua trình duyệt, dùng chung nghiệp vụ với CLI.

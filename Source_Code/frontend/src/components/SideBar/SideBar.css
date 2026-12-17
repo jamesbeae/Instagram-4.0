@@ -215,7 +215,7 @@
 :root .sidebar-nav-item:is([aria-current="page"], [aria-expanded="true"]) {
     background-color: var(--theme-selected);
     color: var(--theme-selected-ink);
-    border-color: color-mix(in srgb, var(--theme-accent) 25%, transparent);
+    border-color: rgb(var(--theme-accent) / 25%);
     box-shadow: inset 3px 0 0 rgb(var(--theme-accent));
 }
 
@@ -238,4 +238,9 @@
         justify-content: center;
         padding-inline: 0;
     }
+}
+
+/* The More menu sits beside the collapsed bar; let it show outside the bar instead of being clipped. */
+.app-sidebar.sidebar-hover-expand:has(.sidebar-more-popup) {
+    overflow: visible;
 }
