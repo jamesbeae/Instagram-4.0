@@ -26,7 +26,11 @@ exports.findMessageRecipient = async (userId, peerId, transaction) => {
 exports.findConversationId = (userId, peerId, transaction) => conversationDAO.findIdByMembers(userId, peerId, transaction);
 
 exports.messageInbox = async userId => {
-    const peers = await conversationDAO.inboxOf(userId);
+    const [conversations, mutuals] = await Promise.all([conversationDAO.inboxOf(userId), followDAO.mutualsOf(userId)]);
+    // Conversations first, newest on top, then mutual followers with no conversation yet, who can be messaged right away.
+    const talkedTo = new Set(conversations.map(peer => peer.id));
+    const peers = [...conversations, ...mutuals.filter(peer => !talkedTo.has(peer.id))
+        .map(peer => ({ ...peer, canMessage: true, unreadCount: 0, lastMessageContents: null }))];
     const toInboxUser = peer => ({
         ...s.safeUser(peer),
         canMessage: peer.canMessage,
