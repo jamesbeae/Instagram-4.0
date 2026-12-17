@@ -24,8 +24,9 @@
 
 .share-post-heading, .share-post-footer { justify-content: space-between; }
 .share-post-heading h2 { font-size: 1.25rem; font-weight: 700; }
-.share-post-close { width: 36px; height: 36px; border-radius: 10px; }
-.share-post-close:hover, .share-post-contact:hover { background: var(--theme-hover, #262626); }
+.share-post-close { display: grid; flex: none; width: 36px; height: 36px; place-items: center; border-radius: 999px; color: rgb(var(--theme-secondary)); transition: background-color 140ms ease, color 140ms ease; }
+.share-post-close:hover:not(:disabled) { background: var(--theme-elevated); color: rgb(var(--theme-text)); }
+.share-post-contact:hover { background: var(--theme-hover, #262626); }
 .share-post-search {
     border: 1px solid var(--theme-border, #38383b);
     border-radius: 12px;

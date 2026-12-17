@@ -40,6 +40,8 @@ describe('Post interactions', () => {
         shareButton.focus();
         fireEvent.click(shareButton);
         const popup = within(screen.getByRole('dialog', { name: 'Share post' }));
+        // The dialog opens in the search box, not on the close button.
+        expect(popup.getByRole('searchbox')).toHaveFocus();
         expect(popup.getByRole('button', { name: 'Send' })).toBeDisabled();
         expect(popup.getByRole('button', { name: 'Send' })).toHaveClass('ui-button-primary');
         expect(popup.getAllByRole('radio')).toHaveLength(2);

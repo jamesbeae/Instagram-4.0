@@ -268,8 +268,24 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         assert.equal((await request('GET', recipientUrl + viewerId, null, v)).status, 404);
         assert.equal((await emit({ receiverId: viewerId, contents: 'Self-message' })).status, 400);
         assert.equal((await emit({ receiverId: randomUUID(), contents: 'Unknown recipient' })).status, 404);
-        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
+        const inboxChange = socket => require('node:events').once(socket, 'messageInboxChanged', { signal: AbortSignal.timeout(5000) });
+        const [, , followed] = await Promise.all([
+            inboxChange(socket1), inboxChange(socket2),
+            request('POST', '/user/create-follow', { userId: ownerId }, v),
+        ]);
+        assert.equal(followed.status, 200);
         assert.equal((await request('POST', '/user/create-follow', { userId: viewerId }, o)).status, 200);
+        // Mutual followers are listed in the inbox before any message is sent, ready to be messaged.
+        const mutualInbox = (await request('GET', '/message/inbox', null, v)).data;
+        assert.deepEqual(mutualInbox.contacts.map(c => [c._id, c.canMessage, c.lastMessage]), [[ownerId, true, null]]);
+        assert.equal(mutualInbox.unreadCount, 0);
+        const [, , unfollowed] = await Promise.all([
+            inboxChange(socket1), inboxChange(socket2),
+            request('POST', '/user/delete-follow', { userId: ownerId }, v),
+        ]);
+        assert.equal(unfollowed.status, 200);
+        assert.deepEqual((await request('GET', '/message/inbox', null, v)).data.contacts, []);
+        assert.equal((await request('POST', '/user/create-follow', { userId: ownerId }, v)).status, 200);
         const typingEvent = () => new Promise((resolve, reject) => {
             const listener = event => { clearTimeout(timer); resolve(event); };
             const timer = setTimeout(() => {
@@ -522,6 +538,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('POST', '/groups/' + group.id + '/members', { userId: viewerId }, v)).status, 404);
             const privatePost = (await request('POST', '/post/create-post', { content: 'Friends only', mediaUrl: 'https://example.com/private.jpg', visibility: 'group', groupId: group.id }, o)).data.post;
             assert(privatePost);
+            // Only the author is told which of their groups the post goes to.
+            assert.equal(privatePost.groupName, 'Friends');
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, o)).data.post.groupName, 'Friends');
+            assert.equal(privatePost.group, undefined);
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 404);
             assert.equal((await request('GET', '/search?scope=posts&q=Friends', null, v)).data.postsList.some(p => p._id === privatePost._id), false);
             assert.equal((await request('GET', '/search?scope=posts&q=Friends')).data.postsList.some(p => p._id === privatePost._id), false);
@@ -544,6 +564,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             await request('DELETE', '/groups/' + viewersList.id, null, v);
             assert.deepEqual((await request('PATCH', audienceUrl, { visibility: 'public' }, o)).data, { status: 200, visibility: 'public', groupId: null });
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 200);
+            assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).data.post.groupName, undefined);
             assert.equal((await request('PATCH', audienceUrl, { visibility: 'group', groupId: group.id }, o)).data.groupId, group.id);
             assert.equal((await request('GET', '/post/' + privatePost._id, null, v)).status, 404);
             await request('POST', '/user/create-follow', { userId: viewerId }, o);

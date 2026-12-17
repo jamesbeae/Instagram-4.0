@@ -44,7 +44,7 @@ export default function LoginForm({ admin = false, onSuccess }: { admin?: boolea
         try {
             const result = await (admin ? loginService.loginAdmin : loginService.login)(validation.data);
             if (result?.success) completeLogin(result.data);
-            else setError(result?.message ?? "Đăng nhập thất bại");
+            else setError(result?.message ?? "Log in failed");
         } finally {
             setIsSubmitting(false);
         }
