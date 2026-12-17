@@ -52,7 +52,8 @@ function AnalyticsLineChart({ days }: { days: ActivityDay[] }) {
         const plotWidth = width - left - right;
         const plotHeight = height - top - bottom;
         const interaction = (day: ActivityDay) => day.likes + day.comments + day.saves;
-        const max = Math.max(1, ...days.flatMap(day => [day.views, interaction(day)]));
+        // Round the top of the scale up to a multiple of 4 so the five gridlines are whole, distinct numbers.
+        const max = Math.max(4, Math.ceil(Math.max(...days.flatMap(day => [day.views, interaction(day)])) / 4) * 4);
         const x = (index: number) => left + (days.length <= 1 ? plotWidth / 2 : index * plotWidth / (days.length - 1));
         const y = (value: number) => top + plotHeight - value / max * plotHeight;
         const pathFor = (pick: (day: ActivityDay) => number) => days.map((day, index) => `${index ? "L" : "M"}${x(index)},${y(pick(day))}`).join(" ");
@@ -68,7 +69,7 @@ function AnalyticsLineChart({ days }: { days: ActivityDay[] }) {
             <svg viewBox={`0 0 ${chart.width} ${chart.height}`} preserveAspectRatio="none" aria-hidden="true">
                 {[0, .25, .5, .75, 1].map(step => {
                     const y = chart.top + chart.plotHeight * step;
-                    const value = Math.round(chart.max * (1 - step));
+                    const value = chart.max * (1 - step);
                     return <g key={step}>
                         <line x1={chart.left} y1={y} x2={chart.width - chart.right} y2={y} className="creator-chart-gridline" />
                         <text x={chart.left - 10} y={y + 4} textAnchor="end" className="creator-chart-axis-label">{numberFormat.format(value)}</text>
