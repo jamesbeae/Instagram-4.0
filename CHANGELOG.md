@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.17 - 2026-12-17
+
+- Bỏ nhãn ZOCIAL phía trên tiêu đề Home, Explore, Settings, Creator analytics, Messages và Profile.
+
 ## 0.1.16 - 2026-12-16
 
 - Chuyển quyền cấp Creator về quản trị viên và cập nhật luồng đăng ký, báo lỗi và quản lý nhóm.
