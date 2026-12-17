@@ -114,6 +114,21 @@ it("marks every notification as read on the server when the panel opens", async 
     expect(badge).toHaveAccessibleName("Notifications");
 });
 
+it("keeps the bar collapsed while a panel is open", async () => {
+    http.get.mockResolvedValue({ data: { notifications: [] } });
+    http.patch.mockResolvedValue({});
+    renderSideBar();
+    const bar = screen.getByRole("button", { name: "Search" }).closest(".app-sidebar");
+    expect(bar).not.toHaveClass("sidebar-panel-open");
+
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(bar).toHaveClass("sidebar-panel-open");
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(bar).toHaveClass("sidebar-panel-open");
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(bar).not.toHaveClass("sidebar-panel-open");
+});
+
 it("restores the server state when marking all as read fails", async () => {
     const createdAt = new Date(Date.now() - 5 * 60_000).toISOString();
     http.get.mockResolvedValue(unreadNotice(createdAt));
