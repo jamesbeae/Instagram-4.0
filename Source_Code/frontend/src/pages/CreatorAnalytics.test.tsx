@@ -36,6 +36,9 @@ it('shows metric totals and individual post cards, with filters that can be clea
     const overview = within(screen.getByLabelText('Analytics overview'));
     expect(overview.getByText('Views').nextElementSibling).toHaveTextContent('42');
     expect(screen.getByRole('img', { name: /Daily views and interactions for 2 days/ })).toBeInTheDocument();
+    // The value axis uses whole, distinct steps (the busiest day has 8 views).
+    const axis = [...document.querySelectorAll('.creator-chart-axis-label')].slice(0, 5).map(label => label.textContent);
+    expect(axis).toEqual(['8', '6', '4', '2', '0']);
     expect(screen.getByRole('region', { name: 'Top content' })).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-20' } });
@@ -58,6 +61,16 @@ it('shows metric totals and individual post cards, with filters that can be clea
     expect(screen.getByLabelText('From')).toHaveValue('');
     expect(screen.getByLabelText('To')).toHaveValue('');
     expect(screen.getByLabelText('Content')).toHaveValue('');
+});
+
+it('does not repeat axis numbers when a day has only a few views', async () => {
+    http.get.mockResolvedValue({ data: { availablePosts: [], posts: [], dailyActivity: [
+        { date: '2026-12-17', views: 1, likes: 1, comments: 1, saves: 0, shares: 0 },
+    ] } });
+    render(<CreatorAnalytics />);
+    await screen.findByRole('img', { name: /Daily views and interactions for 1 days/ });
+    const axis = [...document.querySelectorAll('.creator-chart-axis-label')].slice(0, 5).map(label => label.textContent);
+    expect(axis).toEqual(['4', '3', '2', '1', '0']);
 });
 
 // UC-27 / 3.6.14: an ordinary user cannot give themselves the creator role.
