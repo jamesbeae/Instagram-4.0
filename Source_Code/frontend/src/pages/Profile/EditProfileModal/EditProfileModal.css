@@ -1,0 +1,166 @@
+.profile-editor-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    padding: 16px;
+    background: rgb(0 0 0 / 65%);
+    backdrop-filter: blur(3px);
+}
+
+.profile-editor {
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100%);
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+    border: 1px solid var(--theme-border);
+    border-radius: 20px;
+    background: var(--theme-card);
+    color: rgb(var(--theme-text));
+    box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+
+.profile-editor-header,
+.profile-editor-footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 20px;
+}
+
+.profile-editor-header {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.profile-editor-header h2 {
+    margin: 0;
+    font: 600 1.1rem/1.2 "Space Grotesk", "DM Sans", sans-serif;
+    letter-spacing: -.02em;
+}
+
+.profile-editor-close {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border-radius: 999px;
+    color: rgb(var(--theme-secondary));
+}
+
+.profile-editor-close:hover { background: var(--theme-hover); color: rgb(var(--theme-text)); }
+
+.profile-editor-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 16px;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.profile-editor-photo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px;
+    border: 1px solid var(--theme-border);
+    border-radius: 14px;
+    background: var(--theme-field);
+}
+
+.profile-editor-photo > div { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.profile-editor-photo strong { max-width: 100%; overflow: hidden; font-size: .95rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.profile-editor-photo small { color: rgb(var(--theme-secondary)); font-size: .72rem; }
+
+.profile-editor-photo-button {
+    cursor: pointer;
+    color: rgb(var(--theme-accent));
+    font-size: .85rem;
+    font-weight: 650;
+}
+
+.profile-editor-photo-button:hover { text-decoration: underline; }
+.profile-editor-photo-button:has(input:disabled) { cursor: default; opacity: .5; }
+
+.profile-editor-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.profile-editor-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.profile-editor-field > span {
+    color: rgb(var(--theme-secondary));
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+.profile-editor-label-row { display: flex; justify-content: space-between; }
+.profile-editor-label-row small { font-weight: 500; }
+
+.profile-editor-field :is(input, textarea) {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    outline: none;
+    background: var(--theme-field);
+    color: rgb(var(--theme-text));
+    font-size: .92rem;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.profile-editor-field textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+.profile-editor-field :is(input, textarea)::placeholder { color: rgb(var(--theme-secondary) / 70%); }
+
+.profile-editor-field :is(input, textarea):focus {
+    border-color: rgb(var(--theme-accent));
+    box-shadow: 0 0 0 3px rgb(var(--theme-accent) / 18%);
+}
+
+.profile-editor-error {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid rgb(var(--theme-error) / 40%);
+    border-radius: 10px;
+    background: rgb(var(--theme-error) / 10%);
+    color: rgb(var(--theme-error));
+    font-size: .85rem;
+}
+
+.profile-editor-footer {
+    justify-content: flex-end;
+    border-top: 1px solid var(--theme-border);
+}
+
+.profile-editor-cancel,
+.profile-editor-footer .profile-editor-save {
+    min-width: 88px;
+    min-height: 38px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-size: .88rem;
+    font-weight: 650;
+}
+
+.profile-editor-cancel {
+    border: 1px solid var(--theme-border);
+    color: rgb(var(--theme-text));
+}
+
+.profile-editor-cancel:hover { background: var(--theme-hover); }
+.profile-editor :is(button, label):focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
+
+@media (max-width: 520px) {
+    .profile-editor-row { grid-template-columns: minmax(0, 1fr); }
+}
