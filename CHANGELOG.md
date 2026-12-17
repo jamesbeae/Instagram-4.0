@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.20 - 2026-12-17
+
+- Giữ dải Story, bỏ tab Story riêng và bỏ liên kết giữ chỗ ở trang chủ.
+- Đặt Post và Reel cạnh nhau trên desktop và xếp dọc trên màn hình hẹp.
+
 ## 0.1.19 - 2026-12-17
 
 - Chỉnh tab hồ sơ và feed, hộp thoại sửa hồ sơ, Share và thời gian hiển thị.
