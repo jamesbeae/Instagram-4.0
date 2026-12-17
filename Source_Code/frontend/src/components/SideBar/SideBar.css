@@ -238,3 +238,8 @@
         padding-inline: 0;
     }
 }
+
+/* The More menu sits beside the collapsed bar; let it show outside the bar instead of being clipped. */
+.app-sidebar.sidebar-hover-expand:has(.sidebar-more-popup) {
+    overflow: visible;
+}

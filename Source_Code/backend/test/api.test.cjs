@@ -1048,9 +1048,16 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                 assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action, resolution: 'QA audited content decision.' }, o)).status, 200);
                 assert.equal((await request('GET', '/post/' + item._id)).status, action === 'hide' ? 404 : 200);
             }
+            // The author is told when moderation hides their post and when it shows it again.
+            const moderationNotices = async () => (await request('GET', '/notification/get-all', null, o)).data.notifications
+                .filter(n => n.type === 'CONTENT_MODERATED' && n.postId === item._id && n.content.includes('QA audited content decision.'));
+            assert.deepEqual((await moderationNotices()).map(n => n.content.includes('was hidden after review') ? 'hidden' : n.content.includes('is visible again after review') ? 'visible' : 'other').sort(), ['hidden', 'visible']);
+            const noticesBeforeKeep = (await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'CONTENT_MODERATED').length;
             // UC-28 3.1: "keep" on visible content records the conclusion and leaves the content visible.
             const kept = await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'keep', resolution: 'Reviewed: no violation found.' }, o);
             assert.deepEqual([kept.status, kept.data.changed], [200, false]);
+            // Nothing changed for the author, so no new notice.
+            assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'CONTENT_MODERATED').length, noticesBeforeKeep);
             assert.equal((await request('GET', '/post/' + item._id)).status, 200);
             const actions = (await request('GET', '/admin/actions', null, o)).data.actions;
             assert(actions.some(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id));
