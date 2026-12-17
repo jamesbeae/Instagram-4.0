@@ -1,22 +1,20 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import OptionGroup from "../../components/UI/OptionGroup";
 import PostsList from "./PostsList";
 import RightSide from "./RightSide";
 import StoryList from "./StoryList";
 
-// 3.6.5: tabs above the feed switch between posts, stories and reels.
-const contentTabs = [{ id: "posts", label: "Posts" }, { id: "stories", label: "Story" }, { id: "reels", label: "Reels" }] as const;
+// 3.6.5: tabs above the feed switch between posts and reels; stories stay in the strip above the feed.
+const contentTabs = [{ id: "posts", label: "Posts" }, { id: "reels", label: "Reels" }] as const;
 type ContentTab = typeof contentTabs[number]["id"];
 
 const Home = () => {
     const feedRoot = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
-    const [tab, setTab] = useState<ContentTab>("posts");
+    // Posts is the page itself; Reels have their own viewer (3.6.19).
     const choose = (next: ContentTab) => {
-        // Reels have their own viewer (3.6.19).
         if (next === "reels") navigate("/reels");
-        else setTab(next);
     };
 
     return (
@@ -26,13 +24,11 @@ const Home = () => {
                     <div>
                         <h1>Your feed</h1>
                     </div>
-                    <OptionGroup label="Content type" options={contentTabs} value={tab} onChange={choose} />
+                    <OptionGroup label="Content type" options={contentTabs} value="posts" onChange={choose} />
                 </header>
                 <main className="home-feed-column">
                     <StoryList />
-                    {tab === "posts"
-                        ? <PostsList rootRef={feedRoot} />
-                        : <p className="home-tab-note">Choose a story above to watch it. Stories expire after 24 hours.</p>}
+                    <PostsList rootRef={feedRoot} />
                 </main>
             </div>
             <RightSide />

@@ -66,12 +66,20 @@
 
 .create-post-type-picker {
     display: grid;
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+/* Post and Reel side by side; stacked again on narrow screens. */
+@media (max-width: 480px) {
+    .create-post-type-picker { grid-template-columns: minmax(0, 1fr); }
 }
 
 .create-post-type-option {
     display: grid;
+    align-content: start;
     gap: 5px;
+    min-height: 112px;
     padding: 16px;
     border: 1px solid var(--theme-border, #48484d);
     border-radius: 14px;
