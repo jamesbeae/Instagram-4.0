@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.24 - 2026-12-18
+
+- Thêm nút hiện hoặc ẩn mật khẩu ở màn đăng nhập và đăng ký.
+- Bỏ tab Posts và Reels khỏi Home, giữ điều hướng tới Reels trong menu chính.
+
 ## 0.1.23 - 2026-12-17
 
 - Bỏ vạch dày ở cạnh trái mục đang chọn trên sidebar.
