@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import FacebookLogin, { type ReactFacebookLoginProps } from "react-facebook-login";
 import Input from "../../components/UI/Input/Input";
+import PasswordInput from "../../components/UI/Input/PasswordInput";
 import Button from "../../components/UI/Button/Button";
 import { useUnsavedChanges } from "../../components/UnsavedChanges";
 import loginService from "../../services/loginService";
@@ -71,7 +72,7 @@ export default function LoginForm({ admin = false, onSuccess }: { admin?: boolea
                 </div>
                 <div className="auth-field">
                     <label htmlFor="password" className={admin ? undefined : "sr-only"}>Password</label>
-                    <Input className="auth-input" type="password" name="password" id="password" autoComplete="current-password"
+                    <PasswordInput className="auth-input" name="password" id="password" autoComplete="current-password"
                         placeholder={admin ? undefined : "Your password"} disabled={isSubmitting} getInputValueHandler={setPassword} />
                 </div>
                 <Link to="/forgot-password" className="auth-recovery">Forgot password?</Link>
