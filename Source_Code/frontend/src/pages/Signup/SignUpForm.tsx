@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import FacebookLogin, { type ReactFacebookLoginProps } from "react-facebook-login";
 import Input from "../../components/UI/Input/Input";
+import PasswordInput from "../../components/UI/Input/PasswordInput";
 import Button from "../../components/UI/Button/Button";
 import { useUnsavedChanges } from "../../components/UnsavedChanges";
 import { signUp, validateSignUpData } from "../../services/signupService";
@@ -76,9 +77,9 @@ export default function SignUpForm() {
                     placeholder="Full Name" aria-label="Full name" disabled={isSubmitting} getInputValueHandler={setFullName} />
                 <Input className="auth-input" type="text" name="username" id="username" autoComplete="username"
                     placeholder="Username" aria-label="Username" disabled={isSubmitting} getInputValueHandler={setUsername} />
-                <Input className="auth-input" type="password" name="password" id="password" autoComplete="new-password"
+                <PasswordInput className="auth-input" name="password" id="password" autoComplete="new-password"
                     placeholder="Password" aria-label="Password" disabled={isSubmitting} getInputValueHandler={setPassword} />
-                <Input className="auth-input" type="password" name="confirmPassword" id="confirmPassword" autoComplete="new-password"
+                <PasswordInput className="auth-input" name="confirmPassword" id="confirmPassword" autoComplete="new-password"
                     placeholder="Confirm Password" aria-label="Confirm password" disabled={isSubmitting} getInputValueHandler={setConfirmPassword} />
                 {error && <p role="alert" className="text-sm text-errorText">{error}</p>}
                 <Button variant="primary" className="auth-submit" type="submit" disabled={!canSubmit}>
