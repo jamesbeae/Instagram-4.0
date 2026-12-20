@@ -37,12 +37,15 @@ class Bundle:
             return candidates[post_id]['published_minute'], post_id
 
         newest = sorted(candidates, key=recency, reverse=True)
-        fallback = [post_id for post_id in newest if post_id not in liked and candidates[post_id]['visibility'] == 'public']
+        # The live feed may resurface likes. The archived evaluation excludes them.
+        include_liked = config.get('include_liked_posts', False)
+        fallback = [post_id for post_id in newest if (include_liked or post_id not in liked)
+                    and candidates[post_id]['visibility'] == 'public']
         if len(liked) < config['min_likes']:
             return self.result(fallback[:config['k']], None)
         anchors = [post_id for post_id in self.anchors if post_id in candidates]
         selected = choose_candidates(newest, anchors, config['candidate_limit'], recency)
-        ids = [post_id for post_id in selected if post_id not in liked]
+        ids = selected if include_liked else [post_id for post_id in selected if post_id not in liked]
         public = np.array([candidates[post_id]['visibility'] == 'public' for post_id in ids], dtype=bool)
         semantic = als = np.full(len(ids), np.nan, dtype=np.float32)
         if ids:

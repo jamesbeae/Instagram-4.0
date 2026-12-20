@@ -39,7 +39,13 @@ Hai tài khoản **chỉ có trong DB demo đã seed**: `owner@example.com / 123
 
 ## Chạy mô hình For you
 
-Để chạy local, chép nguyên gói do pipeline huấn luyện xuất vào `Source_Code/recommendation_model/`, nơi có `manifest.json`, `encoder/` và `als/`. Repo lưu code suy luận, manifest và requirements. Từ thư mục gốc repo, cài môi trường Python 3.11 và mở dịch vụ xếp hạng trong một terminal riêng:
+**Demo Docker tách riêng trên máy.** Từ thư mục gốc chạy `.\deploy\Start-ForYouDemo.ps1` và mở http://127.0.0.1:8081. Thêm `-Stop` để dừng và giữ lại hai volume PostgreSQL và ALS. Bộ dữ liệu minh họa gồm 36 bài và 84 lượt thích tổng hợp, không dùng dữ liệu từ Render hoặc database cục bộ của người dùng. Dùng email `demo_bien@example.com`, `demo_bep@example.com`, `demo_code@example.com` hoặc `demo_moi@example.com`. Mật khẩu nằm ở dòng `DEMO_LOGIN_PASSWORD` trong `.recommendation-live/demo.env`. Giữ file này ngoài Git và không chiếu các token khi demo.
+
+**Kiểm tra mô hình.** Xem `recommendation.model` ở /health của web và `algorithm` trong /v1/api/post/recommended. Khi đã có checkpoint của chính ứng dụng, dịch vụ Python dùng cấu hình 80% E5 + 20% ALS trong `Source_Code/recommendation/web-ranking.json`. Tệp này được xuất riêng bằng `python -m hybrid.deployment` tại repo mxh-ai-train. Khi thiếu checkpoint, dịch vụ dùng 100% E5 và phiên bản kết thúc bằng `-embedding`. Khi thiếu lịch sử hoặc dịch vụ lỗi, API lấy bài công khai mới nhất.
+
+**Phạm vi.** For you cho phép bài đã thích xuất hiện lại, loại bài tự đăng, lọc quyền khi lấy ứng viên và kiểm tra lại trước khi trả từng trang. Bài nhóm chỉ xuất hiện với thành viên hợp lệ trong nhánh cá nhân hóa. Lịch sử lấy tối đa 20 bài còn quyền xem từ sự kiện LIKE, kể cả đã bỏ thích. Với giới hạn 60 ứng viên, có tối đa 15 vị trí bổ sung từ nhóm phổ biến. Thí nghiệm Bluesky gốc loại bài từng thích và giữ trọng số thắng validation 75/25 trong gói ngoại tuyến. Điểm ngoại tuyến không đo chất lượng của dữ liệu demo.
+
+Để chạy Python ngoài Docker trên bản clone mới, giữ mã suy luận và manifest của web. Dùng `deploy/prepare-recommendation-model.py` với thư mục bundle riêng như trong Dockerfile hoặc bổ sung các tệp dữ liệu còn thiếu được liệt kê trong manifest từ gói hybrid-v3. Không ghi đè thư mục hybrid của web bằng bản thí nghiệm. Từ thư mục gốc repo, cài môi trường Python 3.11 và mở dịch vụ xếp hạng trong một terminal riêng.
 
 ```powershell
 py -3.11 -m venv .venv-recommendation

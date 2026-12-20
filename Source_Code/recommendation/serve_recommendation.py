@@ -19,6 +19,16 @@ from threadpoolctl import threadpool_limits
 DEFAULT_BUNDLE = Path(__file__).resolve().parents[1] / 'recommendation_model'
 MAX_BODY = 24 * 1024 * 1024
 
+# Report 2.5.4, selected for the web after the three-way comparison.
+# Preserve the original validation winner and test results in the offline bundle.
+def web_weights():
+    config = json.loads(Path(__file__).with_name('web-ranking.json').read_text(encoding='utf-8'))
+    als, embedding = config['als_weight'], config['embedding_weight']
+    if not (0 < als < 1 and embedding == round(1 - als, 2)
+            and config['selected_after_comparison'] == f'als_weight_{als:.2f}'):
+        raise ValueError('Invalid web ranking configuration')
+    return als, embedding
+
 
 def fit(destination, threads):
     rows = {(str(UUID(row['userId'])), str(UUID(row['postId']))) for row in json.load(sys.stdin)}
@@ -73,6 +83,7 @@ def serve(model_dir, als_dir, host, port, threads):
     from hybrid.scoring import Collaborative
     from hybrid.encoder import Encoder, sha256
 
+    als_weight, embedding_weight = web_weights()
     bundle = Bundle(model_dir, threads)
     default_limit = bundle.manifest['ranking']['candidate_limit']
     candidate_limit = int(os.environ.get('RECOMMENDATION_CANDIDATE_LIMIT', default_limit))
@@ -81,6 +92,8 @@ def serve(model_dir, als_dir, host, port, threads):
     bundle.manifest['ranking']['candidate_limit'] = candidate_limit
     bundle.manifest['ranking']['k'] = candidate_limit
     base_version = bundle.manifest['model_version']
+    ranking = bundle.manifest['ranking']
+    ranking.update(als_weight=0.0, embedding_weight=1.0, include_liked_posts=True)
     bundle.collaborative = NoCollaborative()
     bundle.anchors = []
     bundle.manifest['model_version'] = base_version + '-embedding'
@@ -98,7 +111,8 @@ def serve(model_dir, als_dir, host, port, threads):
         with threadpool_limits(limits=1, user_api='blas'):
             collaborative = Collaborative(als_dir)
         anchors = np.load(als_dir / 'anchors.npy', allow_pickle=False).tolist()
-        version = base_version + '-uuid-' + sha256(als_dir / 'als.npz')[:12]
+        version = base_version + f'-als{als_weight:.2f}-uuid-' + sha256(als_dir / 'als.npz')[:12]
+        ranking.update(als_weight=als_weight, embedding_weight=embedding_weight)
         bundle.collaborative, bundle.anchors, bundle.manifest['model_version'] = collaborative, anchors, version
         als_ready = True
 
@@ -138,6 +152,7 @@ def serve(model_dir, als_dir, host, port, threads):
                 finally:
                     ranking_lock.release()
             self.reply(200, {'status': 'ok', 'als_ready': als_ready, 'anchor_ids': bundle.anchors,
+                             'als_weight': ranking['als_weight'], 'embedding_weight': ranking['embedding_weight'],
                              'candidate_limit': candidate_limit, 'model_version': bundle.manifest['model_version']})
 
         def do_POST(self):

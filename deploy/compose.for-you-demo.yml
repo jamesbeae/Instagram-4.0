@@ -1,0 +1,83 @@
+name: instagram-for-you-demo
+
+# Separate, loopback-only stack. No production data or tunnel is used.
+x-web: &web
+  build:
+    context: ..
+    dockerfile: deploy/Render.Dockerfile
+  image: instagram-for-you-web:local
+
+x-db-url: &db-url postgresql://demo:${DEMO_DB_PASSWORD:?Set demo credentials}@db:5432/for_you_demo
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: for_you_demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d for_you_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  prepare:
+    <<: *web
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: *db-url
+      DEMO_LOGIN_PASSWORD: ${DEMO_LOGIN_PASSWORD:?Set demo credentials}
+    command: ["sh", "-ec", "npm run db:migrate && node scripts/for-you-demo.cjs"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ranker:
+    build:
+      context: ..
+      dockerfile: deploy/Recommendation.Dockerfile
+    environment:
+      DATABASE_URL: *db-url
+      RECOMMENDATION_SERVICE_TOKEN: ${DEMO_RANK_TOKEN:?Set demo credentials}
+      RECOMMENDATION_ALS_DIR: /var/lib/for-you/checkpoint
+    volumes:
+      - als:/var/lib/for-you
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:10000/health', {
+            headers: {Authorization: 'Bearer ' + process.env.RECOMMENDATION_SERVICE_TOKEN}
+          }).then(r => r.json()).then(x => process.exit(x.als_ready && x.als_weight === 0.2 ? 0 : 1))
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  web:
+    <<: *web
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: *db-url
+      ACCESS_TOKEN_CODE: ${DEMO_ACCESS_SECRET:?Set demo credentials}
+      REFRESH_TOKEN_CODE: ${DEMO_REFRESH_SECRET:?Set demo credentials}
+      RECOMMENDATION_SERVICE_URL: http://ranker:10000
+      RECOMMENDATION_SERVICE_TOKEN: ${DEMO_RANK_TOKEN}
+      RENDER_EXTERNAL_URL: http://127.0.0.1:8081
+      PORT: 8000
+    ports:
+      - "127.0.0.1:8081:8000"
+    depends_on:
+      ranker:
+        condition: service_healthy
+
+volumes:
+  data:
+  als:
