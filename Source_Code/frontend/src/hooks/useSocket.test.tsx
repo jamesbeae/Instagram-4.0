@@ -106,3 +106,45 @@ it("keeps the session when the refresh fails for a network reason", async () => 
     await Promise.resolve();
     expect(store.getState().authSlice.accessToken).toBe("token-1");
 });
+
+it("refreshes again and reconnects when the network returns after a failed refresh", async () => {
+    const store = setup();
+    refresh.mockRejectedValueOnce(new Error("Network Error")).mockImplementationOnce(async () => {
+        store.dispatch(authActions.storeNewAccessToken("token-2"));
+        return "token-2";
+    });
+    await act(async () => {
+        handlers.get("disconnect")!("io server disconnect");
+    });
+    expect(fakeSocket.connect).toHaveBeenCalledTimes(1);
+    act(() => {
+        window.dispatchEvent(new Event("online"));
+        window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(fakeSocket.auth).toEqual({ token: "token-2" }));
+    expect(fakeSocket.connect).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it("retries a temporary refresh failure even without an online event", async () => {
+    vi.useFakeTimers();
+    try {
+        setup();
+        refresh.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce("token-1");
+        await act(async () => {
+            handlers.get("disconnect")!("io server disconnect");
+        });
+        expect(refresh).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1000);
+        });
+        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(fakeSocket.connect).toHaveBeenCalledTimes(2);
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(30000);
+        });
+        expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+        vi.useRealTimers();
+    }
+});

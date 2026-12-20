@@ -6,9 +6,6 @@ import useRefreshToken from './useRefreshToken';
 import { authActions } from '../lib/redux/authSlice';
 import { socket } from '../socket/socket';
 
-// The server closes a socket when its access token expires and refuses a handshake with an expired
-// token. Socket.IO does not reconnect after either, so the hook refreshes the access token: the new
-// token reruns this effect, which connects again. One refresh per token avoids a refresh loop.
 export const useSocket = (userId?: string) => {
     const token = useAppSelector(s => s.authSlice.accessToken);
     const dispatch = useAppDispatch();
@@ -18,33 +15,62 @@ export const useSocket = (userId?: string) => {
             socket.disconnect();
             return;
         }
-        let refreshed = false;
+
         let active = true;
+        let refreshStarted = false;
+        let waitingToRetry = false;
+        let retryDelay = 1000;
+        let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
         const reconnect = () => {
-            if (refreshed) return;
-            refreshed = true;
+            if (refreshStarted) return;
+            refreshStarted = true;
             refresh().then(next => {
-                // Same token string: the effect does not rerun, so connect here.
+                // A new token reruns the effect. An unchanged token needs an explicit connect.
                 if (active && next === token) socket.connect();
             }).catch(error => {
-                // The session ended (logged out elsewhere, account disabled). A network error keeps the session.
-                if (active && isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0))
+                if (!active) return;
+                const status = isAxiosError(error) ? error.response?.status : undefined;
+                if (status === 401 || status === 403) {
                     dispatch(authActions.loggedOut());
+                } else if (status === undefined || status >= 500) {
+                    waitingToRetry = true;
+                    // Some connection failures do not trigger an offline/online event.
+                    if (navigator.onLine) {
+                        retryTimer = setTimeout(() => {
+                            retryTimer = undefined;
+                            if (navigator.onLine) retryRefresh();
+                        }, retryDelay);
+                        retryDelay = Math.min(retryDelay * 2, 30000);
+                    }
+                }
             });
+        };
+        const retryRefresh = () => {
+            if (!waitingToRetry) return;
+            clearTimeout(retryTimer);
+            retryTimer = undefined;
+            waitingToRetry = false;
+            refreshStarted = false;
+            reconnect();
         };
         const onDisconnect = (reason: Socket.DisconnectReason) => {
             if (reason === 'io server disconnect') reconnect();
         };
         const onConnectError = () => {
-            // An active socket retries by itself. An inactive one was refused by the server.
+            // Socket.IO retries transport failures. A refused handshake needs a fresh token.
             if (!socket.active) reconnect();
         };
+
         socket.auth = { token };
         socket.on('disconnect', onDisconnect);
         socket.on('connect_error', onConnectError);
+        window.addEventListener('online', retryRefresh);
         socket.connect();
         return () => {
             active = false;
+            clearTimeout(retryTimer);
+            window.removeEventListener('online', retryRefresh);
             socket.off('disconnect', onDisconnect);
             socket.off('connect_error', onConnectError);
             socket.disconnect();
