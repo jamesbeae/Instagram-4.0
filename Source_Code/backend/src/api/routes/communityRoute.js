@@ -1,6 +1,6 @@
 // Relation lists, short content feeds, reports, statistics and administration routes.
 const { Router } = require('express');
-const { verifyJWT, optionalJWT, requireRole } = require('../middlewares/verifyJWT');
+const { verifyJWT, verifyMember, optionalJWT, requireRole } = require('../middlewares/verifyJWT');
 const relationship = require('../controllers/relationshipController');
 const feed = require('../controllers/feedController');
 const report = require('../controllers/reportController');
@@ -12,21 +12,21 @@ const user = require('../controllers/userController');
 const r = Router();
 const admin = [verifyJWT, requireRole('admin')];
 
-r.get('/groups', verifyJWT, relationship.list);
-r.get('/groups/eligible-members', verifyJWT, relationship.eligibleMembers);
-r.post('/groups', verifyJWT, relationship.create);
-r.put('/groups/:id', verifyJWT, relationship.save);
-r.patch('/groups/:id', verifyJWT, relationship.rename);
-r.post('/groups/:id/members', verifyJWT, relationship.addMember);
-r.delete('/groups/:id/members/:userId', verifyJWT, relationship.removeMember);
-r.delete('/groups/:id', verifyJWT, relationship.remove);
+r.get('/groups', verifyMember, relationship.list);
+r.get('/groups/eligible-members', verifyMember, relationship.eligibleMembers);
+r.post('/groups', verifyMember, relationship.create);
+r.put('/groups/:id', verifyMember, relationship.save);
+r.patch('/groups/:id', verifyMember, relationship.rename);
+r.post('/groups/:id/members', verifyMember, relationship.addMember);
+r.delete('/groups/:id/members/:userId', verifyMember, relationship.removeMember);
+r.delete('/groups/:id', verifyMember, relationship.remove);
 
 r.get('/post/stories', optionalJWT, feed.getStories);
 r.get('/post/explore', optionalJWT, feed.getExplore);
 r.get('/post/reels', optionalJWT, feed.getReels);
 
-r.post('/reports', verifyJWT, report.createReport);
-r.get('/creator/analytics', verifyJWT, requireRole('creator', 'admin'), statistics.creatorAnalytics);
+r.post('/reports', verifyMember, report.createReport);
+r.get('/creator/analytics', verifyJWT, requireRole('creator'), statistics.creatorAnalytics);
 
 r.get('/admin/reports', ...admin, report.listReports);
 r.patch('/admin/reports/:id', ...admin, report.resolveReport);

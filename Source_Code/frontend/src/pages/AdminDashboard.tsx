@@ -1,8 +1,8 @@
 import SystemGlyph from "../components/UI/Icons/SystemGlyph";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { isAxiosError, type AxiosInstance } from "axios";
-import { faArrowLeft, faArrowRightFromBracket, faChartColumn, faFlag, faImages, faListCheck, faShieldHalved, faUsers } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightFromBracket, faChartColumn, faFlag, faImages, faListCheck, faShieldHalved, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { useConfirmDiscard, useUnsavedChanges } from "../components/UnsavedChanges";
 import Avatar from "../components/UI/Avatar/Avatar";
 import Button from "../components/UI/Button/Button";
@@ -106,7 +106,7 @@ function errorMessage(error: unknown, fallback: string) {
     return isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || fallback : fallback;
 }
 
-function ReportDetails({ report, onViewContent, children }: { report: Report; onViewContent: (id: string) => void; children: ReactNode }) {
+function ReportDetails({ report, onViewContent, onViewAccount, children }: { report: Report; onViewContent: (id: string) => void; onViewAccount: (id: string) => void; children: ReactNode }) {
     const excerpt = report.post?.content?.trim();
     return <section className="admin-report-detail" aria-label="Report details">
         <h3>Report details</h3>
@@ -119,7 +119,7 @@ function ReportDetails({ report, onViewContent, children }: { report: Report; on
         </dl>
         <div className="admin-row-actions">
             {report.postId && <Button className="admin-button" onClick={() => onViewContent(report.postId!)}>View content</Button>}
-            {report.targetUserId && <Link className="admin-button" to={`/profile/${report.targetUserId}`}>View account</Link>}
+            {report.targetUserId && <Button className="admin-button" onClick={() => onViewAccount(report.targetUserId!)}>View account</Button>}
         </div>
         {report.status !== PENDING_REPORT && <div className="admin-report-result">
             <span className="admin-chip" data-state="resolved">{showAction(report.resolution?.actionTaken ?? report.status)}</span>
@@ -157,6 +157,7 @@ export default function AdminDashboard() {
     const [contentFilters, setContentFilters] = useState(defaultContent);
     const [reportFilter, setReportFilter] = useState("open");
     const [accountQuery, setAccountQuery] = useState("");
+    const [reportedAccountId, setReportedAccountId] = useState("");
     const [notes, setNotes] = useState<Record<string, string>>({});
     const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
     const [selectedReportId, setSelectedReportId] = useState("");
@@ -172,7 +173,8 @@ export default function AdminDashboard() {
     const stats = useAdminQuery<Stats>(http, "/admin/stats", section === "overview", revision, statsParams);
     const reports = useAdminQuery<{ reports: Report[] }>(http, "/admin/reports", section === "reports", revision);
     const content = useAdminQuery<{ postsList: AdminPost[]; pagination: { page: number; totalPages: number; total: number } }>(http, "/admin/content", section === "content", revision, contentFilters);
-    const accounts = useAdminQuery<{ users: Account[] }>(http, "/admin/users", section === "accounts", revision);
+    const accountParams = useMemo(() => reportedAccountId ? { id: reportedAccountId } : undefined, [reportedAccountId]);
+    const accounts = useAdminQuery<{ users: Account[] }>(http, "/admin/users", section === "accounts", revision, accountParams);
     const activity = useAdminQuery<{ actions: Activity[] }>(http, "/admin/actions", section === "activity", revision);
     const requests = { overview: stats, reports, content, accounts, activity };
     const current = requests[section];
@@ -217,6 +219,15 @@ export default function AdminDashboard() {
         setContentFilters(next);
         setFeedback(undefined);
         setSection("content");
+    }
+
+    // The reported account opens in Account management: administrators stay in the admin area (report 2.1).
+    function viewReportedAccount(id: string) {
+        setAccountQuery("");
+        setReportedAccountId(id);
+        setSelectedAccountId(id);
+        setFeedback(undefined);
+        setSection("accounts");
     }
 
     function clearDecision(id: string) {
@@ -265,7 +276,9 @@ export default function AdminDashboard() {
     const selectedReport = visibleReports.find(item => item.id === selectedReportId) ?? visibleReports[0];
     const verdict = verdicts[selectedReport?.id] ?? emptyVerdict;
     const visibleAccounts = accounts.data?.users.filter(item => `${item.username} ${item.fullName} ${item.email ?? ""}`.toLowerCase().includes(accountQuery.trim().toLowerCase())) ?? [];
-    const selectedAccount = visibleAccounts.find(item => item._id === selectedAccountId) ?? visibleAccounts[0];
+    const selectedAccount = reportedAccountId
+        ? visibleAccounts.find(item => item._id === reportedAccountId)
+        : visibleAccounts.find(item => item._id === selectedAccountId) ?? visibleAccounts[0];
     const accountDraft = selectedAccount && (accountDrafts[selectedAccount._id] ?? storedAccount(selectedAccount));
     const pagination = content.data?.pagination;
     // 3.6.15: the list on the left selects the item whose details and decision are shown on the right.
@@ -284,7 +297,6 @@ export default function AdminDashboard() {
                     </Button>)}
                 </nav>
                 <div className="admin-sidebar-footer">
-                    <Link to="/" className="admin-nav-item"><SystemGlyph icon={faArrowLeft} aria-hidden="true" />Back to app</Link>
                     <Button className="admin-nav-item" onClick={() => confirmDiscard(() => void signOut())}>
                         <SystemGlyph icon={faArrowRightFromBracket} aria-hidden="true" />Log out
                     </Button>
@@ -294,10 +306,10 @@ export default function AdminDashboard() {
             <main ref={mainRef} className="admin-main">
                 <header className="admin-header">
                     <h1>{currentTitle}</h1>
-                    <Link to="/settings" className="admin-identity" aria-label="Account settings">
+                    <div className="admin-identity">
                         <Avatar className="h-9 w-9 shrink-0" avatarUrl={user?.avatar} username={user?.username} />
                         <span><strong>{user?.username || "Admin"}</strong><small>Administrator</small></span>
-                    </Link>
+                    </div>
                 </header>
                 {feedback && <p className="admin-feedback" role={feedback.error ? "alert" : "status"} data-error={Boolean(feedback.error)}>{feedback.text}</p>}
                 {current.error && <p className="admin-feedback" role="alert" data-error="true">{current.error} <Button className="admin-button" onClick={() => setRevision(value => value + 1)}>Retry</Button></p>}
@@ -330,7 +342,7 @@ export default function AdminDashboard() {
                             </tr>)}</tbody>
                         </table>
                         <ReportDetails key={selectedReport.id} report={selectedReport}
-                            onViewContent={viewReportedContent}>
+                            onViewContent={viewReportedContent} onViewAccount={viewReportedAccount}>
                             {selectedReport.status === PENDING_REPORT && <form className="admin-report-form" onSubmit={event => { event.preventDefault(); saveResolution(selectedReport); }}>
                                 <SelectField label="Conclusion" value={verdict.conclusion} disabled={busy === selectedReport.id}
                                     options={[{ value: "", label: "Choose a conclusion", disabled: true }, { value: "violation", label: "Violation" }, { value: "none", label: "No violation" }]}
@@ -410,9 +422,10 @@ export default function AdminDashboard() {
 
                 {section === "accounts" && <Card as="section" className="admin-panel">
                     <div className="admin-section-heading"><h2>Account management</h2>
-                        <Input className="admin-input" type="search" placeholder="Email or username" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />
+                        {reportedAccountId ? <Button className="admin-button" onClick={() => setReportedAccountId("")}>Show all accounts</Button>
+                            : <Input className="admin-input" type="search" placeholder="Email or username" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />}
                     </div>
-                    {selectedAccount && <div className="admin-report-review">
+                    {selectedAccount && accountDraft && <div className="admin-report-review">
                         <table className="admin-report-list">
                             <thead><tr><th scope="col">Account</th><th scope="col">Status</th></tr></thead>
                             <tbody>{visibleAccounts.map(account => <tr key={account._id} data-selected={account._id === selectedAccount._id}>
@@ -424,10 +437,10 @@ export default function AdminDashboard() {
                         </table>
                         <section className="admin-report-detail" aria-label="Selected account">
                             <h3>Selected account</h3>
-                            <Link className="admin-identity" to={`/profile/${selectedAccount._id}`}>
+                            <div className="admin-identity">
                                 <Avatar className="h-10 w-10 shrink-0" avatarUrl={selectedAccount.avatar} username={selectedAccount.username} />
                                 <span><strong>{selectedAccount.fullName || selectedAccount.username}</strong><small>{selectedAccount.email || `@${selectedAccount.username}`}</small></span>
-                            </Link>
+                            </div>
                             {selectedAccount._id === user?._id ? <p className="admin-id">Your account · Admin</p>
                                 : <form className="admin-report-form" onSubmit={event => { event.preventDefault(); saveAccount(selectedAccount); }}>
                                     <SelectField label="Role" value={accountDraft.role} options={roleOptions} disabled={Boolean(busy)}
@@ -443,7 +456,7 @@ export default function AdminDashboard() {
                                 </form>}
                         </section>
                     </div>}
-                    {!current.pending && !current.error && !visibleAccounts.length && <p className="admin-empty">No matching accounts.</p>}
+                    {!current.pending && !current.error && !selectedAccount && <p className="admin-empty">{reportedAccountId ? "Reported account not found." : "No matching accounts."}</p>}
                 </Card>}
 
                 {section === "activity" && <Card as="section" className="admin-panel">

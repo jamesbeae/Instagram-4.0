@@ -3,7 +3,7 @@ const {
     createLikePost,
     deleteLikePost,
 } = require("../controllers/likeController");
-const { verifyJWT } = require("../middlewares/verifyJWT");
+const { verifyMember } = require("../middlewares/verifyJWT");
 const { validateReqBody } = require("../middlewares/validateReqBody");
 const { likeValidation } = require("../validations/likeValidation");
 
@@ -12,7 +12,7 @@ const router = express.Router();
 // Create Like:
 router.post(
     "/create-like-post",
-    verifyJWT,
+    verifyMember,
     validateReqBody(likeValidation),
     createLikePost
 );
@@ -20,7 +20,7 @@ router.post(
 // Delete Like:
 router.delete(
     "/delete-like-post",
-    verifyJWT,
+    verifyMember,
     validateReqBody(likeValidation),
     deleteLikePost
 );
