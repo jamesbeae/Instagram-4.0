@@ -62,19 +62,3 @@ exports.findInteractivePost = async (postId, currentUserId) => {
         throw error(400, 'Stories cannot be liked, saved or commented on');
     return post;
 };
-
-// Compatibility for callers written before the services were split out.
-const moved = {
-    record: ['behaviorService', 'record'], notify: ['notificationService', 'notify'], emitNotification: ['notificationService', 'emit'],
-    notifyMessage: ['notificationService', 'notifyMessage'], notifications: ['notificationService', 'getAllNotifications'],
-    setNotificationRead: ['notificationService', 'setRead'], markAllNotificationsRead: ['notificationService', 'markAllRead'],
-    dismissNotification: ['notificationService', 'dismiss'], like: ['likeService', 'createLikePost'], unlike: ['likeService', 'deleteLikePost'],
-    comment: ['commentService', 'comment'],
-    comments: ['commentService', 'getComments'], updateComment: ['commentService', 'updateComment'], deleteComment: ['commentService', 'deleteComment'],
-    save: ['saveService', 'save'], canMessage: ['messageService', 'canMessage'], findMessageRecipient: ['messageService', 'findMessageRecipient'],
-    findConversationId: ['messageService', 'findConversationId'], messageInbox: ['messageService', 'messageInbox'],
-    markMessagesRead: ['messageService', 'markMessagesRead'], createMessage: ['messageService', 'createMessage'],
-    messageJSON: ['messageService', 'messageJSON'], getMessages: ['messageService', 'getMessages'], suggestedUsers: ['suggestionService', 'suggestedUsers'],
-};
-for (const [name, [service, member]] of Object.entries(moved))
-    Object.defineProperty(exports, name, { enumerable: true, get: () => require('./' + service)[member] });
