@@ -44,7 +44,7 @@ $secret = Read-Host 'RECOMMENDATION_SERVICE_TOKEN' -AsSecureString
 $token = [pscredential]::new('ranker', $secret).GetNetworkCredential().Password
 try {
     Invoke-RestMethod -Uri "$url/health" -Headers @{ Authorization = "Bearer $token" } |
-        Select-Object status, als_ready, model_version
+        Select-Object status, als_ready, model_version, als_weight, embedding_weight
 } finally {
     Remove-Variable token, secret
 }
@@ -86,7 +86,28 @@ Get-Content -Raw -LiteralPath .recommendation-live\likes.json |
         fit --als-dir /fit-output/checkpoint --threads 1
 ```
 
-Nếu checkpoint đã tồn tại, dùng lại nó. Sau khi fit, gọi lại `/health` qua ngrok và kiểm tra `als_ready` thành `true`. File `likes.json` chỉ cần cho bước fit.
+### Xác nhận Docker đã nạp ALS
+
+Lần đầu, ranker tự nạp checkpoint khi kiểm tra `/health`. Chạy lệnh sau từ thư mục gốc repo để đọc cấu hình đang phục vụ. Token được đọc trong container và không xuất ra màn hình.
+
+```powershell
+@'
+(async () => {
+  const r = await fetch('http://127.0.0.1:10000/health', {
+    headers: { Authorization: 'Bearer ' + process.env.RECOMMENDATION_SERVICE_TOKEN },
+    signal: AbortSignal.timeout(5000)
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const { status, als_ready, embedding_weight, als_weight, model_version, anchor_ids } = await r.json();
+  console.log({ status, als_ready, embedding_weight, als_weight, model_version, anchors: anchor_ids?.length });
+  if (!als_ready || embedding_weight !== 0.8 || als_weight !== 0.2) process.exitCode = 1;
+})().catch(e => { console.error(e.message); process.exitCode = 1; });
+'@ | docker compose --env-file .env.recommendation-live -f deploy/compose.recommendation.yml exec -T ranker node
+```
+
+Khi `als_ready` là `true`, trọng số E5 là 0,80 và ALS là 0,20. Kiểm tra thêm qua ngrok ở bước 2. Với bài chưa có đủ tín hiệu cộng tác, `recommendation.alsAvailable` có thể là `false` dù mô hình đã nạp. Tài khoản có lịch sử LIKE dưới ba bài khác nhau còn quyền xem sẽ dùng bảng tin công khai mới nhất.
+
+Docker đọc `als.npz`, `id_maps.npz` và `anchors.npy` từ `.recommendation-live/als/checkpoint` theo cấu hình mặc định. Thư mục này được giữ trên máy qua các lần khởi động. Dữ liệu thích mới được gửi kèm yêu cầu xếp hạng. Việc huấn luyện lại toàn bộ ma trận cần chạy riêng. Khi muốn cập nhật, fit vào thư mục mới, giữ bản cũ để có thể khôi phục, đổi thư mục mới thành `checkpoint` sau khi fit thành công rồi khởi động lại riêng `ranker`. Kiểm tra lại `model_version` và trọng số. Giữ bản sao SQL, tệp `likes.json` và checkpoint ngoài Git.
 
 ## 4. Kiểm tra trên web và thử bảng tin dự phòng
 
