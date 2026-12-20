@@ -6,7 +6,14 @@ const s = require('./socialService');
 const { ROLES, roleName, roleFromName } = require('../helpers/roleHelper');
 const { USER_STATUS } = require('../helpers/statusHelper');
 
-exports.listUsers = async () => ({ users: (await userDAO.listForAdmin()).map(u => ({ ...s.safeUser(u), email: u.email, disabled: u.disabled, role: roleName(u.role) })) });
+const accountJSON = user => ({ ...s.safeUser(user), email: user.email, disabled: user.disabled, role: roleName(user.role) });
+
+exports.listUsers = async (targetId) => {
+    if (targetId === undefined) return { users: (await userDAO.listForAdmin()).map(accountJSON) };
+    const user = await userDAO.findById(s.id(targetId));
+    if (!user) throw s.error(404, "Reported account not found.");
+    return { users: [accountJSON(user)] };
+};
 exports.listActions = async () => ({ actions: await auditDAO.latest() });
 
 exports.updateUser = async (adminId, userId, data) => {

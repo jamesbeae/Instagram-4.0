@@ -157,6 +157,7 @@ export default function AdminDashboard() {
     const [contentFilters, setContentFilters] = useState(defaultContent);
     const [reportFilter, setReportFilter] = useState("open");
     const [accountQuery, setAccountQuery] = useState("");
+    const [reportedAccountId, setReportedAccountId] = useState("");
     const [notes, setNotes] = useState<Record<string, string>>({});
     const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
     const [selectedReportId, setSelectedReportId] = useState("");
@@ -172,7 +173,8 @@ export default function AdminDashboard() {
     const stats = useAdminQuery<Stats>(http, "/admin/stats", section === "overview", revision, statsParams);
     const reports = useAdminQuery<{ reports: Report[] }>(http, "/admin/reports", section === "reports", revision);
     const content = useAdminQuery<{ postsList: AdminPost[]; pagination: { page: number; totalPages: number; total: number } }>(http, "/admin/content", section === "content", revision, contentFilters);
-    const accounts = useAdminQuery<{ users: Account[] }>(http, "/admin/users", section === "accounts", revision);
+    const accountParams = useMemo(() => reportedAccountId ? { id: reportedAccountId } : undefined, [reportedAccountId]);
+    const accounts = useAdminQuery<{ users: Account[] }>(http, "/admin/users", section === "accounts", revision, accountParams);
     const activity = useAdminQuery<{ actions: Activity[] }>(http, "/admin/actions", section === "activity", revision);
     const requests = { overview: stats, reports, content, accounts, activity };
     const current = requests[section];
@@ -222,6 +224,7 @@ export default function AdminDashboard() {
     // The reported account opens in Account management: administrators stay in the admin area (report 2.1).
     function viewReportedAccount(id: string) {
         setAccountQuery("");
+        setReportedAccountId(id);
         setSelectedAccountId(id);
         setFeedback(undefined);
         setSection("accounts");
@@ -273,7 +276,9 @@ export default function AdminDashboard() {
     const selectedReport = visibleReports.find(item => item.id === selectedReportId) ?? visibleReports[0];
     const verdict = verdicts[selectedReport?.id] ?? emptyVerdict;
     const visibleAccounts = accounts.data?.users.filter(item => `${item.username} ${item.fullName} ${item.email ?? ""}`.toLowerCase().includes(accountQuery.trim().toLowerCase())) ?? [];
-    const selectedAccount = visibleAccounts.find(item => item._id === selectedAccountId) ?? visibleAccounts[0];
+    const selectedAccount = reportedAccountId
+        ? visibleAccounts.find(item => item._id === reportedAccountId)
+        : visibleAccounts.find(item => item._id === selectedAccountId) ?? visibleAccounts[0];
     const accountDraft = selectedAccount && (accountDrafts[selectedAccount._id] ?? storedAccount(selectedAccount));
     const pagination = content.data?.pagination;
     // 3.6.15: the list on the left selects the item whose details and decision are shown on the right.
@@ -417,7 +422,8 @@ export default function AdminDashboard() {
 
                 {section === "accounts" && <Card as="section" className="admin-panel">
                     <div className="admin-section-heading"><h2>Account management</h2>
-                        <Input className="admin-input" type="search" placeholder="Email or username" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />
+                        {reportedAccountId ? <Button className="admin-button" onClick={() => setReportedAccountId("")}>Show all accounts</Button>
+                            : <Input className="admin-input" type="search" placeholder="Email or username" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />}
                     </div>
                     {selectedAccount && <div className="admin-report-review">
                         <table className="admin-report-list">
@@ -450,7 +456,7 @@ export default function AdminDashboard() {
                                 </form>}
                         </section>
                     </div>}
-                    {!current.pending && !current.error && !visibleAccounts.length && <p className="admin-empty">No matching accounts.</p>}
+                    {!current.pending && !current.error && !selectedAccount && <p className="admin-empty">{reportedAccountId ? "Reported account not found." : "No matching accounts."}</p>}
                 </Card>}
 
                 {section === "activity" && <Card as="section" className="admin-panel">

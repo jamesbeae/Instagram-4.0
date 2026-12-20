@@ -804,6 +804,11 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true }, a)).status, 400);
             assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { reason: 'Nothing to change' }, a)).status, 400);
             assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true, reason: 'Repeated spam accounts' }, a)).status, 200);
+            const reportedAccount = await request('GET', '/admin/users?id=' + disabledTarget._id, null, a);
+            assert.equal(reportedAccount.status, 200);
+            assert.deepEqual(reportedAccount.data.users.map(user => [user._id, user.disabled]), [[disabledTarget._id, true]]);
+            assert.equal((await request('GET', '/admin/users?id=' + randomUUID(), null, a)).status, 404);
+            assert.equal((await request('GET', '/admin/users?id=invalid', null, a)).status, 400);
             const accountAction = (await request('GET', '/admin/actions', null, a)).data.actions.find(action => action.action === 'UPDATE_USER' && action.targetUserId === disabledTarget._id);
             assert.deepEqual(accountAction.details, { disabled: true, reason: 'Repeated spam accounts' });
             // 3.5.2.14: the log keeps the reason and the access before and after the change.
