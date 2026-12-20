@@ -22,13 +22,9 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const confirmDiscard = useConfirmDiscard();
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
-    const feedPosts = useAppSelector(state => state.postsListSlice);
+    const posts = useAppSelector(state => state.postsListSlice);
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [mode, setMode] = useState<FeedMode>("recommended");
-    // A newly created post may also be inserted into the shared Redux list.
-    const posts = mode === "recommended" && userId
-        ? feedPosts.filter(post => post.userId?._id !== userId)
-        : feedPosts;
     useEventSource(mode === "recommended" ? "FOR_YOU" : "FOLLOWING");
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);

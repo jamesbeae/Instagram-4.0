@@ -58,7 +58,7 @@ it('SYS-FEED-005 retains Latest pagination after fallback', async () => {
     expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 2, limit: 10 } }));
 });
 
-it('keeps the viewer?s own posts out of For you', async () => {
+it('shows own posts in the order returned by For you', async () => {
     http.get.mockResolvedValueOnce({ data: {
         postsList: [
             { _id: 'mine', caption: 'My post', userId: { _id: 'member-id' } },
@@ -68,5 +68,5 @@ it('keeps the viewer?s own posts out of For you', async () => {
     } });
     mount();
     expect(await screen.findByText('Liked post')).toBeVisible();
-    expect(screen.queryByText('My post')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('article').map(post => post.textContent)).toEqual(['My post', 'Liked post']);
 });

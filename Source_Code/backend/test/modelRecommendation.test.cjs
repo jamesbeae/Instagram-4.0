@@ -134,12 +134,23 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         const publicFeed = await request('/post/public-feed?limit=50');
         assert.equal(publicFeed.status, 200);
         const publicPosts = (await publicFeed.json()).postsList;
-        assert(publicPosts.length > 0 && publicPosts.every(p => p.visibility === 'public' && p._id !== own));
+        assert(publicPosts.some(p => p._id === own));
+        assert(publicPosts.every(p => p.visibility === 'public'));
         const cold = await get();
         assert.equal(cold.algorithm, 'newest-public');
-        assert.equal(cold.postsList[0]._id, fresh);
+        assert(cold.postsList.some(post => post._id === fresh));
         assert.equal(cold.postsList.length, 10);
-        assert(!cold.postsList.some(post => post._id === restricted || post._id === own));
+        assert(!cold.postsList.some(post => post._id === restricted));
+        assert(cold.postsList.some(post => post._id === own));
+        // An active like alone should move the newest post behind all other pages.
+        await like(viewer, fresh);
+        const coldLiked = await get();
+        assert(!coldLiked.postsList.some(p => p._id === fresh));
+        const lastCold = await get(coldLiked.pagination.totalPages, coldLiked.pagination.feedId);
+        assert.equal(lastCold.postsList.at(-1)._id, fresh);
+        const publicLiked = await (await request('/post/public-feed?limit=50')).json();
+        assert.equal(publicLiked.postsList.at(-1)._id, fresh);
+        await client.query('DELETE FROM content_likes WHERE user_id=$1 AND content_id=$2', [viewer, fresh]);
         const likeAsViewer = async postId => {
             const response = await request('/like/create-like-post', viewer, 'POST', { postId });
             assert.equal(response.status, 201, await response.clone().text());
@@ -166,12 +177,20 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             assert.equal(first.postsList.length, 10);
             const second = await get(2, first.pagination.feedId);
             assert.equal(second.postsList.length, 10);
-            const third = await get(3, first.pagination.feedId);
-            const all = [...first.postsList, ...second.postsList, ...third.postsList];
+            const all = [...first.postsList, ...second.postsList];
+            for (let i = 3; i <= first.pagination.totalPages; i++) {
+                all.push(...(await get(i, first.pagination.feedId)).postsList);
+            }
+            assert.equal(all.length, first.pagination.total);
             assert.equal(new Set(all.map(post => post._id)).size, all.length);
             assert.equal(all.some(post => post._id === restricted), canViewGroup);
-            assert(!all.some(post => post._id === own));
-            assert(history.every(id => all.some(post => post._id === id)));
+            assert(Number.isFinite(all.find(post => post._id === own)?.recommendation?.score));
+            const liked = canViewGroup ? [...history, restricted] : history;
+            assert.deepEqual(new Set(all.slice(-liked.length).map(p => p._id)), new Set(liked));
+            for (const group of [all.slice(0, -liked.length), all.slice(-liked.length)]) {
+                const scores = group.map(post => post.recommendation.score);
+                assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
+            }
             return { first, second, all };
         }
         assert.equal(model.als_weight, 0.20);
@@ -247,6 +266,19 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             assert.match(loaded.model_version, /-uuid-/);
             assert.equal((await get()).algorithm, loaded.model_version);
         }
+        // Undoing a like restores its normal place even though the LIKE event remains.
+        await likeAsViewer(fresh);
+        const withLike = await (await request('/post/recommended?limit=50')).json();
+        assert(withLike.postsList.slice(-5).some(p => p._id === fresh));
+        assert.equal((await request('/like/delete-like-post', viewer, 'DELETE', { postId: fresh })).status, 200);
+        const withoutLike = await (await request('/post/recommended?limit=50')).json();
+        assert(withoutLike.postsList.slice(0, -4).some(p => p._id === fresh));
+
+        const photo = await post('', 0);
+        await client.query('UPDATE content SET author_id=$1 WHERE content_id=$2', [viewer, photo]);
+        const withPhoto = await (await request('/post/recommended?limit=50')).json();
+        assert(withPhoto.postsList.slice(0, -4).some(p => p._id === photo && !p.recommendation));
+
         // Fill the 60-candidate pool. Old liked anchors remain eligible beyond the latest 45.
         for (let i = 0; i < 65; i++) await post('Recent travel ' + i, 1);
         const full = await get();
@@ -262,7 +294,14 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         const offline = await get();
         assert.equal(offline.algorithm, 'newest-public');
         assert.equal(offline.fallback, true);
-        assert(offline.postsList.every(p => p.visibility === 'public' && p._id !== own));
+        assert(offline.postsList.every(p => p.visibility === 'public'));
+        assert(offline.postsList.some(p => p._id === photo));
+        const publicIds = [...offline.postsList.map(p => p._id)];
+        for (let i = 2; i <= offline.pagination.totalPages; i++) {
+            publicIds.push(...(await get(i, offline.pagination.feedId)).postsList.map(p => p._id));
+        }
+        assert.equal(new Set(publicIds).size, offline.pagination.total);
+        assert.deepEqual(new Set(publicIds.slice(-history.length)), new Set(history));
         assert.equal((await fetch(host + '/health')).status, 200);
     } finally {
         await Promise.all([stop(backend), stop(ranker)]);

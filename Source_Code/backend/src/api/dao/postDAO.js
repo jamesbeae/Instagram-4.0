@@ -49,9 +49,28 @@ exports.searchByContent = (q, scope, { page, limit }) => Post.findAndCountAll({
 });
 
 // Candidates and the final page use the same visibility rules at their respective query times.
-const rankingFields = ['id', 'content', 'createdAt', 'visibility'];
 const newestFirst = [['createdAt', 'DESC'], ['id', 'DESC']];
-exports.eligibleCandidates = async (where, info) => {
+// Only current likes by this viewer affect placement. Historical LIKE events still inform ranking.
+const viewerLiked = (userId, asOf) => literal(`EXISTS (
+    SELECT 1 FROM content_likes l
+    WHERE l.content_id = "Post"."content_id" AND l.user_id = ${sequelize.escape(userId)}
+    ${asOf ? 'AND l.liked_at <= ' + sequelize.escape(asOf) : ''}
+)`);
+
+exports.publicForYouPage = async (where, userId, { page, limit, asOf }) => {
+    // Order before LIMIT, then load associations for just this page and recheck visibility.
+    const { count, rows } = await Post.findAndCountAll({
+        where, attributes: ['id'], raw: true, limit, offset: (page - 1) * limit,
+        order: [[viewerLiked(userId, asOf), 'ASC'], ...newestFirst],
+    });
+    if (!rows.length) return { count, rows };
+    const posts = await exports.visibleByIds(where, rows.map(row => row.id));
+    const byId = new Map(posts.map(post => [post.id, post]));
+    return { count, rows: rows.map(row => byId.get(row.id)).filter(Boolean) };
+};
+
+exports.eligibleCandidates = async (where, info, userId) => {
+    const rankingFields = ['id', 'userId', 'content', 'createdAt', 'visibility', [viewerLiked(userId), 'viewerLiked']];
     const limit = Math.min(1000, Math.max(10, Math.trunc(Number(info.candidate_limit)) || 1000));
     const anchors = info.als_ready && Array.isArray(info.anchor_ids)
         ? [...new Set(info.anchor_ids.slice(0, 1000).filter(id =>
