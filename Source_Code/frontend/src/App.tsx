@@ -63,7 +63,9 @@ const routes: RouteObject[] = [
 const router = createBrowserRouter([{ element: <UnsavedChangesProvider />, errorElement: <NotFound />, children: routes }]);
 function App() {
     const userId = useAppSelector((state) => state.authSlice.userInfo?._id);
-    useSocket(userId);
+    const isAdmin = useAppSelector((state) => state.authSlice.userInfo?.role?.name === "admin");
+    // Report 2.1: messages and live notifications belong to users and content creators, not administrators.
+    useSocket(isAdmin ? undefined : userId);
     return (<AuthInitializer>
             <Suspense fallback={<div role="status" className="p-6 text-foreground">Loading page…</div>}>
             <RouterProvider router={router}/>

@@ -65,6 +65,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         // v is replaced when the viewer signs in again after an administrator changes their role.
         const o = owner.accessToken, ownerId = owner.userInfo._id, viewerId = viewer.userInfo._id;
         let v = viewer.accessToken;
+        // a: an administrator's session, set once the first administrators exist; adminId is its account.
+        let a, adminId;
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === viewerId), false);
         assert.equal((await request('GET', '/user/get-suggested-users', null, v)).status, 200);
         assert.equal((await request('GET', '/post/recommended', null, v)).status, 200);
@@ -749,7 +751,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 403);
             const adminSessions = await Promise.all(['bootstrap-one@example.com', 'bootstrap-two@example.com']
                 .map(email => request('POST', '/auth/admin/login', { email, password: 'Admin integration phrase 42!' })));
-            const adminToken = adminSessions.find(session => session.status === 200).data.accessToken;
+            const adminSession = adminSessions.find(session => session.status === 200).data;
+            const adminToken = adminSession.accessToken;
+            a = adminToken;
+            adminId = adminSession.userInfo._id;
             assert.equal((await request('PATCH', '/admin/users/' + viewerId, { role: 'creator', reason: 'Approved creator request' }, adminToken)).status, 200);
             // A role change ends the account's sessions; the viewer signs in again as a creator.
             assert.equal((await request('GET', '/creator/analytics', null, v)).status, 401);
@@ -790,32 +795,35 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             }
             await assert.rejects(testClient.query("UPDATE users SET role='OWNER' WHERE user_id=$1", [ownerId]), /users_role_check/);
             assert.equal((await testClient.query('SELECT role FROM users WHERE user_id=$1', [ownerId])).rows[0].role, 'ADMIN');
+            // Report 2.1: an administrator works in the admin area only, so the owner returns to content creation
+            // (other administrators stay active) and the admin calls below use an administrator's own session.
+            await testClient.query("UPDATE users SET role='CREATOR' WHERE user_id=$1", [ownerId]);
             await testClient.end();
-            assert.equal((await request('GET', '/admin/reports', null, o)).status, 200);
+            assert.equal((await request('GET', '/admin/reports', null, a)).status, 200);
             const disabledTarget = (await request('POST', '/auth/register', { email: 'disabled@example.com', fullName: 'Disabled User', username: 'disabled_user', password: 'Disabled123', confirmPassword: 'Disabled123' })).data.data;
-            assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true }, o)).status, 400);
-            assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { reason: 'Nothing to change' }, o)).status, 400);
-            assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true, reason: 'Repeated spam accounts' }, o)).status, 200);
-            const accountAction = (await request('GET', '/admin/actions', null, o)).data.actions.find(action => action.action === 'UPDATE_USER' && action.targetUserId === disabledTarget._id);
+            assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true }, a)).status, 400);
+            assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { reason: 'Nothing to change' }, a)).status, 400);
+            assert.equal((await request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: true, reason: 'Repeated spam accounts' }, a)).status, 200);
+            const accountAction = (await request('GET', '/admin/actions', null, a)).data.actions.find(action => action.action === 'UPDATE_USER' && action.targetUserId === disabledTarget._id);
             assert.deepEqual(accountAction.details, { disabled: true, reason: 'Repeated spam accounts' });
             // 3.5.2.14: the log keeps the reason and the access before and after the change.
             assert.equal(accountAction.reason, 'Repeated spam accounts');
             assert.equal(JSON.parse(accountAction.previousValue).status, 'active');
             assert.equal(JSON.parse(accountAction.newValue).status, 'locked');
-            assert.equal((await request('GET', '/admin/users', null, o)).data.users.find(user => user._id === disabledTarget._id).email, 'disabled@example.com');
+            assert.equal((await request('GET', '/admin/users', null, a)).data.users.find(user => user._id === disabledTarget._id).email, 'disabled@example.com');
             assert.equal((await request('POST', '/user/create-follow', { userId: disabledTarget._id }, v)).status, 404);
             assert.equal((await request('POST', '/user/delete-follow', { userId: disabledTarget._id }, v)).status, 404);
             assert.equal((await request('GET', '/user/get-profile?_id=' + disabledTarget._id, null, v)).status, 404);
             assert.equal((await request('GET', recipientUrl + disabledTarget._id, null, v)).status, 404);
             assert.equal((await emit({ receiverId: disabledTarget._id, contents: 'Unavailable recipient' })).status, 404);
             assert.equal((await request('GET', '/user/get-suggested-users', null, v)).data.users.some(user => user._id === disabledTarget._id), false);
-            assert.equal((await request('PATCH', '/admin/users/' + ownerId, { disabled: true, reason: 'Own access change' }, o)).status, 400);
+            assert.equal((await request('PATCH', '/admin/users/' + adminId, { disabled: true, reason: 'Own access change' }, a)).status, 400);
             const changes = await Promise.all([
-                request('PATCH', '/admin/users/' + disabledTarget._id, { role: 'creator', reason: 'Review creator access' }, o),
-                request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: false, reason: 'Restore account access' }, o),
+                request('PATCH', '/admin/users/' + disabledTarget._id, { role: 'creator', reason: 'Review creator access' }, a),
+                request('PATCH', '/admin/users/' + disabledTarget._id, { disabled: false, reason: 'Restore account access' }, a),
             ]);
             assert.deepEqual(changes.map(change => change.status), [200, 200]);
-            const audit = (await request('GET', '/admin/actions', null, o)).data.actions.filter(action =>
+            const audit = (await request('GET', '/admin/actions', null, a)).data.actions.filter(action =>
                 action.targetUserId === disabledTarget._id && ['Review creator access', 'Restore account access'].includes(action.reason));
             assert.equal(audit.length, 2);
             const first = audit.find(action => action.previousValue === JSON.stringify({ role: 'user', status: 'locked' }));
@@ -825,8 +833,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual(JSON.parse(second.newValue), { role: 'creator', status: 'active' });
             const flagged = (await request('POST', '/post/create-post', { content: 'Moderation test', mediaUrl: 'https://example.com/flagged.jpg' }, v)).data.post;
             const flag = (await request('POST', '/reports', { postId: flagged._id, reason: 'NHAY_CAM' }, o)).data.report;
-            assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, o)).status, 200);
-            const reportAction = (await request('GET', '/admin/actions', null, o)).data.actions.find(action => action.action === 'RESOLVE_REPORT' && action.reportId === flag.id);
+            assert.equal((await request('PATCH', '/admin/reports/' + flag.id, { action: 'hide-post', resolution: 'Reviewed and hid the reported post.' }, a)).status, 200);
+            const reportAction = (await request('GET', '/admin/actions', null, a)).data.actions.find(action => action.action === 'RESOLVE_REPORT' && action.reportId === flag.id);
             assert.deepEqual([reportAction.contentId, reportAction.previousValue, reportAction.newValue, reportAction.reason], [flagged._id, 'active', 'restricted', 'Reviewed and hid the reported post.']);
             // 3.5.3: the audit log is append-only; only ON DELETE SET NULL of a link may change a row.
             const auditClient = new Client({ connectionString: source.href });
@@ -855,17 +863,17 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         await t.test('profile updates retain roles and admin audit endpoints enforce permissions', async () => {
             assert.equal((await request('GET', '/admin/stats', null, v)).status, 403);
             assert.equal((await request('GET', '/admin/actions', null, v)).status, 403);
-            const stats = await request('GET', '/admin/stats', null, o);
+            const stats = await request('GET', '/admin/stats', null, a);
             assert.equal(stats.status, 200);
             assert.equal(Object.hasOwn(stats.data, 'messages'), false);
-            const actions = await request('GET', '/admin/actions', null, o);
+            const actions = await request('GET', '/admin/actions', null, a);
             assert.equal(actions.status, 200);
             assert(actions.data.actions.some(action => action.action === 'UPDATE_USER'));
             assert(actions.data.actions.some(action => action.action === 'RESOLVE_REPORT'));
             for (const endpoint of ['/user/me', '/user/profile']) {
                 const update = await request('PATCH', endpoint, { fullName: 'Owner QA' }, o);
                 assert.equal(update.status, 200);
-                assert.equal(update.data.userInfo.role.name, 'admin');
+                assert.equal(update.data.userInfo.role.name, 'creator');
             }
             assert.equal((await request('PATCH', '/user/me', { email: 'VIEWER@example.com' }, o)).status, 409);
             assert.equal((await request('PATCH', '/user/me', { username: 'VIEWER' }, o)).status, 409);
@@ -904,8 +912,8 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert(rank(shared.id) >= 0 && rank(unrelated.id) >= 0);
             assert(rank(shared.id) < rank(unrelated.id), 'the account with a shared liked post ranks first');
             assert(suggestions.find(user => user._id === shared.id).score > 0);
-            // 2.1.1: the owner account is an administrator by now and is not suggested.
-            assert.equal(rank(ownerId), -1);
+            // 2.1.1: administrator accounts are not suggested.
+            assert.equal(rank(adminId), -1);
             await request('DELETE', '/post/' + topic._id, null, o);
         });
 
@@ -970,11 +978,30 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
         });
 
         await t.test('date filters, concurrent duplicate reports and audited moderation work', async () => {
-            for (const endpoint of ['/admin/stats', '/creator/analytics']) {
-                assert.equal((await request('GET', endpoint + '?from=2026-01-01&to=2026-12-31', null, o)).status, 200);
-                assert.equal((await request('GET', endpoint + '?from=2026-02-30', null, o)).status, 400);
-                assert.equal((await request('GET', endpoint + '?from=2026-12-31&to=2026-01-01', null, o)).status, 400);
+            for (const [endpoint, token] of [['/admin/stats', a], ['/creator/analytics', o]]) {
+                assert.equal((await request('GET', endpoint + '?from=2026-01-01&to=2026-12-31', null, token)).status, 200);
+                assert.equal((await request('GET', endpoint + '?from=2026-02-30', null, token)).status, 400);
+                assert.equal((await request('GET', endpoint + '?from=2026-12-31&to=2026-01-01', null, token)).status, 400);
             }
+            // Report 2.1: an administrator cannot post, interact, follow, use groups or report; creator analytics are for creators.
+            assert.equal((await request('GET', '/creator/analytics', null, a)).status, 403);
+            for (const [method, url, body] of [
+                ['POST', '/post/create-post', { content: 'Admin post', mediaUrl: 'https://example.com/admin.png' }],
+                ['POST', '/like/create-like-post', { postId: randomUUID() }],
+                ['POST', '/comment/create-comment', { postId: randomUUID(), content: 'Admin comment' }],
+                ['POST', '/user/create-follow', { userId: viewerId }],
+                ['GET', '/groups'],
+                ['POST', '/reports', { targetUserId: viewerId, reason: 'SPAM' }],
+                ['GET', '/message/inbox'],
+                ['GET', '/notification/get-all'],
+                ['GET', '/post/recommended'],
+            ]) {
+                const refused = await request(method, url, body, a);
+                assert.equal(refused.status, 403, method + ' ' + url);
+                assert.equal(refused.data.code, 'ADMIN_NOT_ALLOWED');
+            }
+            await assert.rejects(connect(a));
+            assert.equal((await request('GET', '/admin/stats', null, a)).status, 200);
             assert.equal((await request('GET', '/admin/content', null, v)).status, 403);
             const item = (await request('POST', '/post/create-post', { caption: 'New moderation QA', mediaUrl: 'https://example.com/report32.png' }, o)).data.post;
             const analytics = await request('GET', '/creator/analytics?postId=' + item._id, null, o);
@@ -987,13 +1014,13 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert(reports.every(r => [200, 201].includes(r.status)));
             assert.equal(new Set(reports.map(r => r.data.report.id)).size, 1);
             const id = reports[0].data.report.id;
-            assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'dismiss', resolution: 'Reviewed; no violation found.' }, o)).status, 200);
-            assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'hide-post', resolution: 'Repeated decision must fail.' }, o)).status, 409);
+            assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'dismiss', resolution: 'Reviewed; no violation found.' }, a)).status, 200);
+            assert.equal((await request('PATCH', '/admin/reports/' + id, { action: 'hide-post', resolution: 'Repeated decision must fail.' }, a)).status, 409);
             // 3.5.2.4: the conclusion is stored in report_resolutions; "no violation" leaves the post visible.
-            const resolved = (await request('GET', '/admin/reports', null, o)).data.reports.find(r => r.id === id);
+            const resolved = (await request('GET', '/admin/reports', null, a)).data.reports.find(r => r.id === id);
             assert.equal(resolved.status, 'resolved');
             assert.deepEqual([resolved.resolution.decision, resolved.resolution.actionTaken, resolved.resolution.resolutionReason, resolved.resolution.reviewer.id],
-                ['no_violation', 'none', 'Reviewed; no violation found.', ownerId]);
+                ['no_violation', 'none', 'Reviewed; no violation found.', adminId]);
             // 3.6.16: the detail view shows who reported and what was reported.
             assert.equal(resolved.reporter.id, resolved.reporterId);
             assert.deepEqual([resolved.post.content, resolved.post.user.id, resolved.targetUser], ['New moderation QA', ownerId, null]);
@@ -1014,7 +1041,7 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
                     (report_id, decision, action_taken, resolution_reason)
                     VALUES ($1, 'no_violation', 'none', 'Missing reviewer')`, [pending.id]), /require a reviewer/);
                 await assert.rejects(reportClient.query("UPDATE violation_reports SET status='resolved' WHERE report_id=$1", [pending.id]), /does not match its resolution/);
-                assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, o)).status, 200);
+                assert.equal((await request('PATCH', '/admin/reports/' + pending.id, { action: 'dismiss', resolution: 'Closing the trigger check.' }, a)).status, 200);
             } finally { await reportClient.end(); }
             const notifications = (await request('GET', '/notification/get-all', null, v)).data.notifications;
             const notice = notifications.find(n => n.type === 'REPORT_RESOLVED' && n.postId === item._id);
@@ -1042,10 +1069,10 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert(readAll.data.updated >= 1);
             assert((await request('GET', '/notification/get-all', null, v)).data.notifications.every(n => n.read));
             assert.equal((await request('PATCH', '/notification/read-all', {}, v)).data.updated, 0);
-            const content = await request('GET', '/admin/content?q=' + item._id, null, o);
+            const content = await request('GET', '/admin/content?q=' + item._id, null, a);
             assert.equal(content.data.postsList.length, 1);
             for (const action of ['hide', 'keep']) {
-                assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action, resolution: 'QA audited content decision.' }, o)).status, 200);
+                assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action, resolution: 'QA audited content decision.' }, a)).status, 200);
                 assert.equal((await request('GET', '/post/' + item._id)).status, action === 'hide' ? 404 : 200);
             }
             // The author is told when moderation hides their post and when it shows it again.
@@ -1054,17 +1081,17 @@ test('PostgreSQL APIs and authenticated Socket.IO', { timeout: 240000 }, async (
             assert.deepEqual((await moderationNotices()).map(n => n.content.includes('was hidden after review') ? 'hidden' : n.content.includes('is visible again after review') ? 'visible' : 'other').sort(), ['hidden', 'visible']);
             const noticesBeforeKeep = (await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'CONTENT_MODERATED').length;
             // UC-28 3.1: "keep" on visible content records the conclusion and leaves the content visible.
-            const kept = await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'keep', resolution: 'Reviewed: no violation found.' }, o);
+            const kept = await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'keep', resolution: 'Reviewed: no violation found.' }, a);
             assert.deepEqual([kept.status, kept.data.changed], [200, false]);
             // Nothing changed for the author, so no new notice.
             assert.equal((await request('GET', '/notification/get-all', null, o)).data.notifications.filter(n => n.type === 'CONTENT_MODERATED').length, noticesBeforeKeep);
             assert.equal((await request('GET', '/post/' + item._id)).status, 200);
-            const actions = (await request('GET', '/admin/actions', null, o)).data.actions;
+            const actions = (await request('GET', '/admin/actions', null, a)).data.actions;
             assert(actions.some(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id));
             const keepRecord = actions.find(a => a.action === 'MODERATE_CONTENT' && a.details.postId === item._id && a.details.resolution === 'Reviewed: no violation found.');
             assert.deepEqual([keepRecord.details.decision, keepRecord.details.changed, keepRecord.details.status], ['keep', false, 'active']);
-            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide for the duplicate check.' }, o)).status, 200);
-            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide again is rejected.' }, o)).status, 409);
+            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide for the duplicate check.' }, a)).status, 200);
+            assert.equal((await request('PATCH', '/admin/content/' + item._id + '/moderate', { action: 'hide', resolution: 'Hide again is rejected.' }, a)).status, 409);
             await request('DELETE', '/post/' + item._id, null, o);
         });
 

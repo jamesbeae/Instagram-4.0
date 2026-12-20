@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const userController = require("../controllers/userController");
-const { verifyJWT, optionalJWT } = require("../middlewares/verifyJWT");
+const { verifyMember, optionalJWT } = require("../middlewares/verifyJWT");
 const { validateReqBody } = require("../middlewares/validateReqBody");
 const {
     updateProfileSchema,
@@ -10,20 +10,20 @@ const {
 router.get("/get-all-users", userController.getAllUsers);
 
 // Get Suggested Users route:
-router.get("/get-suggested-users", verifyJWT, require("../controllers/suggestionController").getSuggestedUsers);
+router.get("/get-suggested-users", verifyMember, require("../controllers/suggestionController").getSuggestedUsers);
 
 // Get User Profile route:
 router.get("/get-profile", optionalJWT, userController.getUserProfile);
 
 // Create Follow route:
-router.post("/create-follow", verifyJWT, userController.createFollow);
+router.post("/create-follow", verifyMember, userController.createFollow);
 
 // Delete Follow route:
-router.post("/delete-follow", verifyJWT, userController.deleteFollow);
+router.post("/delete-follow", verifyMember, userController.deleteFollow);
 
 router.patch(
     "/profile",
-    verifyJWT,
+    verifyMember,
     validateReqBody(updateProfileSchema),
     userController.updateProfile
 );
