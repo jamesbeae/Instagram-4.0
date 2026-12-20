@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.27 - 2026-12-20
+
+- Xóa alias cũ trong socialService và cho bộ kiểm thử gọi trực tiếp các service tương ứng.
+
 ## 0.1.26 - 2026-12-20
 
 - Sắp xếp các route backend theo tiền tố URL.
