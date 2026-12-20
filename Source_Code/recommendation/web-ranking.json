@@ -1,0 +1,6 @@
+{
+  "als_weight": 0.2,
+  "embedding_weight": 0.8,
+  "original_config_sha256": "1c9f93925f829c9063b4b86184a0f55d5951ad06c8afec6565a661156809bd90",
+  "selected_after_comparison": "als_weight_0.20"
+}
