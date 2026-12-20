@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.28 - 2026-12-21
+
+- Khôi phục kết nối Socket.IO khi access token hết hạn và mạng gián đoạn.
+
 ## 0.1.27 - 2026-12-20
 
 - Xóa alias cũ trong socialService và cho bộ kiểm thử gọi trực tiếp các service tương ứng.
