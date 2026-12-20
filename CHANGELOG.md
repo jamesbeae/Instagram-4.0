@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.26 - 2026-12-20
+
+- Sắp xếp các route backend theo tiền tố URL.
+
 ## 0.1.25 - 2026-12-20
 
 - Cập nhật bảng tin đề xuất và bổ sung chế độ hiển thị bài công khai khi ranker không sẵn sàng.
