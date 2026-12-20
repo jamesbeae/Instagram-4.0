@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const userDAO = require('../dao/userDAO');
 const messageService = require('../services/messageService');
 const social = require('../services/socialService');
+const { roleName } = require('../helpers/roleHelper');
 const allowOrigins = require('../../configs/allowOrigins');
 module.exports = server => {
     const io = new Server(server, { cors: { origin: allowOrigins, credentials: true }, maxHttpBufferSize: 100000 });
@@ -15,6 +16,9 @@ module.exports = server => {
             const user = await userDAO.findById(decoded.userInfo.id);
             if (!user || user.disabled || (decoded.userInfo.tokenVersion || 0) !== user.tokenVersion)
                 throw new Error('Session revoked');
+            // Report 2.1: messages and live notifications belong to users and content creators.
+            if (roleName(user.role) === 'admin')
+                throw new Error('Administrator accounts can only use the admin area');
             socket.data.userId = decoded.userInfo.id;
             socket.data.expiresAt = decoded.exp * 1000;
             socket.data.tokenVersion = decoded.userInfo.tokenVersion || 0;

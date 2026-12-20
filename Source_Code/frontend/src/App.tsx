@@ -1,28 +1,28 @@
 import "./App.css";
 import { lazy, Suspense } from "react";
-import UnsavedChangesProvider from "./components/UnsavedChanges";
+import UnsavedChangesProvider from "./shared/UnsavedChanges";
 import { createBrowserRouter, RouterProvider, type RouteObject } from "react-router-dom";
-import RootLayout from "./components/RootLayout";
+import RootLayout from "./layout/RootLayout";
 import { useSocket } from "./hooks/useSocket";
 import { useAppSelector } from "./hooks/useStore";
-import AuthInitializer from "./components/AuthInitializer";
-import RequireAuth from "./components/RequireAuth";
-import NotFound from "./pages/NotFound";
-const SignUp = lazy(() => import("./pages/Signup"));
-const Login = lazy(() => import("./pages/Login"));
-const AdminLogin = lazy(() => import("./pages/Login/AdminLogin"));
-const AdminSetup = lazy(() => import("./pages/Login/AdminSetup"));
-const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
-const Home = lazy(() => import("./pages/Home"));
-const Profile = lazy(() => import("./pages/Profile"));
-const Message = lazy(() => import("./pages/Message"));
-const PasswordRecovery = lazy(() => import("./pages/PasswordRecovery"));
-const Discover = lazy(() => import("./pages/Discover"));
-const Workspace = lazy(() => import("./pages/Workspace"));
-const CreatorAnalytics = lazy(() => import("./pages/CreatorAnalytics"));
-const Settings = lazy(() => import("./pages/Settings"));
-const PostPage = lazy(() => import("./pages/PostPage"));
-const ChatBox = lazy(() => import("./pages/Message/Chatbox"));
+import AuthInitializer from "./features/auth/AuthInitializer";
+import RequireAuth from "./features/auth/RequireAuth";
+import NotFound from "./layout/NotFound";
+const SignUp = lazy(() => import("./features/auth/Signup"));
+const Login = lazy(() => import("./features/auth/Login"));
+const AdminLogin = lazy(() => import("./features/auth/Login/AdminLogin"));
+const AdminSetup = lazy(() => import("./features/auth/Login/AdminSetup"));
+const AdminDashboard = lazy(() => import("./features/moderation/AdminDashboard"));
+const Home = lazy(() => import("./features/feed/Home"));
+const Profile = lazy(() => import("./features/profile/Profile"));
+const Message = lazy(() => import("./features/messages/Message"));
+const PasswordRecovery = lazy(() => import("./features/auth/PasswordRecovery"));
+const Discover = lazy(() => import("./features/search/Discover"));
+const Workspace = lazy(() => import("./features/relationships/Workspace"));
+const CreatorAnalytics = lazy(() => import("./features/statistics/CreatorAnalytics"));
+const Settings = lazy(() => import("./features/profile/Settings"));
+const PostPage = lazy(() => import("./features/content/PostPage"));
+const ChatBox = lazy(() => import("./features/messages/Message/Chatbox"));
 const routes: RouteObject[] = [
     { path: "/forgot-password", element: <PasswordRecovery key="forgot" /> },
     { path: "/reset-password", element: <PasswordRecovery key="reset" /> },
@@ -63,7 +63,9 @@ const routes: RouteObject[] = [
 const router = createBrowserRouter([{ element: <UnsavedChangesProvider />, errorElement: <NotFound />, children: routes }]);
 function App() {
     const userId = useAppSelector((state) => state.authSlice.userInfo?._id);
-    useSocket(userId);
+    const isAdmin = useAppSelector((state) => state.authSlice.userInfo?.role?.name === "admin");
+    // Report 2.1: messages and live notifications belong to users and content creators, not administrators.
+    useSocket(isAdmin ? undefined : userId);
     return (<AuthInitializer>
             <Suspense fallback={<div role="status" className="p-6 text-foreground">Loading page…</div>}>
             <RouterProvider router={router}/>

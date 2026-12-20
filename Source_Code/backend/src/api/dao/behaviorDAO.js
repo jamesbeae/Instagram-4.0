@@ -1,6 +1,6 @@
 // BehaviorDAO (report 3.2.3.4): behaviour events (table interactions / behavior_events).
-const { Op } = require('sequelize');
-const { sequelize, Interaction } = require('../../database/models');
+const { Op, literal } = require('sequelize');
+const { sequelize, Interaction, Post } = require('../../database/models');
 
 // requestId is optional: server-generated events get a fresh request_id from the column default.
 exports.save = (event, transaction) => Interaction.create(
@@ -20,3 +20,14 @@ const likeEvents = (userId, contentColumn) =>
     `FROM behavior_events e WHERE e.content_id = ${contentColumn} AND e.actor_id = ${sequelize.escape(userId)} AND e.event_type = 'LIKE'`;
 exports.likedSql = (userId, contentColumn) => `EXISTS (SELECT 1 ${likeEvents(userId, contentColumn)})`;
 exports.lastLikedAtSql = (userId, contentColumn) => `(SELECT max(e.occurred_at) ${likeEvents(userId, contentColumn)})`;
+
+const postId = '"Post"."content_id"';
+exports.recentLikedPosts = (userId, visibleScope) => {
+    return Post.findAll({
+        where: { kind: 'POST', [Op.and]: [visibleScope, literal(exports.likedSql(userId, postId))] },
+        attributes: ['id', 'content', 'createdAt', 'visibility'],
+        order: [[literal(exports.lastLikedAtSql(userId, postId)), 'DESC'], ['id', 'DESC']],
+        limit: 20,
+        raw: true,
+    });
+};

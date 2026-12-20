@@ -104,6 +104,10 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         }
         const fresh = await post('New camera photos from the coast and the ocean', 0);
         const restricted = await post('Group only', 0, 'group');
+        const own = (await client.query(
+            "INSERT INTO content(author_id,text,published_at,updated_at) VALUES ($1,'My own post',now(),now()) RETURNING content_id",
+            [viewer],
+        )).rows[0].content_id;
         ranker = spawn(python, ['-B', path.join(source, 'recommendation/serve_recommendation.py'), 'serve',
             '--bundle', bundle, '--als-dir', alsDirectory, '--port', String(servicePort)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
         let model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker);
@@ -121,11 +125,21 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             assert.equal(response.status, 200, await response.clone().text());
             return response.json();
         };
+        // The author can see group posts in their normal feed, but UC-21 fallback is public only.
+        const usual = await request('/post/feed?limit=50', author);
+        assert((await usual.json()).postsList.some(p => p._id === restricted));
+        await client.query('INSERT INTO follows(follower_id,followed_user_id,followed_at,updated_at) VALUES ($1,$2,now(),now())', [author, viewer]);
+        const addMember = () => client.query('INSERT INTO group_members(group_id,user_id) SELECT group_id,$1 FROM content WHERE content_id=$2', [viewer, restricted]);
+        await addMember();
+        const publicFeed = await request('/post/public-feed?limit=50');
+        assert.equal(publicFeed.status, 200);
+        const publicPosts = (await publicFeed.json()).postsList;
+        assert(publicPosts.length > 0 && publicPosts.every(p => p.visibility === 'public' && p._id !== own));
         const cold = await get();
         assert.equal(cold.algorithm, 'newest-public');
         assert.equal(cold.postsList[0]._id, fresh);
         assert.equal(cold.postsList.length, 10);
-        assert(!cold.postsList.some(post => post._id === restricted));
+        assert(!cold.postsList.some(post => post._id === restricted || post._id === own));
         const likeAsViewer = async postId => {
             const response = await request('/like/create-like-post', viewer, 'POST', { postId });
             assert.equal(response.status, 201, await response.clone().text());
@@ -135,6 +149,8 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal((await get()).algorithm, 'newest-public');
         await likeAsViewer(history[2]);
         if (managed) {
+            assert.equal(model.als_weight, 0);
+            assert.equal(model.embedding_weight, 1);
             assert.match((await get()).algorithm, /-embedding$/);
             const firstFit = spawnSync(process.execPath, ['scripts/render-recommendation-checkpoint.cjs'], {
                 env: { ...env, RECOMMENDATION_FIT_ON_START: 'true' }, encoding: 'utf8',
@@ -144,7 +160,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker, status => status.als_ready);
         }
 
-        async function readFeed() {
+        async function readFeed(canViewGroup = true) {
             const first = await get();
             assert.equal(first.algorithm, model.model_version);
             assert.equal(first.postsList.length, 10);
@@ -153,10 +169,38 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             const third = await get(3, first.pagination.feedId);
             const all = [...first.postsList, ...second.postsList, ...third.postsList];
             assert.equal(new Set(all.map(post => post._id)).size, all.length);
-            assert(!all.some(post => post._id === restricted || history.includes(post._id)));
+            assert.equal(all.some(post => post._id === restricted), canViewGroup);
+            assert(!all.some(post => post._id === own));
+            assert(history.every(id => all.some(post => post._id === id)));
             return { first, second, all };
         }
+        assert.equal(model.als_weight, 0.20);
+        assert.equal(model.embedding_weight, 0.80);
+        assert.match(model.model_version, /-als0\.20-uuid-/);
+        const health = (await (await fetch(host + '/health')).json()).recommendation.model;
+        assert.equal(health.als_ready, true);
+        assert.equal(health.als_weight, 0.2);
+        assert(!('anchor_ids' in health));
+        await likeAsViewer(restricted);
         const before = await readFeed();
+        // Revoke membership after scoring but before requesting the page again.
+        const one = await (await request('/post/recommended?limit=1')).json();
+        let groupPage = 1;
+        let current = one;
+        while (current.postsList[0]?._id !== restricted && groupPage < one.pagination.totalPages) {
+            current = await (await request('/post/recommended?limit=1&page=' + (++groupPage) + '&feedId=' + one.pagination.feedId)).json();
+        }
+        assert.equal(current.postsList[0]._id, restricted);
+        await client.query('DELETE FROM group_members WHERE user_id=$1', [viewer]);
+        const afterRemoval = await (await request('/post/recommended?limit=1&page=' + groupPage + '&feedId=' + one.pagination.feedId)).json();
+        assert(!afterRemoval.postsList.some(p => p._id === restricted));
+        await readFeed(false);
+        await addMember();
+        for (const { recommendation } of before.all) {
+            const { score, alsScore } = recommendation;
+            const textComponent = score - 0.2 * alsScore;
+            assert(textComponent >= -1e-6 && textComponent <= 0.800001);
+        }
         const als = result => result.all.find(post => post._id === fresh)?.recommendation;
         assert.equal(als(before)?.alsScore, 0);
         assert.equal(als(before)?.alsAvailable, false);
@@ -167,10 +211,10 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal((await request('/like/delete-like-post', liker, 'DELETE', { postId: fresh })).status, 200);
         assert.equal(als(await readFeed())?.alsAvailable, false);
 
-        const hidden = before.second.postsList[0]._id;
+        const hidden = before.second.postsList.find(p => !history.includes(p._id))._id;
         await client.query("UPDATE content SET status='restricted' WHERE content_id=$1", [hidden]);
         const secondAgain = await get(2, before.first.pagination.feedId);
-        assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.slice(1).map(post => post._id));
+        assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.filter(p => p._id !== hidden).map(post => post._id));
         const foreign = await request('/post/recommended?page=2&feedId=' + before.first.pagination.feedId, liker);
         assert.equal(foreign.status, 409);
 
@@ -203,10 +247,22 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             assert.match(loaded.model_version, /-uuid-/);
             assert.equal((await get()).algorithm, loaded.model_version);
         }
+        // Fill the 60-candidate pool. Old liked anchors remain eligible beyond the latest 45.
+        for (let i = 0; i < 65; i++) await post('Recent travel ' + i, 1);
+        const full = await get();
+        if (model.candidate_limit === 60) {
+            assert.equal(full.pagination.total, 60);
+            const pages = [full];
+            for (let i = 2; i <= 6; i++) pages.push(await get(i, full.pagination.feedId));
+            const ids = pages.flatMap(page => page.postsList.map(p => p._id));
+            assert.equal(new Set(ids).size, 60);
+            assert(ids.includes(warm) || history.some(id => id !== hidden && ids.includes(id)));
+        }
         await stop(ranker);
         const offline = await get();
         assert.equal(offline.algorithm, 'newest-public');
         assert.equal(offline.fallback, true);
+        assert(offline.postsList.every(p => p.visibility === 'public' && p._id !== own));
         assert.equal((await fetch(host + '/health')).status, 200);
     } finally {
         await Promise.all([stop(backend), stop(ranker)]);

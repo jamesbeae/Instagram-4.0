@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.25 - 2026-12-20
+
+- Cập nhật bảng tin đề xuất và bổ sung chế độ hiển thị bài công khai khi ranker không sẵn sàng.
+- Tách quyền quản trị khỏi thao tác của thành viên và mở đúng tài khoản từ báo cáo.
+- Sắp xếp lại frontend theo các module trong báo cáo.
+
 ## 0.1.24 - 2026-12-18
 
 - Thêm nút hiện hoặc ẩn mật khẩu ở màn đăng nhập và đăng ký.

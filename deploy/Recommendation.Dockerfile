@@ -14,7 +14,7 @@ RUN /opt/recommendation-venv/bin/python -B /tmp/prepare-recommendation-model.py 
 COPY Source_Code/backend/package*.json ./
 RUN npm ci --omit=dev
 COPY Source_Code/backend/ ./
-COPY Source_Code/recommendation/serve_recommendation.py /opt/recommendation/serve_recommendation.py
+COPY Source_Code/recommendation/serve_recommendation.py Source_Code/recommendation/web-ranking.json /opt/recommendation/
 ENV NODE_ENV=production \
     RECOMMENDATION_MODEL_DIR=/opt/recommendation-model \
     RECOMMENDATION_ALS_DIR=/tmp/instagram-project-als \

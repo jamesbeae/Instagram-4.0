@@ -19,7 +19,7 @@
     "encoder/tokenizer.json": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
     "hybrid/__init__.py": "b5552cad7acad83bac2346e0e9d3963e9994439ca70631bfd34052aae224eb02",
     "hybrid/encoder.py": "5053ac29dd0f7adf68d9d0c431438933f3cd63cf5262bdb288a9afc4a74e0fbc",
-    "hybrid/inference.py": "b1d01533b4de7c790e897991713eabcdd0e76cf4dd87a05f6ff18b0ad458ab18",
+    "hybrid/inference.py": "f4c137c71dc52e44e800e7a9179707d1af035361c49f2de0e7fad9eba4abd27e",
     "hybrid/scoring.py": "f108c63841cf60adf93842c4dd0f3edc4d7012c9bdefb976931354e7d50a5268",
     "provenance.json": "817069b71f948f96c19b42a89c33fae754a26685ee09bb3f238fa6a19c3f29d4",
     "requirements.txt": "2ba1995dec07353bb8a81f112534be2f2c2b1bc270ea224e6485375d292cdadd",
@@ -28,7 +28,7 @@
   },
   "format": 2,
   "id_namespace": "bluesky_v3",
-  "model_version": "hybrid-e08770b8356b0644",
+  "model_version": "hybrid-f5f08abfaa5a7dd8",
   "ranking": {
     "als_item_policy": "active_likers_with_frozen_als_base",
     "als_weight": 0.25,
