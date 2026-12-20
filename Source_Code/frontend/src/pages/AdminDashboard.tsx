@@ -425,7 +425,7 @@ export default function AdminDashboard() {
                         {reportedAccountId ? <Button className="admin-button" onClick={() => setReportedAccountId("")}>Show all accounts</Button>
                             : <Input className="admin-input" type="search" placeholder="Email or username" aria-label="Search accounts" defaultValue={accountQuery} getInputValueHandler={setAccountQuery} />}
                     </div>
-                    {selectedAccount && <div className="admin-report-review">
+                    {selectedAccount && accountDraft && <div className="admin-report-review">
                         <table className="admin-report-list">
                             <thead><tr><th scope="col">Account</th><th scope="col">Status</th></tr></thead>
                             <tbody>{visibleAccounts.map(account => <tr key={account._id} data-selected={account._id === selectedAccount._id}>
