@@ -1,5 +1,5 @@
 // PostDAO (report 3.2.1.2): contents (posts, stories, reels) and their attachments.
-const { Op, literal } = require('sequelize');
+const { Op, literal, QueryTypes } = require('sequelize');
 const { sequelize, User, Post, Like, Comment, Save, MediaAttachment, Group } = require('../../database/models');
 const { CONTENT_STATUS } = require('../helpers/statusHelper');
 
@@ -46,4 +46,75 @@ exports.searchByContent = (q, scope, { page, limit }) => Post.findAndCountAll({
     where: { kind: 'POST', [Op.and]: [scope, sequelize.where(sequelize.fn('strpos', sequelize.fn('lower', sequelize.col('Post.text')), q.toLowerCase()), { [Op.gt]: 0 })] },
     include: includes.map(item => item.as === 'user' ? { ...item, required: true, where: { status: 'active' } } : item),
     distinct: true, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset: (page - 1) * limit,
+});
+
+// Candidates and the final page use the same visibility rules at their respective query times.
+const rankingFields = ['id', 'content', 'createdAt', 'visibility'];
+const newestFirst = [['createdAt', 'DESC'], ['id', 'DESC']];
+exports.eligibleCandidates = async (where, info) => {
+    const limit = Math.min(1000, Math.max(10, Math.trunc(Number(info.candidate_limit)) || 1000));
+    const anchors = info.als_ready && Array.isArray(info.anchor_ids)
+        ? [...new Set(info.anchor_ids.slice(0, 1000).filter(id =>
+            typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)))]
+        : [];
+    const recent = await Post.findAll({ where, attributes: rankingFields, order: newestFirst, limit, raw: true });
+    if (!anchors.length || recent.length < limit) return recent;
+
+    // Keep the newest 75%. Fill up to 25% from eligible anchors in popularity order.
+    const slots = Math.floor(limit / 4);
+    const selected = recent.slice(0, limit - slots);
+    const used = new Set(selected.map(post => post.id));
+    const anchorRows = await Post.findAll({
+        where: { ...where, id: { [Op.in]: anchors.filter(id => !used.has(id)) } },
+        attributes: rankingFields, raw: true,
+        order: [[literal('array_position(ARRAY[' + anchors.map(id => sequelize.escape(id)).join(',') +
+            ']::uuid[], "Post"."content_id")'), 'ASC']], limit: slots,
+    });
+    for (const post of [...anchorRows, ...recent.slice(limit - slots)]) {
+        if (selected.length >= limit) break;
+        if (!used.has(post.id)) selected.push(post);
+        used.add(post.id);
+    }
+    return selected;
+};
+
+exports.forRanking = async (history, candidates, alsReady) => {
+    const likes = new Map();
+    const histories = Object.create(null);
+    if (alsReady && candidates.length) {
+        const rows = await Like.findAll({
+            where: { postId: { [Op.in]: [...candidates, ...history].map(post => post.id) } },
+            include: [{ model: User, as: 'user', attributes: [], required: true, where: { status: 'active' } }],
+            attributes: ['userId', 'postId'],
+            raw: true,
+        });
+        const likers = new Set();
+        for (const { userId: liker, postId } of rows) {
+            if (!likes.has(postId)) likes.set(postId, []);
+            likes.get(postId).push(liker);
+            likers.add(liker);
+        }
+        if (likers.size) {
+            const rows = await sequelize.query(`
+                SELECT user_id AS "userId", post_id AS "postId"
+                FROM (
+                    SELECT l.user_id, l.content_id AS post_id,
+                           row_number() OVER (PARTITION BY l.user_id ORDER BY l.liked_at DESC, l.content_id DESC) AS position
+                    FROM content_likes l JOIN content p ON p.content_id=l.content_id JOIN users author ON author.user_id=p.author_id
+                    WHERE l.user_id = ANY($likers::uuid[]) AND p.content_type='POST' AND p.visibility='public'
+                      AND p.status='active' AND author.status='active' AND (p.expires_at IS NULL OR p.expires_at > now())
+                ) history WHERE position <= 20
+            `, { bind: { likers: [...likers] }, type: QueryTypes.SELECT });
+            for (const { userId: liker, postId } of rows) (histories[liker] ??= []).push(postId);
+        }
+    }
+    const serialize = post => ({
+        id: post.id, text: post.content ?? '', published_minute: Math.floor(new Date(post.createdAt).getTime() / 60000),
+        visibility: post.visibility, liker_ids: likes.get(post.id) ?? [],
+    });
+    return { liked_posts: history.map(serialize), candidates: candidates.map(serialize), liker_histories: histories };
+};
+
+exports.visibleByIds = (scope, ids) => Post.findAll({
+    where: { ...scope, id: { [Op.in]: ids } }, include: includes,
 });

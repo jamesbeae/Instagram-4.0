@@ -11,6 +11,6 @@ const updateSchema = Joi.object({
     reason: Joi.string().trim().min(5).max(1000).required(),
 }).or('disabled', 'role');
 
-exports.listUsers = handle(() => adminUserService.listUsers());
+exports.listUsers = handle(req => adminUserService.listUsers(req.query.id));
 exports.listActions = handle(() => adminUserService.listActions());
 exports.updateUser = handle(req => adminUserService.updateUser(req.currentUser.id, req.params.id, s.parse(updateSchema, req.body)));

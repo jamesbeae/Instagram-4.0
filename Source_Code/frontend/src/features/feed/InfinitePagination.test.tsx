@@ -64,11 +64,11 @@ it("auto-loads the next feed page once and retries the same page from the same f
     });
     await screen.findByRole("alert");
     expect(http.get.mock.calls.map(([url, options]) => [url, options.params.page]))
-        .toEqual([["/post/recommended", 1], ["/post/feed", 1], ["/post/feed", 2]]);
+        .toEqual([["/post/recommended", 1], ["/post/public-feed", 1], ["/post/public-feed", 2]]);
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByText("Second post");
-    expect(http.get).toHaveBeenLastCalledWith("/post/feed", expect.objectContaining({ params: { page: 2, limit: 10 } }));
+    expect(http.get).toHaveBeenLastCalledWith("/post/public-feed", expect.objectContaining({ params: { page: 2, limit: 10 } }));
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
 });

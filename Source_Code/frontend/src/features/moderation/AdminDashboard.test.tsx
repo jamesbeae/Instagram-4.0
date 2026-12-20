@@ -181,3 +181,35 @@ it("changes an account only with a reason and sends just the changed fields", as
     expect(http.patch).toHaveBeenCalledWith("/admin/users/user-1", { disabled: true, reason: "Repeated spam" });
     await waitFor(() => expect(details().getByRole("combobox", { name: "Status" })).toHaveValue("disabled"));
 });
+
+it.each([true, false])("loads the reported account by ID without selecting a different account (exists: %s)", async exists => {
+    const target = { _id: "target", username: "target", fullName: "Reported User", email: "target@example.com", role: "user", disabled: true };
+    const unrelated = { ...target, _id: "other", email: "other@example.com" };
+    http.get.mockImplementation(async (endpoint, { params }) => {
+        if (endpoint === "/admin/stats") return { data: {} };
+        if (endpoint === "/admin/reports") return { data: { reports: [{
+            id: "report-target", targetUserId: target._id, status: "pending", reason: "SPAM",
+            description: "Reported user", createdAt: "2026-12-20T00:00:00Z",
+        }] } };
+        if (endpoint === "/admin/users") {
+            if (params?.id === target._id) return { data: { users: exists ? [target] : [unrelated] } };
+            return { data: { users: [unrelated] } };
+        }
+        throw new Error("Unexpected API call");
+    });
+    const store = configureStore({ reducer: { authSlice: () => ({ userInfo: { _id: "admin", username: "admin" } }) } });
+    render(<Provider store={store}><MemoryRouter><AdminDashboard /></MemoryRouter></Provider>);
+    fireEvent.click(screen.getByRole("button", { name: "Reports" }));
+    fireEvent.click(await screen.findByRole("button", { name: "View account" }));
+    if (exists) {
+        const detail = within(await screen.findByRole("region", { name: "Selected account" }));
+        expect(detail.getByText("target@example.com")).toBeVisible();
+        expect(detail.getByRole("combobox", { name: "Status" })).toHaveValue("disabled");
+    } else {
+        expect(await screen.findByText("Reported account not found.")).toBeVisible();
+        expect(screen.queryByRole("region", { name: "Selected account" })).not.toBeInTheDocument();
+    }
+    expect(http.get).toHaveBeenCalledWith("/admin/users", expect.objectContaining({ params: { id: "target" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all accounts" }));
+    expect(within(await screen.findByRole("region", { name: "Selected account" })).getByText("other@example.com")).toBeVisible();
+});

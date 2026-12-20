@@ -1,12 +1,14 @@
 const express = require("express");
 const sequelize = require("../config/database");
 
+const ranker = require('../api/services/recommendationService');
 const router = express.Router();
 
 router.get("/", async (req, res) => {
     try {
         await sequelize.authenticate();
         const recommendation = {
+            model: await ranker.health(),
             status: process.env.RECOMMENDATION_SERVICE_URL ? 'external_configured' : 'external_not_configured',
         };
         res.status(200).json({

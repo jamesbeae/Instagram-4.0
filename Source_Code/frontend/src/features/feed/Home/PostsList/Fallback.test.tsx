@@ -24,14 +24,20 @@ it('UI-006 falls back to Latest when recommendation fails', async () => {
     http.get.mockRejectedValueOnce(new Error('ranker unavailable')).mockResolvedValueOnce(response(['latest-post']));
     mount();
     expect(await screen.findByText('latest-post')).toBeVisible();
-    expect(http.get.mock.calls.map(([url]) => url)).toEqual(['/post/recommended', '/post/feed']);
+    expect(http.get.mock.calls.map(([url]) => url)).toEqual(['/post/recommended', '/post/public-feed']);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+it('does not retry an expired session as a feed failure', async () => {
+    http.get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+    mount();
+    await screen.findByRole('alert');
+    expect(http.get).toHaveBeenCalledTimes(1);
 });
 it('UI-006 falls back when recommendations have no pages', async () => {
     http.get.mockResolvedValueOnce(response([], 0)).mockResolvedValueOnce(response(['latest-post']));
     mount();
     expect(await screen.findByText('latest-post')).toBeVisible();
-    expect(http.get).toHaveBeenLastCalledWith('/post/feed', expect.objectContaining({ params: { page: 1, limit: 10 } }));
+    expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 1, limit: 10 } }));
 });
 it('UI-007 shows an error when both sources fail and recovers on retry', async () => {
     http.get.mockRejectedValueOnce(new Error('recommendation')).mockRejectedValueOnce(new Error('feed'))
@@ -49,5 +55,18 @@ it('SYS-FEED-005 retains Latest pagination after fallback', async () => {
     mount();
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
-    expect(http.get).toHaveBeenLastCalledWith('/post/feed', expect.objectContaining({ params: { page: 2, limit: 10 } }));
+    expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 2, limit: 10 } }));
+});
+
+it('keeps the viewer?s own posts out of For you', async () => {
+    http.get.mockResolvedValueOnce({ data: {
+        postsList: [
+            { _id: 'mine', caption: 'My post', userId: { _id: 'member-id' } },
+            { _id: 'other', caption: 'Liked post', userId: { _id: 'other-id' } },
+        ],
+        pagination: { totalPages: 1, feedId: 'ranked' },
+    } });
+    mount();
+    expect(await screen.findByText('Liked post')).toBeVisible();
+    expect(screen.queryByText('My post')).not.toBeInTheDocument();
 });
