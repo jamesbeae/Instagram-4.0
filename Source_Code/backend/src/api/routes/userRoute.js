@@ -27,5 +27,9 @@ router.patch(
     validateReqBody(updateProfileSchema),
     userController.updateProfile
 );
+router.patch("/me", verifyMember, userController.updateMe);
+
+// The signed-in account's own activity history:
+router.get("/activity", verifyMember, require("../controllers/behaviorController").activity);
 
 module.exports = router;
