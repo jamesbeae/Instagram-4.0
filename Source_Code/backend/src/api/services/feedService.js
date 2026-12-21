@@ -16,7 +16,7 @@ const pageResult = (rows, count, page, limit, currentUserId) => ({
 });
 
 exports.getFeed = async ({ page, limit, currentUserId }) => {
-    const { count, rows } = await postDAO.page(forYouScope(currentUserId), { page, limit });
+    const { count, rows } = await postDAO.page({ ...access.visibleWhere(currentUserId), kind: 'POST' }, { page, limit });
     return pageResult(rows, count, page, limit, currentUserId);
 };
 exports.getFollowingFeed = async ({ page, limit, currentUserId }) => {
@@ -56,24 +56,11 @@ function remember(userId, limit, snapshot) {
 }
 
 function forYouScope(userId) {
-    return { ...access.visibleWhere(userId), kind: 'POST' };
-}
-
-// Freeze both groups before pagination. Preserve the model order within each group.
-function orderForViewer(ranking, candidates, userId) {
-    const liked = new Set(candidates.filter(post => post.viewerLiked).map(post => post.id));
-    const scored = new Set(ranking.map(item => item.post_id));
-    const regular = [], alreadyLiked = [];
-    for (const item of ranking) {
-        (liked.has(item.post_id) ? alreadyLiked : regular).push(item);
-    }
-    // A photo without a caption or usable ALS signal may have no model score.
-    for (const post of candidates) {
-        if (scored.has(post.id)) continue;
-        if (post.viewerLiked) alreadyLiked.push({ post_id: post.id });
-        else if (post.userId === userId) regular.push({ post_id: post.id });
-    }
-    return regular.concat(alreadyLiked);
+    // Lọc trước khi xếp hạng và kiểm tra lại khi tải từng trang.
+    return {
+        kind: 'POST', userId: { [Op.ne]: userId },
+        [Op.and]: [access.visibleWhere(userId), postDAO.notLikedBy(userId)],
+    };
 }
 
 async function makeSnapshot(userId) {
@@ -82,12 +69,12 @@ async function makeSnapshot(userId) {
     if (history.length < 3) return { asOf };
     const info = await recommendation.info().catch(() => null);
     if (!info) return { asOf, fallback: true };
-    const candidates = await postDAO.eligibleCandidates(forYouScope(userId), info, userId);
+    const candidates = await postDAO.eligibleCandidates(forYouScope(userId), info);
     if (!candidates.length) return { asOf };
     const payload = await postDAO.forRanking(history, candidates, info.als_ready);
     const result = await recommendation.rankPosts(payload).catch(() => null);
     if (!result) return { asOf, fallback: true };
-    return { ...result, ranking: orderForViewer(result.ranking, candidates, userId) };
+    return result;
 }
 
 function response(snapshot, page, limit, total, postsList) {
@@ -108,15 +95,16 @@ exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }, public
         }
     } else {
         const result = publicOnly ? { asOf: new Date() } : await makeSnapshot(userId);
-        // A like removed between pages must keep its original placement until refresh.
+        // Cố định các bài đã thích khi bắt đầu để lượt thích mới không làm lệch trang.
         if (!result.ranking) result.likedIds = await postDAO.likedPostIds(userId);
         snapshot = remember(userId, limit, { ...result, publicOnly });
     }
     const offset = (page - 1) * limit;
     if (!snapshot.ranking) {
         const { count, rows } = await postDAO.publicForYouPage({
-            ...forYouScope(), createdAt: { [Op.lte]: snapshot.asOf },
-        }, snapshot.likedIds, { page, limit });
+            ...access.visibleWhere(), kind: 'POST', userId: { [Op.ne]: userId },
+            createdAt: { [Op.lte]: snapshot.asOf },
+        }, userId, snapshot.likedIds, { page, limit });
         return response(snapshot, page, limit, count, rows.map(row => s.postJSON(row, userId)));
     }
 

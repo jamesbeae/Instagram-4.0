@@ -134,30 +134,36 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         const publicFeed = await request('/post/public-feed?limit=50');
         assert.equal(publicFeed.status, 200);
         const publicPosts = (await publicFeed.json()).postsList;
-        assert(publicPosts.some(p => p._id === own));
+        assert(!publicPosts.some(p => p._id === own));
         assert(publicPosts.every(p => p.visibility === 'public'));
         const cold = await get();
         assert.equal(cold.algorithm, 'newest-public');
         assert(cold.postsList.some(post => post._id === fresh));
         assert.equal(cold.postsList.length, 10);
         assert(!cold.postsList.some(post => post._id === restricted));
-        assert(cold.postsList.some(post => post._id === own));
-        // An active like alone should move the newest post behind all other pages.
+        assert(!cold.postsList.some(post => post._id === own));
+        assert.equal(cold.pagination.total, publicPosts.length);
+
+        // Lượt thích hiện tại phải loại bài trên mọi trang, kể cả khi chưa có lịch sử.
         await like(viewer, fresh);
         const coldLiked = await get();
-        assert(!coldLiked.postsList.some(p => p._id === fresh));
-        const lastCold = await get(coldLiked.pagination.totalPages, coldLiked.pagination.feedId);
-        assert.equal(lastCold.postsList.at(-1)._id, fresh);
+        assert.equal(coldLiked.pagination.total, publicPosts.length - 1);
+        for (let i = 1; i <= coldLiked.pagination.totalPages; i++) {
+            const page = i === 1 ? coldLiked : await get(i, coldLiked.pagination.feedId);
+            assert(!page.postsList.some(p => [own, fresh, restricted].includes(p._id)));
+        }
         const publicLiked = await (await request('/post/public-feed?limit=50')).json();
-        assert.equal(publicLiked.postsList.at(-1)._id, fresh);
-        const publicPageOne = await (await request('/post/public-feed?limit=10')).json();
-        assert(!publicPageOne.postsList.some(p => p._id === fresh));
-        await client.query('DELETE FROM content_likes WHERE user_id=$1 AND content_id=$2', [viewer, fresh]);
-        const finalColdAfterUnlike = await get(coldLiked.pagination.totalPages, coldLiked.pagination.feedId);
-        assert.equal(finalColdAfterUnlike.postsList.at(-1)._id, fresh);
-        const finalPublic = await (await request('/post/public-feed?limit=10&page=' + publicPageOne.pagination.totalPages
-            + '&feedId=' + publicPageOne.pagination.feedId)).json();
-        assert.equal(finalPublic.postsList.at(-1)._id, fresh);
+        assert(!publicLiked.postsList.some(p => [own, fresh, restricted].includes(p._id)));
+        const latest = await (await request('/post/feed?limit=50')).json();
+        for (const id of [own, fresh, restricted]) assert(latest.postsList.some(p => p._id === id));
+
+        // Kiểm tra lại bài vừa thích mà không đẩy bài đầu trang sau về trang trước.
+        const next = await get(2, coldLiked.pagination.feedId);
+        const justLiked = next.postsList[0]._id;
+        await like(viewer, justLiked);
+        const filtered = await get(2, coldLiked.pagination.feedId);
+        assert.deepEqual(filtered.postsList.map(p => p._id), next.postsList.slice(1).map(p => p._id));
+        await client.query('DELETE FROM content_likes WHERE user_id=$1 AND content_id IN ($2,$3)', [viewer, fresh, justLiked]);
         assert((await get()).postsList.some(p => p._id === fresh));
         const likeAsViewer = async postId => {
             const response = await request('/like/create-like-post', viewer, 'POST', { postId });
@@ -179,7 +185,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             model = await waitForHealth(env.RECOMMENDATION_SERVICE_URL + '/health', ranker, status => status.als_ready);
         }
 
-        async function readFeed(canViewGroup = true) {
+        async function readFeed(expectGroupPost = true) {
             const first = await get();
             assert.equal(first.algorithm, model.model_version);
             assert.equal(first.postsList.length, 10);
@@ -191,14 +197,10 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             }
             assert.equal(all.length, first.pagination.total);
             assert.equal(new Set(all.map(post => post._id)).size, all.length);
-            assert.equal(all.some(post => post._id === restricted), canViewGroup);
-            assert(Number.isFinite(all.find(post => post._id === own)?.recommendation?.score));
-            const liked = canViewGroup ? [...history, restricted] : history;
-            assert.deepEqual(new Set(all.slice(-liked.length).map(p => p._id)), new Set(liked));
-            for (const group of [all.slice(0, -liked.length), all.slice(-liked.length)]) {
-                const scores = group.map(post => post.recommendation.score);
-                assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
-            }
+            assert.equal(all.some(post => post._id === restricted), expectGroupPost);
+            assert(!all.some(p => p._id === own || history.includes(p._id)));
+            const scores = all.map(post => post.recommendation.score);
+            assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
             return { first, second, all };
         }
         assert.equal(model.als_weight, 0.20);
@@ -208,8 +210,16 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(health.als_ready, true);
         assert.equal(health.als_weight, 0.2);
         assert(!('anchor_ids' in health));
-        await likeAsViewer(restricted);
         const before = await readFeed();
+        const nextRank = before.second.postsList[0]._id;
+        await likeAsViewer(nextRank);
+        const updatedPage = await get(2, before.first.pagination.feedId);
+        assert.deepEqual(updatedPage.postsList.map(p => p._id), before.second.postsList.slice(1).map(p => p._id));
+        assert.equal((await request('/like/delete-like-post', viewer, 'DELETE', { postId: nextRank })).status, 200);
+        await likeAsViewer(restricted);
+        await readFeed(false);
+        assert.equal((await request('/like/delete-like-post', viewer, 'DELETE', { postId: restricted })).status, 200);
+        await readFeed();
         // Revoke membership after scoring but before requesting the page again.
         const one = await (await request('/post/recommended?limit=1')).json();
         let groupPage = 1;
@@ -238,7 +248,7 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal((await request('/like/delete-like-post', liker, 'DELETE', { postId: fresh })).status, 200);
         assert.equal(als(await readFeed())?.alsAvailable, false);
 
-        const hidden = before.second.postsList.find(p => !history.includes(p._id))._id;
+        const hidden = before.second.postsList.find(p => ![warm, fresh, restricted].includes(p._id))._id;
         await client.query("UPDATE content SET status='restricted' WHERE content_id=$1", [hidden]);
         const secondAgain = await get(2, before.first.pagination.feedId);
         assert.deepEqual(secondAgain.postsList.map(post => post._id), before.second.postsList.filter(p => p._id !== hidden).map(post => post._id));
@@ -277,17 +287,17 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         // Undoing a like restores its normal place even though the LIKE event remains.
         await likeAsViewer(fresh);
         const withLike = await (await request('/post/recommended?limit=50')).json();
-        assert(withLike.postsList.slice(-5).some(p => p._id === fresh));
+        assert(!withLike.postsList.some(p => p._id === fresh));
         assert.equal((await request('/like/delete-like-post', viewer, 'DELETE', { postId: fresh })).status, 200);
         const withoutLike = await (await request('/post/recommended?limit=50')).json();
-        assert(withoutLike.postsList.slice(0, -4).some(p => p._id === fresh));
+        assert(withoutLike.postsList.some(p => p._id === fresh));
 
         const photo = await post('', 0);
         await client.query('UPDATE content SET author_id=$1 WHERE content_id=$2', [viewer, photo]);
         const withPhoto = await (await request('/post/recommended?limit=50')).json();
-        assert(withPhoto.postsList.slice(0, -4).some(p => p._id === photo && !p.recommendation));
+        assert(!withPhoto.postsList.some(p => p._id === photo));
 
-        // Fill the 60-candidate pool. Old liked anchors remain eligible beyond the latest 45.
+        // Chỉ giữ bài phổ biến chưa thích khi chọn đủ 60 ứng viên.
         for (let i = 0; i < 65; i++) await post('Recent travel ' + i, 1);
         const full = await get();
         if (model.candidate_limit === 60) {
@@ -296,20 +306,21 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
             for (let i = 2; i <= 6; i++) pages.push(await get(i, full.pagination.feedId));
             const ids = pages.flatMap(page => page.postsList.map(p => p._id));
             assert.equal(new Set(ids).size, 60);
-            assert(ids.includes(warm) || history.some(id => id !== hidden && ids.includes(id)));
+            assert(ids.includes(warm));
+            assert(!ids.some(id => [own, photo, ...history].includes(id)));
         }
         await stop(ranker);
         const offline = await get();
         assert.equal(offline.algorithm, 'newest-public');
         assert.equal(offline.fallback, true);
         assert(offline.postsList.every(p => p.visibility === 'public'));
-        assert(offline.postsList.some(p => p._id === photo));
+        assert(!offline.postsList.some(p => p._id === photo));
         const publicIds = [...offline.postsList.map(p => p._id)];
         for (let i = 2; i <= offline.pagination.totalPages; i++) {
             publicIds.push(...(await get(i, offline.pagination.feedId)).postsList.map(p => p._id));
         }
         assert.equal(new Set(publicIds).size, offline.pagination.total);
-        assert.deepEqual(new Set(publicIds.slice(-history.length)), new Set(history));
+        assert(!publicIds.some(id => [own, photo, restricted, ...history].includes(id)));
         assert.equal((await fetch(host + '/health')).status, 200);
     } finally {
         await Promise.all([stop(backend), stop(ranker)]);
