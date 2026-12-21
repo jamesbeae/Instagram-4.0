@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.30 - 2026-12-21
+
+- Cập nhật thứ tự For you và giữ vị trí bài đã thích ổn định khi tải thêm trang.
+
 ## 0.1.29 - 2026-12-21
 
 - Thêm tab Latest để xem bài mới nhất trên Home.
