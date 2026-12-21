@@ -15,9 +15,8 @@ const pageResult = (rows, count, page, limit, currentUserId) => ({
     pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) },
 });
 
-exports.getFeed = async ({ page, limit, currentUserId, publicOnly = false }) => {
-    const scope = publicOnly ? forYouScope(currentUserId, true) : { ...access.visibleWhere(currentUserId), kind: 'POST' };
-    const { count, rows } = await postDAO.page(scope, { page, limit });
+exports.getFeed = async ({ page, limit, currentUserId }) => {
+    const { count, rows } = await postDAO.page(forYouScope(currentUserId), { page, limit });
     return pageResult(rows, count, page, limit, currentUserId);
 };
 exports.getFollowingFeed = async ({ page, limit, currentUserId }) => {
@@ -56,12 +55,25 @@ function remember(userId, limit, snapshot) {
     return entry;
 }
 
-// UC-21: likes inform the profile but no longer exclude a post. Own posts stay on the profile.
-function forYouScope(userId, publicOnly = false) {
-    return {
-        ...access.visibleWhere(publicOnly ? undefined : userId),
-        kind: 'POST', userId: { [Op.ne]: userId },
-    };
+function forYouScope(userId) {
+    return { ...access.visibleWhere(userId), kind: 'POST' };
+}
+
+// Freeze both groups before pagination. Preserve the model order within each group.
+function orderForViewer(ranking, candidates, userId) {
+    const liked = new Set(candidates.filter(post => post.viewerLiked).map(post => post.id));
+    const scored = new Set(ranking.map(item => item.post_id));
+    const regular = [], alreadyLiked = [];
+    for (const item of ranking) {
+        (liked.has(item.post_id) ? alreadyLiked : regular).push(item);
+    }
+    // A photo without a caption or usable ALS signal may have no model score.
+    for (const post of candidates) {
+        if (scored.has(post.id)) continue;
+        if (post.viewerLiked) alreadyLiked.push({ post_id: post.id });
+        else if (post.userId === userId) regular.push({ post_id: post.id });
+    }
+    return regular.concat(alreadyLiked);
 }
 
 async function makeSnapshot(userId) {
@@ -70,11 +82,12 @@ async function makeSnapshot(userId) {
     if (history.length < 3) return { asOf };
     const info = await recommendation.info().catch(() => null);
     if (!info) return { asOf, fallback: true };
-    const candidates = await postDAO.eligibleCandidates(forYouScope(userId), info);
+    const candidates = await postDAO.eligibleCandidates(forYouScope(userId), info, userId);
     if (!candidates.length) return { asOf };
     const payload = await postDAO.forRanking(history, candidates, info.als_ready);
     const result = await recommendation.rankPosts(payload).catch(() => null);
-    return result || { asOf, fallback: true };
+    if (!result) return { asOf, fallback: true };
+    return { ...result, ranking: orderForViewer(result.ranking, candidates, userId) };
 }
 
 function response(snapshot, page, limit, total, postsList) {
@@ -86,21 +99,24 @@ function response(snapshot, page, limit, total, postsList) {
     };
 }
 
-exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }) => {
+exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }, publicOnly = false) => {
     let snapshot;
     if (page > 1 && feedId) {
         snapshot = snapshots.get(feedId);
-        if (!snapshot || snapshot.expires <= Date.now() || snapshot.userId !== userId || snapshot.limit !== limit) {
+        if (!snapshot || snapshot.expires <= Date.now() || snapshot.userId !== userId || snapshot.limit !== limit || snapshot.publicOnly !== publicOnly) {
             return { status: 409, code: 'FEED_EXPIRED', message: 'Refresh the feed to continue.' };
         }
     } else {
-        snapshot = remember(userId, limit, await makeSnapshot(userId));
+        const result = publicOnly ? { asOf: new Date() } : await makeSnapshot(userId);
+        // A like removed between pages must keep its original placement until refresh.
+        if (!result.ranking) result.likedIds = await postDAO.likedPostIds(userId);
+        snapshot = remember(userId, limit, { ...result, publicOnly });
     }
     const offset = (page - 1) * limit;
     if (!snapshot.ranking) {
-        const { count, rows } = await postDAO.page({
-            ...forYouScope(userId, true), createdAt: { [Op.lte]: snapshot.asOf },
-        }, { page, limit });
+        const { count, rows } = await postDAO.publicForYouPage({
+            ...forYouScope(), createdAt: { [Op.lte]: snapshot.asOf },
+        }, snapshot.likedIds, { page, limit });
         return response(snapshot, page, limit, count, rows.map(row => s.postJSON(row, userId)));
     }
 
@@ -111,7 +127,9 @@ exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }) => {
     const byId = new Map(rows.map(row => [row.id, row]));
     const postsList = order.filter(item => byId.has(item.post_id)).map(item => ({
         ...s.postJSON(byId.get(item.post_id), userId),
-        recommendation: { score: item.score, alsScore: item.als_score, alsAvailable: item.als_available },
+        ...(item.score !== undefined && {
+            recommendation: { score: item.score, alsScore: item.als_score, alsAvailable: item.als_available },
+        }),
     }));
     return response(snapshot, page, limit, snapshot.ranking.length, postsList);
 };
