@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); http.get.mockReset(); });
 const latest = { data: {
     postsList: [
         { _id: 'mine', caption: 'My post', userId: { _id: 'member-id' } },
-        { _id: 'liked', caption: 'Liked post', userId: { _id: 'other-id' } },
+        { _id: 'liked', caption: 'Liked post', userId: { _id: 'other-id' }, likes: [{ userId: 'member-id' }] },
     ],
     pagination: { totalPages: 2 },
 } };
