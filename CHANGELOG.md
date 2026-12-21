@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.31 - 2026-12-21
+
+- Căn giữa ảnh và video ngắn trong bài có nhiều media.
+- Ẩn bài tự đăng và bài đã thích trong For you, kể cả khi dùng bảng tin dự phòng.
+
 ## 0.1.30 - 2026-12-21
 
 - Cập nhật thứ tự For you và giữ vị trí bài đã thích ổn định khi tải thêm trang.
