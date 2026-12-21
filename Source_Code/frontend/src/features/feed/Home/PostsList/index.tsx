@@ -13,7 +13,8 @@ import { postsListActions } from "../../../../lib/redux/postsListSlice";
 import type { Post } from "../../../../models/Post";
 import useEventSource from "../../../../hooks/useEventSource";
 
-const feedOptions = [{ id: "recommended", label: "For you" }, { id: "recent", label: "Follow" }] as const;
+// Latest lists every post the viewer may see, their own included, newest first (/post/feed).
+const feedOptions = [{ id: "recommended", label: "For you" }, { id: "latest", label: "Latest" }, { id: "recent", label: "Follow" }] as const;
 type FeedMode = typeof feedOptions[number]["id"];
 type FeedPage = { postsList: Post[]; pagination: { totalPages: number; feedId?: string }; fallback?: boolean };
 
@@ -22,10 +23,14 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const confirmDiscard = useConfirmDiscard();
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
-    const posts = useAppSelector(state => state.postsListSlice);
+    const feedPosts = useAppSelector(state => state.postsListSlice);
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [mode, setMode] = useState<FeedMode>("recommended");
-    useEventSource(mode === "recommended" ? "FOR_YOU" : "FOLLOWING");
+    // A newly created post may also be inserted into the shared Redux list.
+    const posts = mode === "recommended" && userId
+        ? feedPosts.filter(post => post.userId?._id !== userId)
+        : feedPosts;
+    useEventSource(mode === "recommended" ? "FOR_YOU" : mode === "recent" ? "FOLLOWING" : "OTHER");
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);
     const [error, setError] = useState("");
@@ -108,7 +113,8 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     });
 
     function changeMode(value: FeedMode) {
-        if (!userId) {
+        // Guests may read Latest; For you and Follow need an account.
+        if (!userId && value !== "latest") {
             setLoginPromptForFollow(value === "recent");
             setLoginPrompt(true);
             return;
