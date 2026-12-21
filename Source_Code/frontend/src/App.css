@@ -409,8 +409,10 @@
 
 .feed-post-media .feed-adaptive-swiper,
 .feed-post-media .feed-adaptive-wrapper { width: 100%; height: auto; }
-.feed-post-media .feed-adaptive-wrapper { align-items: flex-start; }
-.feed-post-media .feed-adaptive-swiper .swiper-slide { display: flex; height: auto; align-items: center; justify-content: center; }
+/* The swiper is as tall as its tallest item. Every slide fills that height so a shorter photo or video
+   sits in the middle on its blurred backdrop instead of at the top above an empty band. */
+.feed-post-media .feed-adaptive-wrapper { align-items: stretch; }
+.feed-post-media .feed-adaptive-swiper .swiper-slide { display: flex; height: auto; align-items: stretch; justify-content: center; }
 .feed-adaptive-frame { position: relative; isolation: isolate; display: grid; width: 100%; place-items: center; overflow: hidden; background: var(--theme-card, #111); }
 .feed-adaptive-frame::before { position: absolute; z-index: 0; inset: -16px; background-image: var(--feed-media-background); background-position: center; background-size: cover; content: ""; filter: blur(16px) brightness(.58); }
 .feed-adaptive-frame > * { position: relative; z-index: 1; }

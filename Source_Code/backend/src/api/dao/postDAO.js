@@ -50,8 +50,8 @@ exports.searchByContent = (q, scope, { page, limit }) => Post.findAndCountAll({
 
 // Candidates and the final page use the same visibility rules at their respective query times.
 const newestFirst = [['createdAt', 'DESC'], ['id', 'DESC']];
-// Only current likes by this viewer affect placement. Historical LIKE events still inform ranking.
-const viewerLiked = userId => literal(`EXISTS (
+// Dùng lượt thích còn hiệu lực để bài có thể xuất hiện lại sau khi bỏ thích.
+exports.notLikedBy = userId => literal(`NOT EXISTS (
     SELECT 1 FROM content_likes l
     WHERE l.content_id = "Post"."content_id" AND l.user_id = ${sequelize.escape(userId)}
 )`);
@@ -60,23 +60,22 @@ exports.likedPostIds = async userId => (await Like.findAll({
     where: { userId }, attributes: ['postId'], raw: true,
 })).map(like => like.postId);
 
-exports.publicForYouPage = async (where, likedIds, { page, limit }) => {
-    const order = likedIds.length
-        ? [[literal('"Post"."content_id" IN (' + likedIds.map(id => sequelize.escape(id)).join(',') + ')'), 'ASC'], ...newestFirst]
-        : newestFirst;
-    // Order before LIMIT, then load associations for just this page and recheck visibility.
+exports.publicForYouPage = async (where, userId, likedIds, { page, limit }) => {
+    // Giữ vị trí phân trang theo trạng thái lúc mở bảng tin.
     const { count, rows } = await Post.findAndCountAll({
-        where, attributes: ['id'], raw: true, limit, offset: (page - 1) * limit,
-        order,
+        where: likedIds.length ? { ...where, id: { [Op.notIn]: likedIds } } : where,
+        attributes: ['id'], raw: true, limit, offset: (page - 1) * limit, order: newestFirst,
     });
     if (!rows.length) return { count, rows };
-    const posts = await exports.visibleByIds(where, rows.map(row => row.id));
+    // Loại cả bài vừa được thích sau khi mở bảng tin.
+    const scope = { [Op.and]: [where, exports.notLikedBy(userId)] };
+    const posts = await exports.visibleByIds(scope, rows.map(row => row.id));
     const byId = new Map(posts.map(post => [post.id, post]));
     return { count, rows: rows.map(row => byId.get(row.id)).filter(Boolean) };
 };
 
-exports.eligibleCandidates = async (where, info, userId) => {
-    const rankingFields = ['id', 'userId', 'content', 'createdAt', 'visibility', [viewerLiked(userId), 'viewerLiked']];
+exports.eligibleCandidates = async (where, info) => {
+    const rankingFields = ['id', 'content', 'createdAt', 'visibility'];
     const limit = Math.min(1000, Math.max(10, Math.trunc(Number(info.candidate_limit)) || 1000));
     const anchors = info.als_ready && Array.isArray(info.anchor_ids)
         ? [...new Set(info.anchor_ids.slice(0, 1000).filter(id =>

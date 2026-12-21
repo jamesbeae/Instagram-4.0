@@ -27,6 +27,10 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [mode, setMode] = useState<FeedMode>("recommended");
     useEventSource(mode === "recommended" ? "FOR_YOU" : mode === "recent" ? "FOLLOWING" : "OTHER");
+    // Ẩn ngay bài vừa thích hoặc vừa đăng khi danh sách trong Redux thay đổi.
+    const visiblePosts = mode === "recommended" && userId
+        ? posts.filter(post => post.userId?._id !== userId && !post.likes?.some(like => like.userId === userId))
+        : posts;
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);
     const [error, setError] = useState("");
@@ -129,9 +133,9 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
             <div className="home-feed-tabs">
                 <OptionGroup label="Feed order" options={feedOptions} value={mode} onChange={changeMode} variant="underline" />
             </div>
-            {fallback && <p role="status" className="text-sm mb-3">No recommendations are available. Showing the latest posts instead.</p>}
+            {fallback && <p role="status" className="text-sm mb-3">Recommendations are unavailable. Showing recent public posts you haven’t liked.</p>}
             <DraftScope.Provider value={draftScope}>
-                {posts.map(post => <PostCard key={post._id} postData={post} />)}
+                {visiblePosts.map(post => <PostCard key={post._id} postData={post} />)}
             </DraftScope.Provider>
             {loading && <Loading className="py-4" message={request.page === 1 ? "Loading posts…" : "Loading more posts…"} />}
             {!loading && error && <p role="alert">{error}</p>}
@@ -141,7 +145,7 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
                 </Button>
             )}
             {hasMore && !error && <div ref={sentinelRef} className="h-px w-full shrink-0" aria-hidden="true" />}
-            {!loading && !posts.length && !error && <p>No posts yet.</p>}
+            {!loading && !visiblePosts.length && !hasMore && !error && <p>No posts yet.</p>}
             {loginPrompt && (
                 <LoginPromptModal
                     description={loginPromptForFollow

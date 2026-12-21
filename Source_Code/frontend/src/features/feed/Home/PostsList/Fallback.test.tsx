@@ -1,13 +1,13 @@
 import '@testing-library/jest-dom';
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import UnsavedChangesProvider from '../../../../shared/UnsavedChanges';
 import authSlice, { authActions } from '../../../../lib/redux/authSlice';
-import postsListSlice from '../../../../lib/redux/postsListSlice';
+import postsListSlice, { postsListActions } from '../../../../lib/redux/postsListSlice';
 import PostsList from '.';
 const http = { get: vi.fn() };
 vi.mock('../../../../hooks/usePrivateHttp', () => ({ default: () => http }));
@@ -19,8 +19,9 @@ function mount() {
     store.dispatch(authActions.loggedIn({ userInfo: { _id: 'member-id', email: 'qa@example.com' }, accessToken: 'test-only' }));
     const router = createMemoryRouter([{ element: <UnsavedChangesProvider />, children: [{ path: '/', element: <PostsList /> }] }]);
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+    return store;
 }
-it('UI-006 falls back to Latest when recommendation fails', async () => {
+it('UI-006 falls back to the public feed when recommendation fails', async () => {
     http.get.mockRejectedValueOnce(new Error('ranker unavailable')).mockResolvedValueOnce(response(['latest-post']));
     mount();
     expect(await screen.findByText('latest-post')).toBeVisible();
@@ -58,15 +59,24 @@ it('SYS-FEED-005 retains the public feed snapshot after fallback', async () => {
     expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 2, limit: 10, feedId: 'public-feed-id' } }));
 });
 
-it('shows own posts in the order returned by For you', async () => {
+it('For you hides own and already liked posts, including updates made while browsing', async () => {
+    const other = { _id: 'other', caption: 'Other post', userId: { _id: 'other-id' }, likes: [{ userId: 'another' }] };
+    const likes = [{ userId: 'member-id' }];
     http.get.mockResolvedValueOnce({ data: {
         postsList: [
             { _id: 'mine', caption: 'My post', userId: { _id: 'member-id' } },
-            { _id: 'other', caption: 'Liked post', userId: { _id: 'other-id' } },
+            { _id: 'liked', caption: 'Liked post', userId: { _id: 'other-id' }, likes },
+            other,
         ],
         pagination: { totalPages: 1, feedId: 'ranked' },
     } });
-    mount();
-    expect(await screen.findByText('Liked post')).toBeVisible();
-    expect(screen.getAllByRole('article').map(post => post.textContent)).toEqual(['My post', 'Liked post']);
+    const store = mount();
+    expect(await screen.findByText('Other post')).toBeVisible();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    act(() => {
+        store.dispatch(postsListActions.addPost({ _id: 'new', caption: 'New post', userId: { _id: 'member-id' } }));
+        store.dispatch(postsListActions.updatePost({ ...other, likes }));
+    });
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByText('No posts yet.')).toBeVisible();
 });
