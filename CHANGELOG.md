@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.29 - 2026-12-21
+
+- Thêm tab Latest để xem bài mới nhất trên Home.
+
 ## 0.1.28 - 2026-12-21
 
 - Khôi phục kết nối Socket.IO khi access token hết hạn và mạng gián đoạn.
