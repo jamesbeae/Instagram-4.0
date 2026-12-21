@@ -1,6 +1,8 @@
 .expandable-caption { min-width: 0; }
 .expandable-caption-text {
     margin: 0;
+    font-weight: 700;
+    font-size: 24px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
