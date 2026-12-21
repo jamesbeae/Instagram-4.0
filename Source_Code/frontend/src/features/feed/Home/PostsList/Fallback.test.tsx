@@ -49,13 +49,13 @@ it('UI-007 shows an error when both sources fail and recovers on retry', async (
     expect(await screen.findByText('recovered-post')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
-it('SYS-FEED-005 retains Latest pagination after fallback', async () => {
-    http.get.mockRejectedValueOnce(new Error('recommendation')).mockResolvedValueOnce(response(['first'], 2))
+it('SYS-FEED-005 retains the public feed snapshot after fallback', async () => {
+    http.get.mockRejectedValueOnce(new Error('recommendation')).mockResolvedValueOnce({ data: { ...response(['first'], 2).data, pagination: { totalPages: 2, feedId: 'public-feed-id' } } })
         .mockResolvedValueOnce(response(['second'], 2));
     mount();
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
-    expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 2, limit: 10 } }));
+    expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 2, limit: 10, feedId: 'public-feed-id' } }));
 });
 
 it('shows own posts in the order returned by For you', async () => {

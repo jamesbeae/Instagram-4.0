@@ -150,7 +150,15 @@ test('For you uses UUID ALS, chronological cold start and stable Load more pages
         assert.equal(lastCold.postsList.at(-1)._id, fresh);
         const publicLiked = await (await request('/post/public-feed?limit=50')).json();
         assert.equal(publicLiked.postsList.at(-1)._id, fresh);
+        const publicPageOne = await (await request('/post/public-feed?limit=10')).json();
+        assert(!publicPageOne.postsList.some(p => p._id === fresh));
         await client.query('DELETE FROM content_likes WHERE user_id=$1 AND content_id=$2', [viewer, fresh]);
+        const finalColdAfterUnlike = await get(coldLiked.pagination.totalPages, coldLiked.pagination.feedId);
+        assert.equal(finalColdAfterUnlike.postsList.at(-1)._id, fresh);
+        const finalPublic = await (await request('/post/public-feed?limit=10&page=' + publicPageOne.pagination.totalPages
+            + '&feedId=' + publicPageOne.pagination.feedId)).json();
+        assert.equal(finalPublic.postsList.at(-1)._id, fresh);
+        assert((await get()).postsList.some(p => p._id === fresh));
         const likeAsViewer = async postId => {
             const response = await request('/like/create-like-post', viewer, 'POST', { postId });
             assert.equal(response.status, 201, await response.clone().text());

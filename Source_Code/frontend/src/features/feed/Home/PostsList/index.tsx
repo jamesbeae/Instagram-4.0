@@ -23,13 +23,9 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const confirmDiscard = useConfirmDiscard();
     const http = usePrivateHttp();
     const dispatch = useAppDispatch();
-    const feedPosts = useAppSelector(state => state.postsListSlice);
+    const posts = useAppSelector(state => state.postsListSlice);
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [mode, setMode] = useState<FeedMode>("recommended");
-    // A newly created post may also be inserted into the shared Redux list.
-    const posts = mode === "recommended" && userId
-        ? feedPosts.filter(post => post.userId?._id !== userId)
-        : feedPosts;
     useEventSource(mode === "recommended" ? "FOR_YOU" : mode === "recent" ? "FOLLOWING" : "OTHER");
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);
@@ -79,7 +75,7 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
                 if (!result || controller.signal.aborted) return;
                 const { data } = result;
                 feedEndpoint.current = endpoint;
-                feedId.current = endpoint === "/post/recommended" ? data.pagination.feedId : undefined;
+                feedId.current = useRecommendations ? data.pagination.feedId : undefined;
                 setFallback(useRecommendations && (Boolean(data.fallback) || endpoint === "/post/public-feed"));
                 setTotalPages(data.pagination.totalPages);
                 dispatch(page === 1 ? postsListActions.addPosts(data.postsList) : postsListActions.appendPosts(data.postsList));

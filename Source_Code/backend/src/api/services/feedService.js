@@ -15,10 +15,8 @@ const pageResult = (rows, count, page, limit, currentUserId) => ({
     pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) },
 });
 
-exports.getFeed = async ({ page, limit, currentUserId, publicOnly = false }) => {
-    const { count, rows } = publicOnly
-        ? await postDAO.publicForYouPage(forYouScope(), currentUserId, { page, limit })
-        : await postDAO.page(forYouScope(currentUserId), { page, limit });
+exports.getFeed = async ({ page, limit, currentUserId }) => {
+    const { count, rows } = await postDAO.page(forYouScope(currentUserId), { page, limit });
     return pageResult(rows, count, page, limit, currentUserId);
 };
 exports.getFollowingFeed = async ({ page, limit, currentUserId }) => {
@@ -101,21 +99,24 @@ function response(snapshot, page, limit, total, postsList) {
     };
 }
 
-exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }) => {
+exports.getRecommended = async (userId, { page = 1, limit = 10, feedId }, publicOnly = false) => {
     let snapshot;
     if (page > 1 && feedId) {
         snapshot = snapshots.get(feedId);
-        if (!snapshot || snapshot.expires <= Date.now() || snapshot.userId !== userId || snapshot.limit !== limit) {
+        if (!snapshot || snapshot.expires <= Date.now() || snapshot.userId !== userId || snapshot.limit !== limit || snapshot.publicOnly !== publicOnly) {
             return { status: 409, code: 'FEED_EXPIRED', message: 'Refresh the feed to continue.' };
         }
     } else {
-        snapshot = remember(userId, limit, await makeSnapshot(userId));
+        const result = publicOnly ? { asOf: new Date() } : await makeSnapshot(userId);
+        // A like removed between pages must keep its original placement until refresh.
+        if (!result.ranking) result.likedIds = await postDAO.likedPostIds(userId);
+        snapshot = remember(userId, limit, { ...result, publicOnly });
     }
     const offset = (page - 1) * limit;
     if (!snapshot.ranking) {
         const { count, rows } = await postDAO.publicForYouPage({
             ...forYouScope(), createdAt: { [Op.lte]: snapshot.asOf },
-        }, userId, { page, limit, asOf: snapshot.asOf });
+        }, snapshot.likedIds, { page, limit });
         return response(snapshot, page, limit, count, rows.map(row => s.postJSON(row, userId)));
     }
 

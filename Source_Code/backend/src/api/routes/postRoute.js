@@ -15,7 +15,7 @@ router.post("/create-post", verifyMember, validateReqBody(createPostSchema), cre
 
 // Feeds. These fixed paths come before "/:postId" so they are not read as a post id.
 router.get("/feed", optionalJWT, validateReqQuery(feedQuerySchema), getFeed);
-router.get("/public-feed", verifyMember, validateReqQuery(feedQuerySchema), getPublicFeed);
+router.get("/public-feed", verifyMember, getPublicFeed);
 router.get("/following", verifyMember, validateReqQuery(feedQuerySchema), getFollowingFeed);
 router.get("/recommended", verifyMember, getRecommended);
 router.get("/stories", optionalJWT, getStories);
