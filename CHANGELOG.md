@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.32 - 2026-12-22
+
+- Hoàn tác thay đổi caption in đậm cỡ 24px (PR #216), trả caption bài viết về kiểu chữ trước đó.
+
 ## 0.1.31 - 2026-12-21
 
 - Căn giữa ảnh và video ngắn trong bài có nhiều media.
