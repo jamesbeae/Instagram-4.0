@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.33 - 2026-12-26
+
+- Giữ bài vừa thích tại vị trí hiện tại trong For You (#220).
+
 ## 0.1.32 - 2026-12-22
 
 - Hoàn tác thay đổi caption in đậm cỡ 24px (PR #216), trả caption bài viết về kiểu chữ trước đó.
