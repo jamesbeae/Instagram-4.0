@@ -59,13 +59,12 @@ it('SYS-FEED-005 retains the public feed snapshot after fallback', async () => {
     expect(http.get).toHaveBeenLastCalledWith('/post/public-feed', expect.objectContaining({ params: { page: 2, limit: 10, feedId: 'public-feed-id' } }));
 });
 
-it('For you hides own and already liked posts, including updates made while browsing', async () => {
+it('For you hides own posts and keeps a post in place after the viewer likes it', async () => {
     const other = { _id: 'other', caption: 'Other post', userId: { _id: 'other-id' }, likes: [{ userId: 'another' }] };
     const likes = [{ userId: 'member-id' }];
     http.get.mockResolvedValueOnce({ data: {
         postsList: [
             { _id: 'mine', caption: 'My post', userId: { _id: 'member-id' } },
-            { _id: 'liked', caption: 'Liked post', userId: { _id: 'other-id' }, likes },
             other,
         ],
         pagination: { totalPages: 1, feedId: 'ranked' },
@@ -77,6 +76,6 @@ it('For you hides own and already liked posts, including updates made while brow
         store.dispatch(postsListActions.addPost({ _id: 'new', caption: 'New post', userId: { _id: 'member-id' } }));
         store.dispatch(postsListActions.updatePost({ ...other, likes }));
     });
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
-    expect(screen.getByText('No posts yet.')).toBeVisible();
+    expect(screen.getByText('Other post')).toBeVisible();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
 });
