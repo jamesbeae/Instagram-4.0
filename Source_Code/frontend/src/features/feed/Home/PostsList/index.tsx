@@ -27,9 +27,10 @@ export default function PostsList({ rootRef }: { rootRef?: RefObject<HTMLElement
     const userId = useAppSelector(state => state.authSlice.userInfo?._id);
     const [mode, setMode] = useState<FeedMode>("recommended");
     useEventSource(mode === "recommended" ? "FOR_YOU" : mode === "recent" ? "FOLLOWING" : "OTHER");
-    // Ẩn ngay bài vừa thích hoặc vừa đăng khi danh sách trong Redux thay đổi.
+    // Ẩn bài của chính mình (kể cả bài vừa đăng). Bài vừa thích vẫn giữ nguyên chỗ,
+    // backend sẽ loại bài đã thích ở lần tải bảng tin sau.
     const visiblePosts = mode === "recommended" && userId
-        ? posts.filter(post => post.userId?._id !== userId && !post.likes?.some(like => like.userId === userId))
+        ? posts.filter(post => post.userId?._id !== userId)
         : posts;
     const [request, setRequest] = useState({ page: 1 });
     const [totalPages, setTotalPages] = useState(1);
